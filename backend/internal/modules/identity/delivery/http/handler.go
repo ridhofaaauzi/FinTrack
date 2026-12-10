@@ -197,6 +197,14 @@ func (h *Handler) extractRefreshToken(r *http.Request) string {
 	return ""
 }
 
+func (h *Handler) cookieSameSite() http.SameSite {
+	// Production cross-domain setup (e.g. Cloudflare Pages -> Render) requires SameSite=None + Secure.
+	if h.secureCookie {
+		return http.SameSiteNoneMode
+	}
+	return http.SameSiteLaxMode
+}
+
 func (h *Handler) setRefreshCookie(w http.ResponseWriter, token string, expiresAt time.Time) {
 	http.SetCookie(w, &http.Cookie{
 		Name:     refreshCookieName,
@@ -205,7 +213,7 @@ func (h *Handler) setRefreshCookie(w http.ResponseWriter, token string, expiresA
 		Expires:  expiresAt,
 		HttpOnly: true,
 		Secure:   h.secureCookie,
-		SameSite: http.SameSiteLaxMode,
+		SameSite: h.cookieSameSite(),
 	})
 }
 
@@ -217,7 +225,7 @@ func (h *Handler) clearRefreshCookie(w http.ResponseWriter) {
 		MaxAge:   -1,
 		HttpOnly: true,
 		Secure:   h.secureCookie,
-		SameSite: http.SameSiteLaxMode,
+		SameSite: h.cookieSameSite(),
 	})
 }
 

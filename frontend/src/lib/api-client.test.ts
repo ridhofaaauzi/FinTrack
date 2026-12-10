@@ -1,5 +1,24 @@
 import { describe, expect, it } from 'vitest';
-import { ApiError, getAccessToken, setAccessToken } from './api-client';
+import { ApiError, getAccessToken, normalizeApiBaseUrl, setAccessToken } from './api-client';
+
+describe('normalizeApiBaseUrl', () => {
+  it('appends /api/v1 when given a bare Render origin', () => {
+    expect(normalizeApiBaseUrl('https://fintrack-api.onrender.com')).toBe(
+      'https://fintrack-api.onrender.com/api/v1',
+    );
+    expect(normalizeApiBaseUrl('https://fintrack-api.onrender.com/')).toBe(
+      'https://fintrack-api.onrender.com/api/v1',
+    );
+  });
+
+  it('preserves /api/v1 when already present and falls back to /api/v1', () => {
+    expect(normalizeApiBaseUrl('https://fintrack-api.onrender.com/api/v1/')).toBe(
+      'https://fintrack-api.onrender.com/api/v1',
+    );
+    expect(normalizeApiBaseUrl('')).toBe('/api/v1');
+    expect(normalizeApiBaseUrl(undefined)).toBe('/api/v1');
+  });
+});
 
 describe('api-client token storage', () => {
   it('stores access token strictly in memory', () => {

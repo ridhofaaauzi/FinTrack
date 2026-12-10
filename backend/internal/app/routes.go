@@ -29,9 +29,11 @@ func (a *App) newRouter() http.Handler {
 	}))
 
 	// Health endpoints (liveness & readiness)
-	r.Get("/healthz", func(w http.ResponseWriter, r *http.Request) {
+	healthHandler := func(w http.ResponseWriter, r *http.Request) {
 		httpx.JSON(w, http.StatusOK, map[string]string{"status": "ok"})
-	})
+	}
+	r.Get("/health", healthHandler)
+	r.Get("/healthz", healthHandler)
 
 	r.Get("/readyz", func(w http.ResponseWriter, r *http.Request) {
 		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)

@@ -37,12 +37,15 @@ func Load() (Config, error) {
 		}
 	}
 
+	port := getEnv("PORT", getEnv("APP_PORT", "8080"))
+	jwtSecret := getEnv("AUTH_JWT_SECRET", getEnv("JWT_SECRET", "dev-secret-change-in-production"))
+
 	cfg := Config{
 		AppEnv:             getEnv("APP_ENV", "development"),
-		AppPort:            getEnv("APP_PORT", "8080"),
+		AppPort:            port,
 		AppTimezone:        getEnv("APP_TIMEZONE", "Asia/Jakarta"),
 		DatabaseURL:        getEnv("DATABASE_URL", "postgres://fintrack:fintrack_dev_password@localhost:5432/fintrack?sslmode=disable"),
-		AuthJWTSecret:      getEnv("AUTH_JWT_SECRET", "dev-secret-change-in-production"),
+		AuthJWTSecret:      jwtSecret,
 		AuthAccessTokenTTL: accessTTL,
 		AuthRefreshTTL:     refreshTTL,
 		CORSAllowedOrigins: origins,

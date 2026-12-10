@@ -148,7 +148,7 @@ Contoh jika menggunakan golang-migrate:
 
 ```bash
 migrate \
-  -path backend/migrations \
+  -path backend/db/migrations \
   -database "DIRECT_DATABASE_URL" \
   up
 ```
