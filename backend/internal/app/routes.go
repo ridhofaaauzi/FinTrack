@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	chiMiddleware "github.com/go-chi/chi/v5/middleware"
 	"github.com/go-chi/cors"
 
 	"fintrack/backend/internal/middleware"
@@ -17,6 +18,7 @@ func (a *App) newRouter() http.Handler {
 
 	r.Use(middleware.RequestID)
 	r.Use(middleware.Recovery(a.Logger))
+	r.Use(chiMiddleware.Timeout(25 * time.Second))
 	r.Use(middleware.AccessLog(a.Logger))
 	r.Use(middleware.SecurityHeaders)
 	r.Use(middleware.MaxBodySize(1 << 20)) // 1 MiB max JSON body

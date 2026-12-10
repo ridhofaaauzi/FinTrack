@@ -17,10 +17,12 @@ func NewPool(ctx context.Context, databaseURL string) (*pgxpool.Pool, error) {
 
 	// Use unnamed statements so connections work cleanly with PgBouncer / Neon connection pooling.
 	cfg.ConnConfig.DefaultQueryExecMode = pgx.QueryExecModeExec
+	cfg.ConnConfig.ConnectTimeout = 10 * time.Second
 	cfg.MaxConns = 10
-	cfg.MinConns = 1
+	cfg.MinConns = 0 // Allow Neon serverless compute to auto-suspend cleanly when idle.
 	cfg.MaxConnLifetime = 30 * time.Minute
 	cfg.MaxConnIdleTime = 5 * time.Minute
+	cfg.HealthCheckPeriod = 1 * time.Minute
 
 	pool, err := pgxpool.NewWithConfig(ctx, cfg)
 	if err != nil {

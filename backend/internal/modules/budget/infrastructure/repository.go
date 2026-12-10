@@ -69,6 +69,25 @@ func (r *Repository) GetProfilePaydayConfig(ctx context.Context, userID uuid.UUI
 // EnsureActivePeriod creates or retrieves the active budget_period for [start, end),
 // closes older active periods, and backfills unassigned transactions in this period.
 func (r *Repository) EnsureActivePeriod(ctx context.Context, userID uuid.UUID, start, end time.Time, tz string) (PeriodRecord, error) {
+	startStr := start.Format("2006-01-02")
+	endStr := end.Format("2006-01-02")
+
+	// Fast read path: avoid opening a write transaction when the active period already exists.
+	var existing PeriodRecord
+	err := r.db.QueryRow(ctx, `
+		SELECT id, user_id, period_start, period_end, status, created_at
+		FROM budget_periods
+		WHERE user_id = $1 AND period_start = $2::date AND period_end = $3::date AND status = 'active'
+	`, userID, startStr, endStr).Scan(
+		&existing.ID, &existing.UserID, &existing.PeriodStart, &existing.PeriodEnd, &existing.Status, &existing.CreatedAt,
+	)
+	if err == nil {
+		return existing, nil
+	}
+	if !errors.Is(err, pgx.ErrNoRows) {
+		return PeriodRecord{}, fmt.Errorf("lookup active period: %w", err)
+	}
+
 	tx, err := r.db.Begin(ctx)
 	if err != nil {
 		return PeriodRecord{}, fmt.Errorf("begin tx: %w", err)
@@ -80,7 +99,7 @@ func (r *Repository) EnsureActivePeriod(ctx context.Context, userID uuid.UUID, s
 		UPDATE budget_periods
 		SET status = 'closed'
 		WHERE user_id = $1 AND status = 'active' AND period_end <= $2::date
-	`, userID, start.Format("2006-01-02")); err != nil {
+	`, userID, startStr); err != nil {
 		return PeriodRecord{}, fmt.Errorf("close previous periods: %w", err)
 	}
 
@@ -91,7 +110,7 @@ func (r *Repository) EnsureActivePeriod(ctx context.Context, userID uuid.UUID, s
 		ON CONFLICT (user_id, period_start) DO UPDATE
 		SET status = CASE WHEN budget_periods.status = 'closed' THEN 'closed' ELSE 'active' END
 		RETURNING id, user_id, period_start, period_end, status, created_at
-	`, userID, start.Format("2006-01-02"), end.Format("2006-01-02")).Scan(
+	`, userID, startStr, endStr).Scan(
 		&rec.ID, &rec.UserID, &rec.PeriodStart, &rec.PeriodEnd, &rec.Status, &rec.CreatedAt,
 	)
 	if err != nil {
@@ -294,12 +313,23 @@ func (r *Repository) UpsertPlanWithAllocations(ctx context.Context, p UpsertPlan
 		return nil, fmt.Errorf("clear old allocations: %w", err)
 	}
 
-	for _, a := range p.Allocations {
-		if _, err := tx.Exec(ctx, `
-			INSERT INTO budget_allocations (budget_plan_id, allocation_type, name, amount, is_active)
-			VALUES ($1, $2, $3, $4, $5)
-		`, planID, a.AllocationType, a.Name, a.Amount, a.IsActive); err != nil {
-			return nil, fmt.Errorf("insert allocation: %w", err)
+	if len(p.Allocations) > 0 {
+		batch := &pgx.Batch{}
+		for _, a := range p.Allocations {
+			batch.Queue(`
+				INSERT INTO budget_allocations (budget_plan_id, allocation_type, name, amount, is_active)
+				VALUES ($1, $2, $3, $4, $5)
+			`, planID, a.AllocationType, a.Name, a.Amount, a.IsActive)
+		}
+		br := tx.SendBatch(ctx, batch)
+		for range p.Allocations {
+			if _, err := br.Exec(); err != nil {
+				_ = br.Close()
+				return nil, fmt.Errorf("batch insert allocation: %w", err)
+			}
+		}
+		if err := br.Close(); err != nil {
+			return nil, fmt.Errorf("close allocation batch: %w", err)
 		}
 	}
 

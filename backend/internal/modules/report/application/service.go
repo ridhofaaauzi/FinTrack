@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"golang.org/x/sync/errgroup"
 
 	budgetDomain "fintrack/backend/internal/modules/budget/domain"
 	"fintrack/backend/internal/modules/report/domain"
@@ -46,23 +47,34 @@ func (s *Service) GetDashboard(ctx context.Context, userID uuid.UUID) (domain.Da
 		return domain.DashboardResponse{}, err
 	}
 
-	cashPos, err := s.repo.GetCashPosition(ctx, userID)
-	if err != nil {
-		return domain.DashboardResponse{}, err
-	}
-
 	startUTC, endUTC, err := localDatesToUTCRange(detail.Period.PeriodStart, detail.Period.NextPayday, detail.Timezone)
 	if err != nil {
 		return domain.DashboardResponse{}, err
 	}
 
-	categoryBreakdown, err := s.repo.GetBreakdownByCategory(ctx, userID, "expense", startUTC, endUTC)
-	if err != nil {
-		return domain.DashboardResponse{}, err
-	}
-
-	recentTx, err := s.repo.GetRecentTransactions(ctx, userID, 5)
-	if err != nil {
+	// Execute independent dashboard read queries concurrently to reduce total DB latency.
+	var (
+		cashPos           domain.CashPosition
+		categoryBreakdown []domain.CategoryBreakdownItem
+		recentTx          []domain.RecentTransaction
+	)
+	g, gctx := errgroup.WithContext(ctx)
+	g.Go(func() error {
+		var err error
+		cashPos, err = s.repo.GetCashPosition(gctx, userID)
+		return err
+	})
+	g.Go(func() error {
+		var err error
+		categoryBreakdown, err = s.repo.GetBreakdownByCategory(gctx, userID, "expense", startUTC, endUTC)
+		return err
+	})
+	g.Go(func() error {
+		var err error
+		recentTx, err = s.repo.GetRecentTransactions(gctx, userID, 5)
+		return err
+	})
+	if err := g.Wait(); err != nil {
 		return domain.DashboardResponse{}, err
 	}
 
