@@ -86,6 +86,13 @@ func (a *App) newRouter() http.Handler {
 				tx.Patch("/{id}", a.transactionHandler.Update)
 				tx.Delete("/{id}", a.transactionHandler.Delete)
 			})
+
+			protected.Route("/budget-periods", func(bp chi.Router) {
+				bp.Get("/current", a.budgetHandler.GetCurrentPeriod)
+				bp.Get("/", a.budgetHandler.ListPeriods)
+				bp.Get("/{id}/plan", a.budgetHandler.GetPeriodPlan)
+				bp.Put("/{id}/plan", a.budgetHandler.UpsertPeriodPlan)
+			})
 		})
 	})
 
