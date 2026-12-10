@@ -20,7 +20,11 @@ frontend/node_modules/
 frontend/dist/
 frontend/dist-ssr/
 frontend/.vite/
+*.tsbuildinfo
 *.local
+
+# Database backups
+backups/
 
 # IDE & OS
 .vscode/

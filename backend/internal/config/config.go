@@ -37,7 +37,7 @@ func Load() (Config, error) {
 		}
 	}
 
-	return Config{
+	cfg := Config{
 		AppEnv:             getEnv("APP_ENV", "development"),
 		AppPort:            getEnv("APP_PORT", "8080"),
 		AppTimezone:        getEnv("APP_TIMEZONE", "Asia/Jakarta"),
@@ -46,7 +46,16 @@ func Load() (Config, error) {
 		AuthAccessTokenTTL: accessTTL,
 		AuthRefreshTTL:     refreshTTL,
 		CORSAllowedOrigins: origins,
-	}, nil
+	}
+
+	// Production security guard: refuse to boot with weak or default JWT secret.
+	if cfg.AppEnv == "production" {
+		if len(cfg.AuthJWTSecret) < 32 || strings.Contains(strings.ToLower(cfg.AuthJWTSecret), "change-me") || strings.Contains(strings.ToLower(cfg.AuthJWTSecret), "dev-secret") {
+			return Config{}, fmt.Errorf("AUTH_JWT_SECRET must be a strong random secret (>= 32 chars) in production")
+		}
+	}
+
+	return cfg, nil
 }
 
 func getEnv(key, fallback string) string {
