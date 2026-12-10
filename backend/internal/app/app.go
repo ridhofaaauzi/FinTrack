@@ -8,16 +8,26 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"fintrack/backend/internal/config"
+	"fintrack/backend/internal/middleware"
+	identityApp "fintrack/backend/internal/modules/identity/application"
+	identityHTTP "fintrack/backend/internal/modules/identity/delivery/http"
+	identityInfra "fintrack/backend/internal/modules/identity/infrastructure"
+	profileApp "fintrack/backend/internal/modules/profile/application"
+	profileHTTP "fintrack/backend/internal/modules/profile/delivery/http"
+	profileInfra "fintrack/backend/internal/modules/profile/infrastructure"
 	"fintrack/backend/internal/platform/clock"
 	"fintrack/backend/internal/platform/database"
 )
 
 type App struct {
-	Config config.Config
-	Logger *slog.Logger
-	Clock  clock.Clock
-	DB     *pgxpool.Pool
-	Router http.Handler
+	Config          config.Config
+	Logger          *slog.Logger
+	Clock           clock.Clock
+	DB              *pgxpool.Pool
+	Router          http.Handler
+	tokenVerifier   middleware.TokenVerifier
+	identityHandler *identityHTTP.Handler
+	profileHandler  *profileHTTP.Handler
 }
 
 func New(ctx context.Context, cfg config.Config, log *slog.Logger) (*App, error) {
@@ -26,11 +36,28 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (*App, error)
 		return nil, err
 	}
 
+	clk := clock.NewSystemClock()
+
+	// Identity module
+	passwordHasher := identityInfra.NewPasswordHasher()
+	tokenManager := identityInfra.NewTokenManager(cfg.AuthJWTSecret, cfg.AuthAccessTokenTTL, cfg.AuthRefreshTTL, clk)
+	identityRepo := identityInfra.NewRepository(pool)
+	identitySvc := identityApp.NewService(identityRepo, passwordHasher, tokenManager, clk, cfg.AppTimezone, log)
+	identityHandler := identityHTTP.NewHandler(identitySvc, cfg.AppEnv == "production")
+
+	// Financial profile module
+	profileRepo := profileInfra.NewRepository(pool)
+	profileSvc := profileApp.NewService(profileRepo, clk)
+	profileHandler := profileHTTP.NewHandler(profileSvc)
+
 	a := &App{
-		Config: cfg,
-		Logger: log,
-		Clock:  clock.NewSystemClock(),
-		DB:     pool,
+		Config:          cfg,
+		Logger:          log,
+		Clock:           clk,
+		DB:              pool,
+		tokenVerifier:   tokenManager,
+		identityHandler: identityHandler,
+		profileHandler:  profileHandler,
 	}
 	a.Router = a.newRouter()
 

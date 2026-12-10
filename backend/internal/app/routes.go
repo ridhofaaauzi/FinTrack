@@ -17,6 +17,8 @@ func (a *App) newRouter() http.Handler {
 
 	r.Use(middleware.RequestID)
 	r.Use(middleware.Recovery(a.Logger))
+	r.Use(middleware.SecurityHeaders)
+	r.Use(middleware.MaxBodySize(1 << 20)) // 1 MiB max JSON body
 	r.Use(cors.Handler(cors.Options{
 		AllowedOrigins:   a.Config.CORSAllowedOrigins,
 		AllowedMethods:   []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"},
@@ -41,6 +43,8 @@ func (a *App) newRouter() http.Handler {
 		httpx.JSON(w, http.StatusOK, map[string]string{"status": "ready"})
 	})
 
+	authRateLimiter := middleware.NewRateLimiter(20, 10)
+
 	r.Route("/api/v1", func(api chi.Router) {
 		api.Get("/ping", func(w http.ResponseWriter, r *http.Request) {
 			httpx.JSON(w, http.StatusOK, map[string]string{
@@ -49,13 +53,25 @@ func (a *App) newRouter() http.Handler {
 			})
 		})
 
-		// Module routes will be mounted here:
-		// - /auth (identity)
-		// - /me, /financial-profile (profile)
-		// - /categories (category)
-		// - /transactions (transaction)
-		// - /budget-periods, /dashboard (budget)
-		// - /reports (report)
+		// Public auth routes (rate-limited)
+		api.Route("/auth", func(auth chi.Router) {
+			auth.Use(authRateLimiter.Middleware)
+			auth.Post("/register", a.identityHandler.Register)
+			auth.Post("/login", a.identityHandler.Login)
+			auth.Post("/refresh", a.identityHandler.Refresh)
+			auth.Post("/logout", a.identityHandler.Logout)
+		})
+
+		// Protected routes (require valid Bearer access token)
+		api.Group(func(protected chi.Router) {
+			protected.Use(middleware.Auth(a.tokenVerifier))
+
+			protected.Get("/me", a.identityHandler.GetMe)
+			protected.Patch("/me", a.identityHandler.UpdateMe)
+
+			protected.Get("/financial-profile", a.profileHandler.GetProfile)
+			protected.Put("/financial-profile", a.profileHandler.UpdateProfile)
+		})
 	})
 
 	return r
