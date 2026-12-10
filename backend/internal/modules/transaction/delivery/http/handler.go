@@ -1,0 +1,281 @@
+package http
+
+import (
+	"encoding/json"
+	"errors"
+	"net/http"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
+
+	"fintrack/backend/internal/middleware"
+	"fintrack/backend/internal/modules/transaction/application"
+	"fintrack/backend/internal/modules/transaction/domain"
+	"fintrack/backend/internal/platform/httpx"
+)
+
+type Handler struct {
+	service *application.Service
+}
+
+func NewHandler(service *application.Service) *Handler {
+	return &Handler{service: service}
+}
+
+type createTransactionRequest struct {
+	CategoryID                 *uuid.UUID `json:"category_id"`
+	TransactionType            string     `json:"transaction_type"`
+	Amount                     int64      `json:"amount"`
+	Description                *string    `json:"description"`
+	OccurredAt                 time.Time  `json:"occurred_at"`
+	PaymentMethod              *string    `json:"payment_method"`
+	CountsTowardVariableBudget *bool      `json:"counts_toward_variable_budget"`
+	IdempotencyKey             string     `json:"idempotency_key"`
+}
+
+type updateTransactionRequest struct {
+	CategoryID                 *uuid.UUID `json:"category_id"`
+	ClearCategory              bool       `json:"clear_category"`
+	Amount                     *int64     `json:"amount"`
+	Description                *string    `json:"description"`
+	OccurredAt                 *time.Time `json:"occurred_at"`
+	PaymentMethod              *string    `json:"payment_method"`
+	CountsTowardVariableBudget *bool      `json:"counts_toward_variable_budget"`
+}
+
+func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
+	reqID := middleware.GetRequestID(r.Context())
+	userID, ok := middleware.GetUserID(r.Context())
+	if !ok {
+		httpx.Error(w, http.StatusUnauthorized, "UNAUTHORIZED", "Authentication required.", reqID)
+		return
+	}
+
+	q := r.URL.Query()
+	filter := domain.ListFilter{
+		UserID:          userID,
+		TransactionType: strings.TrimSpace(q.Get("type")),
+		PaymentMethod:   strings.TrimSpace(q.Get("payment_method")),
+		Sort:            strings.TrimSpace(q.Get("sort")),
+	}
+
+	if catRaw := strings.TrimSpace(q.Get("category_id")); catRaw != "" {
+		id, err := uuid.Parse(catRaw)
+		if err != nil {
+			httpx.Error(w, http.StatusBadRequest, "VALIDATION_ERROR", "Invalid category_id parameter.", reqID)
+			return
+		}
+		filter.CategoryID = &id
+	}
+
+	if fromRaw := strings.TrimSpace(q.Get("from")); fromRaw != "" {
+		t, err := parseQueryTime(fromRaw, false)
+		if err != nil {
+			httpx.Error(w, http.StatusBadRequest, "VALIDATION_ERROR", "Invalid from date parameter.", reqID)
+			return
+		}
+		filter.From = &t
+	}
+
+	if toRaw := strings.TrimSpace(q.Get("to")); toRaw != "" {
+		t, err := parseQueryTime(toRaw, true)
+		if err != nil {
+			httpx.Error(w, http.StatusBadRequest, "VALIDATION_ERROR", "Invalid to date parameter.", reqID)
+			return
+		}
+		filter.To = &t
+	}
+
+	if pageRaw := strings.TrimSpace(q.Get("page")); pageRaw != "" {
+		p, err := strconv.Atoi(pageRaw)
+		if err != nil || p < 1 {
+			httpx.Error(w, http.StatusBadRequest, "VALIDATION_ERROR", "Invalid page parameter.", reqID)
+			return
+		}
+		filter.Page = p
+	}
+
+	if sizeRaw := strings.TrimSpace(q.Get("page_size")); sizeRaw != "" {
+		s, err := strconv.Atoi(sizeRaw)
+		if err != nil || s < 1 {
+			httpx.Error(w, http.StatusBadRequest, "VALIDATION_ERROR", "Invalid page_size parameter.", reqID)
+			return
+		}
+		filter.PageSize = s
+	}
+
+	result, err := h.service.List(r.Context(), filter)
+	if err != nil {
+		h.handleError(w, reqID, err)
+		return
+	}
+
+	httpx.JSON(w, http.StatusOK, result)
+}
+
+func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
+	reqID := middleware.GetRequestID(r.Context())
+	userID, ok := middleware.GetUserID(r.Context())
+	if !ok {
+		httpx.Error(w, http.StatusUnauthorized, "UNAUTHORIZED", "Authentication required.", reqID)
+		return
+	}
+
+	var req createTransactionRequest
+	dec := json.NewDecoder(r.Body)
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&req); err != nil {
+		httpx.Error(w, http.StatusBadRequest, "INVALID_JSON", "Malformed request body.", reqID)
+		return
+	}
+
+	idemKey := strings.TrimSpace(r.Header.Get("Idempotency-Key"))
+	if idemKey == "" {
+		idemKey = req.IdempotencyKey
+	}
+
+	tx, createdNew, err := h.service.Create(r.Context(), application.CreateInput{
+		UserID:                     userID,
+		CategoryID:                 req.CategoryID,
+		TransactionType:            req.TransactionType,
+		Amount:                     req.Amount,
+		Description:                req.Description,
+		OccurredAt:                 req.OccurredAt,
+		PaymentMethod:              req.PaymentMethod,
+		CountsTowardVariableBudget: req.CountsTowardVariableBudget,
+		IdempotencyKey:             idemKey,
+	})
+	if err != nil {
+		h.handleError(w, reqID, err)
+		return
+	}
+
+	status := http.StatusCreated
+	if !createdNew {
+		status = http.StatusOK
+	}
+	httpx.JSON(w, status, map[string]any{"transaction": tx})
+}
+
+func (h *Handler) GetByID(w http.ResponseWriter, r *http.Request) {
+	reqID := middleware.GetRequestID(r.Context())
+	userID, ok := middleware.GetUserID(r.Context())
+	if !ok {
+		httpx.Error(w, http.StatusUnauthorized, "UNAUTHORIZED", "Authentication required.", reqID)
+		return
+	}
+
+	txID, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		httpx.Error(w, http.StatusBadRequest, "INVALID_ID", "Invalid transaction ID.", reqID)
+		return
+	}
+
+	tx, err := h.service.GetByID(r.Context(), userID, txID)
+	if err != nil {
+		h.handleError(w, reqID, err)
+		return
+	}
+
+	httpx.JSON(w, http.StatusOK, map[string]any{"transaction": tx})
+}
+
+func (h *Handler) Update(w http.ResponseWriter, r *http.Request) {
+	reqID := middleware.GetRequestID(r.Context())
+	userID, ok := middleware.GetUserID(r.Context())
+	if !ok {
+		httpx.Error(w, http.StatusUnauthorized, "UNAUTHORIZED", "Authentication required.", reqID)
+		return
+	}
+
+	txID, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		httpx.Error(w, http.StatusBadRequest, "INVALID_ID", "Invalid transaction ID.", reqID)
+		return
+	}
+
+	var req updateTransactionRequest
+	dec := json.NewDecoder(r.Body)
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&req); err != nil {
+		httpx.Error(w, http.StatusBadRequest, "INVALID_JSON", "Malformed request body.", reqID)
+		return
+	}
+
+	tx, err := h.service.Update(r.Context(), application.UpdateInput{
+		UserID:                     userID,
+		TransactionID:              txID,
+		CategoryID:                 req.CategoryID,
+		ClearCategory:              req.ClearCategory,
+		Amount:                     req.Amount,
+		Description:                req.Description,
+		OccurredAt:                 req.OccurredAt,
+		PaymentMethod:              req.PaymentMethod,
+		CountsTowardVariableBudget: req.CountsTowardVariableBudget,
+	})
+	if err != nil {
+		h.handleError(w, reqID, err)
+		return
+	}
+
+	httpx.JSON(w, http.StatusOK, map[string]any{"transaction": tx})
+}
+
+func (h *Handler) Delete(w http.ResponseWriter, r *http.Request) {
+	reqID := middleware.GetRequestID(r.Context())
+	userID, ok := middleware.GetUserID(r.Context())
+	if !ok {
+		httpx.Error(w, http.StatusUnauthorized, "UNAUTHORIZED", "Authentication required.", reqID)
+		return
+	}
+
+	txID, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		httpx.Error(w, http.StatusBadRequest, "INVALID_ID", "Invalid transaction ID.", reqID)
+		return
+	}
+
+	if err := h.service.Delete(r.Context(), userID, txID); err != nil {
+		h.handleError(w, reqID, err)
+		return
+	}
+
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (h *Handler) handleError(w http.ResponseWriter, reqID string, err error) {
+	switch {
+	case errors.Is(err, domain.ErrInvalidTransactionType),
+		errors.Is(err, domain.ErrInvalidAmount),
+		errors.Is(err, domain.ErrInvalidPaymentMethod),
+		errors.Is(err, domain.ErrInvalidOccurredAt),
+		errors.Is(err, domain.ErrInvalidDescription),
+		errors.Is(err, domain.ErrInvalidIdempotencyKey),
+		errors.Is(err, domain.ErrCategoryMismatch),
+		errors.Is(err, domain.ErrCategoryArchived),
+		errors.Is(err, domain.ErrCategoryNotAccessible),
+		errors.Is(err, domain.ErrInvalidSort):
+		httpx.Error(w, http.StatusBadRequest, "VALIDATION_ERROR", err.Error(), reqID)
+	case errors.Is(err, domain.ErrTransactionNotFound):
+		httpx.Error(w, http.StatusNotFound, "NOT_FOUND", err.Error(), reqID)
+	default:
+		httpx.Error(w, http.StatusInternalServerError, "INTERNAL_ERROR", "An internal error occurred.", reqID)
+	}
+}
+
+func parseQueryTime(raw string, endOfDayIfDateOnly bool) (time.Time, error) {
+	if t, err := time.Parse(time.RFC3339, raw); err == nil {
+		return t, nil
+	}
+	d, err := time.Parse("2006-01-02", raw)
+	if err != nil {
+		return time.Time{}, err
+	}
+	if endOfDayIfDateOnly {
+		return d.AddDate(0, 0, 1), nil
+	}
+	return d, nil
+}

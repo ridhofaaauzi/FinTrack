@@ -9,25 +9,33 @@ import (
 
 	"fintrack/backend/internal/config"
 	"fintrack/backend/internal/middleware"
+	categoryApp "fintrack/backend/internal/modules/category/application"
+	categoryHTTP "fintrack/backend/internal/modules/category/delivery/http"
+	categoryInfra "fintrack/backend/internal/modules/category/infrastructure"
 	identityApp "fintrack/backend/internal/modules/identity/application"
 	identityHTTP "fintrack/backend/internal/modules/identity/delivery/http"
 	identityInfra "fintrack/backend/internal/modules/identity/infrastructure"
 	profileApp "fintrack/backend/internal/modules/profile/application"
 	profileHTTP "fintrack/backend/internal/modules/profile/delivery/http"
 	profileInfra "fintrack/backend/internal/modules/profile/infrastructure"
+	txApp "fintrack/backend/internal/modules/transaction/application"
+	txHTTP "fintrack/backend/internal/modules/transaction/delivery/http"
+	txInfra "fintrack/backend/internal/modules/transaction/infrastructure"
 	"fintrack/backend/internal/platform/clock"
 	"fintrack/backend/internal/platform/database"
 )
 
 type App struct {
-	Config          config.Config
-	Logger          *slog.Logger
-	Clock           clock.Clock
-	DB              *pgxpool.Pool
-	Router          http.Handler
-	tokenVerifier   middleware.TokenVerifier
-	identityHandler *identityHTTP.Handler
-	profileHandler  *profileHTTP.Handler
+	Config             config.Config
+	Logger             *slog.Logger
+	Clock              clock.Clock
+	DB                 *pgxpool.Pool
+	Router             http.Handler
+	tokenVerifier      middleware.TokenVerifier
+	identityHandler    *identityHTTP.Handler
+	profileHandler     *profileHTTP.Handler
+	categoryHandler    *categoryHTTP.Handler
+	transactionHandler *txHTTP.Handler
 }
 
 func New(ctx context.Context, cfg config.Config, log *slog.Logger) (*App, error) {
@@ -50,14 +58,26 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (*App, error)
 	profileSvc := profileApp.NewService(profileRepo, clk)
 	profileHandler := profileHTTP.NewHandler(profileSvc)
 
+	// Category module
+	categoryRepo := categoryInfra.NewRepository(pool)
+	categorySvc := categoryApp.NewService(categoryRepo)
+	categoryHandler := categoryHTTP.NewHandler(categorySvc)
+
+	// Transaction module
+	txRepo := txInfra.NewRepository(pool)
+	txSvc := txApp.NewService(txRepo)
+	txHandler := txHTTP.NewHandler(txSvc)
+
 	a := &App{
-		Config:          cfg,
-		Logger:          log,
-		Clock:           clk,
-		DB:              pool,
-		tokenVerifier:   tokenManager,
-		identityHandler: identityHandler,
-		profileHandler:  profileHandler,
+		Config:             cfg,
+		Logger:             log,
+		Clock:              clk,
+		DB:                 pool,
+		tokenVerifier:      tokenManager,
+		identityHandler:    identityHandler,
+		profileHandler:     profileHandler,
+		categoryHandler:    categoryHandler,
+		transactionHandler: txHandler,
 	}
 	a.Router = a.newRouter()
 

@@ -71,6 +71,21 @@ func (a *App) newRouter() http.Handler {
 
 			protected.Get("/financial-profile", a.profileHandler.GetProfile)
 			protected.Put("/financial-profile", a.profileHandler.UpdateProfile)
+
+			protected.Route("/categories", func(cat chi.Router) {
+				cat.Get("/", a.categoryHandler.List)
+				cat.Post("/", a.categoryHandler.Create)
+				cat.Patch("/{id}", a.categoryHandler.Update)
+				cat.Delete("/{id}", a.categoryHandler.Archive)
+			})
+
+			protected.Route("/transactions", func(tx chi.Router) {
+				tx.Get("/", a.transactionHandler.List)
+				tx.Post("/", a.transactionHandler.Create)
+				tx.Get("/{id}", a.transactionHandler.GetByID)
+				tx.Patch("/{id}", a.transactionHandler.Update)
+				tx.Delete("/{id}", a.transactionHandler.Delete)
+			})
 		})
 	})
 

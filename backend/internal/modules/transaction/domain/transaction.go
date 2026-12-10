@@ -1,0 +1,145 @@
+package domain
+
+import (
+	"errors"
+	"strings"
+	"time"
+
+	"github.com/google/uuid"
+)
+
+const (
+	TypeIncome  = "income"
+	TypeExpense = "expense"
+
+	StatusPosted = "posted"
+	StatusVoided = "voided"
+)
+
+var validPaymentMethods = map[string]struct{}{
+	"cash":     {},
+	"debit":    {},
+	"credit":   {},
+	"transfer": {},
+	"e-wallet": {},
+	"other":    {},
+}
+
+var (
+	ErrInvalidTransactionType = errors.New("transaction_type must be 'income' or 'expense'")
+	ErrInvalidAmount          = errors.New("amount must be greater than zero")
+	ErrInvalidPaymentMethod   = errors.New("payment_method must be one of cash, debit, credit, transfer, e-wallet, other")
+	ErrInvalidOccurredAt      = errors.New("occurred_at is required")
+	ErrInvalidDescription     = errors.New("description must be at most 500 characters")
+	ErrInvalidIdempotencyKey  = errors.New("idempotency key must be at most 100 characters")
+	ErrCategoryMismatch       = errors.New("category type does not match transaction type")
+	ErrCategoryArchived       = errors.New("archived category cannot be used for new transactions")
+	ErrCategoryNotAccessible  = errors.New("category not found or not accessible")
+	ErrTransactionNotFound    = errors.New("transaction not found")
+	ErrInvalidSort            = errors.New("invalid sort parameter")
+)
+
+type Transaction struct {
+	ID                         uuid.UUID  `json:"id"`
+	UserID                     uuid.UUID  `json:"user_id"`
+	BudgetPeriodID             *uuid.UUID `json:"budget_period_id,omitempty"`
+	CategoryID                 *uuid.UUID `json:"category_id,omitempty"`
+	CategoryName               *string    `json:"category_name,omitempty"`
+	TransactionType            string     `json:"transaction_type"`
+	Amount                     int64      `json:"amount"`
+	Description                *string    `json:"description,omitempty"`
+	OccurredAt                 time.Time  `json:"occurred_at"`
+	PaymentMethod              *string    `json:"payment_method,omitempty"`
+	CountsTowardVariableBudget bool       `json:"counts_toward_variable_budget"`
+	Status                     string     `json:"status"`
+	IdempotencyKey             *string    `json:"idempotency_key,omitempty"`
+	CreatedAt                  time.Time  `json:"created_at"`
+	UpdatedAt                  time.Time  `json:"updated_at"`
+}
+
+type ListFilter struct {
+	UserID          uuid.UUID
+	TransactionType string
+	CategoryID      *uuid.UUID
+	PaymentMethod   string
+	From            *time.Time
+	To              *time.Time
+	Page            int
+	PageSize        int
+	Sort            string
+}
+
+type ListResult struct {
+	Items      []Transaction `json:"items"`
+	Page       int           `json:"page"`
+	PageSize   int           `json:"page_size"`
+	TotalItems int64         `json:"total_items"`
+	TotalPages int           `json:"total_pages"`
+}
+
+func ValidateType(raw string) (string, error) {
+	t := strings.ToLower(strings.TrimSpace(raw))
+	if t != TypeIncome && t != TypeExpense {
+		return "", ErrInvalidTransactionType
+	}
+	return t, nil
+}
+
+func ValidateAmount(amount int64) error {
+	if amount <= 0 {
+		return ErrInvalidAmount
+	}
+	return nil
+}
+
+func ValidatePaymentMethod(raw *string) (*string, error) {
+	if raw == nil {
+		return nil, nil
+	}
+	pm := strings.ToLower(strings.TrimSpace(*raw))
+	if pm == "" {
+		return nil, nil
+	}
+	if _, ok := validPaymentMethods[pm]; !ok {
+		return nil, ErrInvalidPaymentMethod
+	}
+	return &pm, nil
+}
+
+func NormalizeDescription(raw *string) (*string, error) {
+	if raw == nil {
+		return nil, nil
+	}
+	trimmed := strings.TrimSpace(*raw)
+	if trimmed == "" {
+		return nil, nil
+	}
+	if len(trimmed) > 500 {
+		return nil, ErrInvalidDescription
+	}
+	return &trimmed, nil
+}
+
+func NormalizeIdempotencyKey(raw string) (*string, error) {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return nil, nil
+	}
+	if len(trimmed) > 100 {
+		return nil, ErrInvalidIdempotencyKey
+	}
+	return &trimmed, nil
+}
+
+func ValidateSort(raw string) (string, error) {
+	s := strings.ToLower(strings.TrimSpace(raw))
+	if s == "" {
+		return "occurred_at_desc", nil
+	}
+	switch s {
+	case "occurred_at_desc", "occurred_at_asc", "amount_desc", "amount_asc":
+		return s, nil
+	default:
+		return "", ErrInvalidSort
+	}
+}
