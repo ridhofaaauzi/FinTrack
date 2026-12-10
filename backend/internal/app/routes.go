@@ -17,6 +17,7 @@ func (a *App) newRouter() http.Handler {
 
 	r.Use(middleware.RequestID)
 	r.Use(middleware.Recovery(a.Logger))
+	r.Use(middleware.AccessLog(a.Logger))
 	r.Use(middleware.SecurityHeaders)
 	r.Use(middleware.MaxBodySize(1 << 20)) // 1 MiB max JSON body
 	r.Use(cors.Handler(cors.Options{
@@ -55,13 +56,14 @@ func (a *App) newRouter() http.Handler {
 			})
 		})
 
-		// Public auth routes (rate-limited)
+		// Public auth routes (rate-limited; cookie endpoints enforce trusted Origin against CSRF)
+		trustedOrigin := middleware.RequireTrustedOrigin(a.Config.CORSAllowedOrigins)
 		api.Route("/auth", func(auth chi.Router) {
 			auth.Use(authRateLimiter.Middleware)
 			auth.Post("/register", a.identityHandler.Register)
 			auth.Post("/login", a.identityHandler.Login)
-			auth.Post("/refresh", a.identityHandler.Refresh)
-			auth.Post("/logout", a.identityHandler.Logout)
+			auth.With(trustedOrigin).Post("/refresh", a.identityHandler.Refresh)
+			auth.With(trustedOrigin).Post("/logout", a.identityHandler.Logout)
 		})
 
 		// Protected routes (require valid Bearer access token)

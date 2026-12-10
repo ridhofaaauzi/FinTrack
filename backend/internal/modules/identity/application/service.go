@@ -96,6 +96,9 @@ type LoginInput struct {
 	Password string
 }
 
+// dummyArgon2Hash is verified when a login email does not exist to equalize response timing.
+const dummyArgon2Hash = "$argon2id$v=19$m=65536,t=3,p=2$AAAAAAAAAAAAAAAAAAAAAA$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+
 func (s *Service) Login(ctx context.Context, input LoginInput) (domain.AuthResult, error) {
 	email, err := domain.NormalizeEmail(input.Email)
 	if err != nil || input.Password == "" {
@@ -105,6 +108,7 @@ func (s *Service) Login(ctx context.Context, input LoginInput) (domain.AuthResul
 	user, err := s.repo.FindUserByEmail(ctx, email)
 	if err != nil {
 		if errors.Is(err, domain.ErrUserNotFound) {
+			_, _ = s.hasher.Verify(input.Password, dummyArgon2Hash)
 			return domain.AuthResult{}, domain.ErrInvalidCredentials
 		}
 		return domain.AuthResult{}, err

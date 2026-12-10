@@ -80,9 +80,14 @@ export function TransactionsPage() {
   const deleteMutation = useMutation({
     mutationFn: (id: string) => apiRequest<void>(`/transactions/${id}`, { method: 'DELETE' }),
     onSuccess: () => {
+      setFormError(null);
       void queryClient.invalidateQueries({ queryKey: ['transactions'] });
       void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
       void queryClient.invalidateQueries({ queryKey: ['budget-current'] });
+      void queryClient.invalidateQueries({ queryKey: ['reports'] });
+    },
+    onError: (err) => {
+      setFormError(err instanceof ApiError ? err.message : 'Gagal menghapus transaksi.');
     },
   });
 
@@ -307,8 +312,13 @@ export function TransactionsPage() {
                         <button
                           type="button"
                           aria-label="Hapus transaksi"
-                          onClick={() => deleteMutation.mutate(tx.id)}
-                          className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                          disabled={deleteMutation.isPending}
+                          onClick={() => {
+                            if (window.confirm('Hapus transaksi ini? Sisa budget dan limit harian akan dihitung ulang.')) {
+                              deleteMutation.mutate(tx.id);
+                            }
+                          }}
+                          className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 disabled:opacity-40"
                         >
                           <Trash2 className="h-4 w-4" />
                         </button>

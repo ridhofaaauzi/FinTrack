@@ -1,13 +1,32 @@
+import { lazy, Suspense } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
+import { ErrorBoundary } from '@/components/feedback/ErrorBoundary';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { useAuth } from '@/features/auth/AuthContext';
 import { AuthPage } from '@/features/auth/AuthPage';
-import { BudgetPlanPage } from '@/features/budget/BudgetPlanPage';
-import { CategoriesPage } from '@/features/categories/CategoriesPage';
-import { DashboardPage } from '@/features/dashboard/DashboardPage';
-import { OnboardingPage } from '@/features/financial-profile/OnboardingPage';
-import { ReportsPage } from '@/features/reports/ReportsPage';
-import { TransactionsPage } from '@/features/transactions/TransactionsPage';
+
+const DashboardPage = lazy(() =>
+  import('@/features/dashboard/DashboardPage').then((m) => ({ default: m.DashboardPage })),
+);
+const TransactionsPage = lazy(() =>
+  import('@/features/transactions/TransactionsPage').then((m) => ({ default: m.TransactionsPage })),
+);
+const BudgetPlanPage = lazy(() =>
+  import('@/features/budget/BudgetPlanPage').then((m) => ({ default: m.BudgetPlanPage })),
+);
+const CategoriesPage = lazy(() =>
+  import('@/features/categories/CategoriesPage').then((m) => ({ default: m.CategoriesPage })),
+);
+const ReportsPage = lazy(() =>
+  import('@/features/reports/ReportsPage').then((m) => ({ default: m.ReportsPage })),
+);
+const OnboardingPage = lazy(() =>
+  import('@/features/financial-profile/OnboardingPage').then((m) => ({ default: m.OnboardingPage })),
+);
+
+function RouteFallback() {
+  return <div className="py-12 text-center text-sm text-slate-500">Memuat halaman...</div>;
+}
 
 export function AppRouter() {
   const { user, isLoading } = useAuth();
@@ -22,24 +41,30 @@ export function AppRouter() {
 
   if (!user) {
     return (
-      <Routes>
-        <Route path="/auth" element={<AuthPage />} />
-        <Route path="*" element={<Navigate to="/auth" replace />} />
-      </Routes>
+      <ErrorBoundary>
+        <Routes>
+          <Route path="/auth" element={<AuthPage />} />
+          <Route path="*" element={<Navigate to="/auth" replace />} />
+        </Routes>
+      </ErrorBoundary>
     );
   }
 
   return (
-    <Routes>
-      <Route element={<AppLayout />}>
-        <Route path="/" element={<DashboardPage />} />
-        <Route path="/transactions" element={<TransactionsPage />} />
-        <Route path="/budget" element={<BudgetPlanPage />} />
-        <Route path="/categories" element={<CategoriesPage />} />
-        <Route path="/reports" element={<ReportsPage />} />
-        <Route path="/onboarding" element={<OnboardingPage />} />
-      </Route>
-      <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
+    <ErrorBoundary>
+      <Suspense fallback={<RouteFallback />}>
+        <Routes>
+          <Route element={<AppLayout />}>
+            <Route path="/" element={<DashboardPage />} />
+            <Route path="/transactions" element={<TransactionsPage />} />
+            <Route path="/budget" element={<BudgetPlanPage />} />
+            <Route path="/categories" element={<CategoriesPage />} />
+            <Route path="/reports" element={<ReportsPage />} />
+            <Route path="/onboarding" element={<OnboardingPage />} />
+          </Route>
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </Suspense>
+    </ErrorBoundary>
   );
 }

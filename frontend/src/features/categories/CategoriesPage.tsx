@@ -31,7 +31,11 @@ export function CategoriesPage() {
 
   const archiveMutation = useMutation({
     mutationFn: (id: string) => apiRequest<{ category: Category }>(`/categories/${id}`, { method: 'DELETE' }),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['categories'] }),
+    onSuccess: () => {
+      setErrMsg(null);
+      void queryClient.invalidateQueries({ queryKey: ['categories'] });
+    },
+    onError: (err) => setErrMsg(err instanceof ApiError ? err.message : 'Gagal mengarsipkan kategori.'),
   });
 
   const expenseCategories = (data?.categories ?? []).filter((c) => c.category_type === 'expense');
@@ -112,8 +116,13 @@ export function CategoriesPage() {
                     ) : (
                       <button
                         type="button"
-                        onClick={() => archiveMutation.mutate(c.id)}
-                        className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-rose-600 hover:bg-rose-50"
+                        disabled={archiveMutation.isPending}
+                        onClick={() => {
+                          if (window.confirm(`Arsipkan kategori "${c.name}"? Transaksi lama tetap tersimpan.`)) {
+                            archiveMutation.mutate(c.id);
+                          }
+                        }}
+                        className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-rose-600 hover:bg-rose-50 disabled:opacity-40"
                       >
                         <Archive className="h-3.5 w-3.5" /> Arsipkan
                       </button>

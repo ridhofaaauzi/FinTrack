@@ -38,6 +38,11 @@ export class ApiError extends Error {
 // Keep access token strictly in memory (never localStorage) per security guidelines.
 let inMemoryAccessToken: string | null = null;
 let refreshPromise: Promise<AuthResponse | null> | null = null;
+let onSessionExpiredHandler: (() => void) | null = null;
+
+export function setOnSessionExpired(handler: (() => void) | null) {
+  onSessionExpiredHandler = handler;
+}
 
 export function setAccessToken(token: string | null) {
   inMemoryAccessToken = token;
@@ -100,6 +105,8 @@ export async function apiRequest<T>(
     const refreshed = await refreshSession();
     if (refreshed) {
       res = await execute();
+    } else {
+      onSessionExpiredHandler?.();
     }
   }
 

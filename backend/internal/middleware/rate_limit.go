@@ -3,10 +3,16 @@ package middleware
 import (
 	"net"
 	"net/http"
+	"strings"
 	"sync"
 	"time"
 
 	"fintrack/backend/internal/platform/httpx"
+)
+
+const (
+	rateBucketIdleTTL   = 10 * time.Minute
+	rateBucketMaxEntries = 10_000
 )
 
 type rateBucket struct {
@@ -14,12 +20,13 @@ type rateBucket struct {
 	lastCheck time.Time
 }
 
-// RateLimiter implements a simple per-IP token bucket limiter for sensitive endpoints.
+// RateLimiter implements a bounded per-IP token bucket limiter safe behind reverse proxies.
 type RateLimiter struct {
-	mu       sync.Mutex
-	buckets  map[string]*rateBucket
-	rate     float64 // tokens per second
-	capacity float64
+	mu          sync.Mutex
+	buckets     map[string]*rateBucket
+	rate        float64 // tokens per second
+	capacity    float64
+	lastCleanup time.Time
 }
 
 func NewRateLimiter(requestsPerMinute int, burst int) *RateLimiter {
@@ -30,15 +37,16 @@ func NewRateLimiter(requestsPerMinute int, burst int) *RateLimiter {
 		burst = 10
 	}
 	return &RateLimiter{
-		buckets:  make(map[string]*rateBucket),
-		rate:     float64(requestsPerMinute) / 60.0,
-		capacity: float64(burst),
+		buckets:     make(map[string]*rateBucket),
+		rate:        float64(requestsPerMinute) / 60.0,
+		capacity:    float64(burst),
+		lastCleanup: time.Now(),
 	}
 }
 
 func (rl *RateLimiter) Middleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		ip := extractIP(r)
+		ip := extractClientIP(r)
 		if !rl.allow(ip) {
 			reqID := GetRequestID(r.Context())
 			w.Header().Set("Retry-After", "60")
@@ -54,6 +62,11 @@ func (rl *RateLimiter) allow(key string) bool {
 	defer rl.mu.Unlock()
 
 	now := time.Now()
+	if now.Sub(rl.lastCleanup) >= 2*time.Minute || len(rl.buckets) >= rateBucketMaxEntries {
+		rl.evictStaleLocked(now)
+		rl.lastCleanup = now
+	}
+
 	b, ok := rl.buckets[key]
 	if !ok {
 		rl.buckets[key] = &rateBucket{
@@ -76,7 +89,27 @@ func (rl *RateLimiter) allow(key string) bool {
 	return true
 }
 
-func extractIP(r *http.Request) string {
+func (rl *RateLimiter) evictStaleLocked(now time.Time) {
+	for k, b := range rl.buckets {
+		if now.Sub(b.lastCheck) > rateBucketIdleTTL {
+			delete(rl.buckets, k)
+		}
+	}
+	// Hard cap fallback if flooded by unique IPs within TTL
+	if len(rl.buckets) >= rateBucketMaxEntries {
+		clear(rl.buckets)
+	}
+}
+
+// extractClientIP prefers the leftmost X-Forwarded-For IP (e.g. behind Render/Cloudflare proxy),
+// falling back to RemoteAddr.
+func extractClientIP(r *http.Request) string {
+	if xff := strings.TrimSpace(r.Header.Get("X-Forwarded-For")); xff != "" {
+		first := strings.TrimSpace(strings.Split(xff, ",")[0])
+		if ip := net.ParseIP(first); ip != nil {
+			return ip.String()
+		}
+	}
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
 		return r.RemoteAddr

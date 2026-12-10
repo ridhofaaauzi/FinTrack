@@ -1,7 +1,6 @@
 package http
 
 import (
-	"encoding/json"
 	"errors"
 	"net/http"
 	"time"
@@ -250,7 +249,5 @@ func (h *Handler) handleError(w http.ResponseWriter, reqID string, err error) {
 }
 
 func decodeStrictJSON(r *http.Request, dst any) error {
-	dec := json.NewDecoder(r.Body)
-	dec.DisallowUnknownFields()
-	return dec.Decode(dst)
+	return httpx.DecodeStrictJSON(r, dst)
 }
