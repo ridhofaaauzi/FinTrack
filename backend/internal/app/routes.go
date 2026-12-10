@@ -93,6 +93,13 @@ func (a *App) newRouter() http.Handler {
 				bp.Get("/{id}/plan", a.budgetHandler.GetPeriodPlan)
 				bp.Put("/{id}/plan", a.budgetHandler.UpsertPeriodPlan)
 			})
+
+			protected.Get("/dashboard", a.reportHandler.GetDashboard)
+			protected.Route("/reports", func(rep chi.Router) {
+				rep.Get("/summary", a.reportHandler.GetSummary)
+				rep.Get("/expenses-by-category", a.reportHandler.GetExpensesByCategory)
+				rep.Get("/trends", a.reportHandler.GetTrends)
+			})
 		})
 	})
 

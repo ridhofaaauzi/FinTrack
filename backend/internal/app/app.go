@@ -21,6 +21,9 @@ import (
 	profileApp "fintrack/backend/internal/modules/profile/application"
 	profileHTTP "fintrack/backend/internal/modules/profile/delivery/http"
 	profileInfra "fintrack/backend/internal/modules/profile/infrastructure"
+	reportApp "fintrack/backend/internal/modules/report/application"
+	reportHTTP "fintrack/backend/internal/modules/report/delivery/http"
+	reportInfra "fintrack/backend/internal/modules/report/infrastructure"
 	txApp "fintrack/backend/internal/modules/transaction/application"
 	txHTTP "fintrack/backend/internal/modules/transaction/delivery/http"
 	txInfra "fintrack/backend/internal/modules/transaction/infrastructure"
@@ -40,6 +43,7 @@ type App struct {
 	categoryHandler    *categoryHTTP.Handler
 	transactionHandler *txHTTP.Handler
 	budgetHandler      *budgetHTTP.Handler
+	reportHandler      *reportHTTP.Handler
 }
 
 func New(ctx context.Context, cfg config.Config, log *slog.Logger) (*App, error) {
@@ -77,6 +81,11 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (*App, error)
 	budgetSvc := budgetApp.NewService(budgetRepo, clk)
 	budgetHandler := budgetHTTP.NewHandler(budgetSvc)
 
+	// Dashboard & Reporting module
+	reportRepo := reportInfra.NewRepository(pool)
+	reportSvc := reportApp.NewService(reportRepo, budgetSvc, clk)
+	reportHandler := reportHTTP.NewHandler(reportSvc)
+
 	a := &App{
 		Config:             cfg,
 		Logger:             log,
@@ -88,6 +97,7 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (*App, error)
 		categoryHandler:    categoryHandler,
 		transactionHandler: txHandler,
 		budgetHandler:      budgetHandler,
+		reportHandler:      reportHandler,
 	}
 	a.Router = a.newRouter()
 
