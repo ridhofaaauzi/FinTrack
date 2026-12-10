@@ -1,41 +1,45 @@
-import { Route, Routes } from 'react-router-dom';
-
-function SetupHomePage() {
-  return (
-    <main className="mx-auto flex min-h-screen max-w-3xl flex-col justify-center px-6 py-12">
-      <div className="rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
-        <span className="inline-flex items-center rounded-full bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-700">
-          MVP Setup Ready
-        </span>
-        <h1 className="mt-4 text-3xl font-bold tracking-tight text-slate-900">
-          FinTrack
-        </h1>
-        <p className="mt-2 text-slate-600">
-          Personal finance tracking, payday-oriented budget planning, and dynamic daily safe limit.
-        </p>
-        <div className="mt-6 grid gap-3 sm:grid-cols-3">
-          <div className="rounded-xl border border-slate-100 bg-slate-50 p-4">
-            <p className="text-xs font-medium text-slate-500">Architecture</p>
-            <p className="mt-1 text-sm font-semibold text-slate-800">Modular Monolith</p>
-          </div>
-          <div className="rounded-xl border border-slate-100 bg-slate-50 p-4">
-            <p className="text-xs font-medium text-slate-500">Backend</p>
-            <p className="mt-1 text-sm font-semibold text-slate-800">Go + PostgreSQL + SQLC</p>
-          </div>
-          <div className="rounded-xl border border-slate-100 bg-slate-50 p-4">
-            <p className="text-xs font-medium text-slate-500">Currency</p>
-            <p className="mt-1 text-sm font-semibold text-slate-800">IDR (Integer Minor Units)</p>
-          </div>
-        </div>
-      </div>
-    </main>
-  );
-}
+import { Navigate, Route, Routes } from 'react-router-dom';
+import { AppLayout } from '@/components/layout/AppLayout';
+import { useAuth } from '@/features/auth/AuthContext';
+import { AuthPage } from '@/features/auth/AuthPage';
+import { BudgetPlanPage } from '@/features/budget/BudgetPlanPage';
+import { CategoriesPage } from '@/features/categories/CategoriesPage';
+import { DashboardPage } from '@/features/dashboard/DashboardPage';
+import { OnboardingPage } from '@/features/financial-profile/OnboardingPage';
+import { ReportsPage } from '@/features/reports/ReportsPage';
+import { TransactionsPage } from '@/features/transactions/TransactionsPage';
 
 export function AppRouter() {
+  const { user, isLoading } = useAuth();
+
+  if (isLoading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-slate-50 text-sm text-slate-500">
+        Memuat FinTrack...
+      </div>
+    );
+  }
+
+  if (!user) {
+    return (
+      <Routes>
+        <Route path="/auth" element={<AuthPage />} />
+        <Route path="*" element={<Navigate to="/auth" replace />} />
+      </Routes>
+    );
+  }
+
   return (
     <Routes>
-      <Route path="/" element={<SetupHomePage />} />
+      <Route element={<AppLayout />}>
+        <Route path="/" element={<DashboardPage />} />
+        <Route path="/transactions" element={<TransactionsPage />} />
+        <Route path="/budget" element={<BudgetPlanPage />} />
+        <Route path="/categories" element={<CategoriesPage />} />
+        <Route path="/reports" element={<ReportsPage />} />
+        <Route path="/onboarding" element={<OnboardingPage />} />
+      </Route>
+      <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );
 }

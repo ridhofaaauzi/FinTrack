@@ -1,0 +1,247 @@
+import { useQuery } from '@tanstack/react-query';
+import { Link } from 'react-router-dom';
+import {
+  AlertTriangle,
+  ArrowDownRight,
+  ArrowUpRight,
+  CalendarClock,
+  CheckCircle2,
+  Plus,
+  ShieldAlert,
+  Wallet,
+} from 'lucide-react';
+import { apiRequest } from '@/lib/api-client';
+import { formatIDR } from '@/lib/money';
+import type { DashboardResponse } from '@/types/api';
+
+function StatusBadge({ status }: { status: 'safe' | 'warning' | 'exceeded' }) {
+  if (status === 'exceeded') {
+    return (
+      <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-100 px-3 py-1 text-xs font-semibold text-rose-800">
+        <ShieldAlert className="h-3.5 w-3.5" /> Melewati Limit (Exceeded)
+      </span>
+    );
+  }
+  if (status === 'warning') {
+    return (
+      <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-800">
+        <AlertTriangle className="h-3.5 w-3.5" /> Mendekati Limit (Warning)
+      </span>
+    );
+  }
+  return (
+    <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-800">
+      <CheckCircle2 className="h-3.5 w-3.5" /> Aman (Safe)
+    </span>
+  );
+}
+
+export function DashboardPage() {
+  const { data, isLoading, error } = useQuery({
+    queryKey: ['dashboard'],
+    queryFn: () => apiRequest<DashboardResponse>('/dashboard'),
+    retry: false,
+  });
+
+  if (isLoading) {
+    return <div className="py-12 text-center text-sm text-slate-500">Memuat dashboard keuangan...</div>;
+  }
+
+  if (error || !data) {
+    return (
+      <div className="mx-auto max-w-xl rounded-2xl border border-emerald-200 bg-white p-8 text-center shadow-xs">
+        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600">
+          <Wallet className="h-6 w-6" />
+        </div>
+        <h2 className="mt-4 text-xl font-bold text-slate-900">Mulai Setup FinTrack Anda</h2>
+        <p className="mt-2 text-sm text-slate-600">
+          Atur tanggal gajian dan saldo awal terlebih dahulu agar dashboard dapat menghitung sisa budget dan limit aman harian Anda.
+        </p>
+        <Link
+          to="/onboarding"
+          className="mt-6 inline-flex rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700"
+        >
+          Atur Profil & Jadwal Gajian
+        </Link>
+      </div>
+    );
+  }
+
+  const maxCategoryAmount = Math.max(1, ...data.category_breakdown.map((c) => c.total_amount));
+
+  return (
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900">Dashboard Keuangan</h1>
+          <p className="mt-0.5 text-sm text-slate-600">
+            Periode gajian {data.period.start_date} s/d {data.period.end_date}
+          </p>
+        </div>
+        <div className="flex items-center gap-2.5">
+          <Link
+            to="/budget"
+            className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+          >
+            Atur Budget Plan
+          </Link>
+          <Link
+            to="/transactions"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
+          >
+            <Plus className="h-4 w-4" /> Catat Transaksi
+          </Link>
+        </div>
+      </div>
+
+      {/* Hero: Daily Safe Limit & Payday Countdown */}
+      <div className="grid gap-4 lg:grid-cols-3">
+        <div className="rounded-2xl border border-emerald-200 bg-white p-6 shadow-xs lg:col-span-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-semibold uppercase tracking-wide text-emerald-700">
+              Rekomendasi Limit Aman Harian
+            </span>
+            <StatusBadge status={data.today.status} />
+          </div>
+          <p className="mt-3 text-4xl font-extrabold tracking-tight text-slate-900">
+            {formatIDR(data.budget.daily_safe_limit)}
+            <span className="ml-1.5 text-base font-normal text-slate-500">/ hari</span>
+          </p>
+          <p className="mt-2 text-xs text-slate-500">
+            Pengeluaran variabel hari ini: <strong className="text-slate-800">{formatIDR(data.today.expense_total)}</strong> • Dihitung dari sisa budget variabel dibagi {data.period.remaining_days} hari tersisa (bukan jaminan saldo rekening).
+          </p>
+          {data.budget.is_over_budget && (
+            <div className="mt-3 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-medium text-rose-700">
+              Perhatian: Pengeluaran variabel sudah melampaui rencana sebesar {formatIDR(Math.abs(data.budget.remaining_variable))}.
+            </div>
+          )}
+        </div>
+
+        <div className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+              Menuju Gajian
+            </span>
+            <CalendarClock className="h-5 w-5 text-emerald-600" />
+          </div>
+          <div className="my-3">
+            <p className="text-4xl font-extrabold text-slate-900">
+              {data.period.remaining_days} <span className="text-lg font-medium text-slate-500">hari</span>
+            </p>
+            <p className="mt-1 text-xs text-slate-500">Gajian berikutnya: {data.period.next_payday}</p>
+          </div>
+          <div className="border-t border-slate-100 pt-3 text-xs text-slate-600">
+            Alokasi tabungan periode ini: <strong className="text-slate-900">{formatIDR(data.allocations.savings)}</strong>
+          </div>
+        </div>
+      </div>
+
+      {/* Key Metric Cards — clearly separating Actual Cash vs Spendable Plan */}
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+          <p className="text-xs font-medium text-slate-500">Saldo Kas Aktual</p>
+          <p className="mt-1.5 text-xl font-bold text-slate-900">{formatIDR(data.cash_position.available_cash)}</p>
+          <p className="mt-1 text-[11px] text-slate-500">Saldo awal + kas masuk − kas keluar</p>
+        </div>
+
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+          <p className="text-xs font-medium text-slate-500">Sisa Variable Budget</p>
+          <p className={`mt-1.5 text-xl font-bold ${data.budget.is_over_budget ? 'text-rose-600' : 'text-emerald-700'}`}>
+            {formatIDR(data.budget.remaining_variable)}
+          </p>
+          <p className="mt-1 text-[11px] text-slate-500">Dari budget variabel {formatIDR(data.budget.variable)}</p>
+        </div>
+
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+          <p className="text-xs font-medium text-slate-500">Pemasukan Aktual (Periode)</p>
+          <p className="mt-1.5 text-xl font-bold text-slate-900">{formatIDR(data.income.actual)}</p>
+          <p className="mt-1 text-[11px] text-slate-500">Rencana pendapatan: {formatIDR(data.income.planned)}</p>
+        </div>
+
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+          <p className="text-xs font-medium text-slate-500">Terpakai (Variabel)</p>
+          <p className="mt-1.5 text-xl font-bold text-slate-900">{formatIDR(data.budget.actual_variable_spend)}</p>
+          <p className="mt-1 text-[11px] text-slate-500">Alokasi tetap: {formatIDR(data.allocations.fixed)}</p>
+        </div>
+      </div>
+
+      {/* Breakdown & Recent Transactions */}
+      <div className="grid gap-6 lg:grid-cols-2">
+        <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
+          <h2 className="text-base font-semibold text-slate-900">Pengeluaran per Kategori (Periode Ini)</h2>
+          {data.category_breakdown.length === 0 ? (
+            <p className="mt-4 text-sm text-slate-500">Belum ada pengeluaran pada periode ini.</p>
+          ) : (
+            <div className="mt-4 space-y-3">
+              {data.category_breakdown.map((cat, idx) => {
+                const pct = Math.min(100, Math.round((cat.total_amount / maxCategoryAmount) * 100));
+                return (
+                  <div key={cat.category_id ?? idx}>
+                    <div className="flex items-center justify-between text-sm">
+                      <span className="font-medium text-slate-700">{cat.category_name}</span>
+                      <span className="font-semibold text-slate-900">{formatIDR(cat.total_amount)}</span>
+                    </div>
+                    <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-slate-100">
+                      <div className="h-full rounded-full bg-emerald-500" style={{ width: `${pct}%` }} />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+
+        <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
+          <div className="flex items-center justify-between">
+            <h2 className="text-base font-semibold text-slate-900">Transaksi Terbaru</h2>
+            <Link to="/transactions" className="text-xs font-semibold text-emerald-700 hover:underline">
+              Lihat Semua →
+            </Link>
+          </div>
+          {data.recent_transactions.length === 0 ? (
+            <p className="mt-4 text-sm text-slate-500">Belum ada transaksi tercatat.</p>
+          ) : (
+            <ul className="mt-4 divide-y divide-slate-100">
+              {data.recent_transactions.map((tx) => (
+                <li key={tx.id} className="flex items-center justify-between py-3">
+                  <div className="flex items-center gap-3">
+                    <div
+                      className={`flex h-9 w-9 items-center justify-center rounded-xl ${
+                        tx.transaction_type === 'income'
+                          ? 'bg-emerald-50 text-emerald-600'
+                          : 'bg-rose-50 text-rose-600'
+                      }`}
+                    >
+                      {tx.transaction_type === 'income' ? (
+                        <ArrowDownRight className="h-4 w-4" />
+                      ) : (
+                        <ArrowUpRight className="h-4 w-4" />
+                      )}
+                    </div>
+                    <div>
+                      <p className="text-sm font-medium text-slate-900">
+                        {tx.description || tx.category_name || 'Transaksi'}
+                      </p>
+                      <p className="text-xs text-slate-500">
+                        {tx.category_name ?? 'Tanpa Kategori'} • {new Date(tx.occurred_at).toLocaleDateString('id-ID')}
+                      </p>
+                    </div>
+                  </div>
+                  <span
+                    className={`text-sm font-semibold ${
+                      tx.transaction_type === 'income' ? 'text-emerald-700' : 'text-slate-900'
+                    }`}
+                  >
+                    {tx.transaction_type === 'income' ? '+' : '-'}
+                    {formatIDR(tx.amount)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </div>
+    </div>
+  );
+}

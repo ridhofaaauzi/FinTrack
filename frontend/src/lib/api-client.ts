@@ -1,3 +1,5 @@
+import type { AuthResponse } from '@/types/api';
+
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? '/api/v1';
 
 export interface ApiErrorPayload {
@@ -22,15 +24,73 @@ export class ApiError extends Error {
   }
 }
 
-export async function apiRequest<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${API_BASE_URL}${path}`, {
-    ...init,
-    headers: {
+// Keep access token strictly in memory (never localStorage) per security guidelines.
+let inMemoryAccessToken: string | null = null;
+let refreshPromise: Promise<AuthResponse | null> | null = null;
+
+export function setAccessToken(token: string | null) {
+  inMemoryAccessToken = token;
+}
+
+export function getAccessToken(): string | null {
+  return inMemoryAccessToken;
+}
+
+export async function refreshSession(): Promise<AuthResponse | null> {
+  if (!refreshPromise) {
+    refreshPromise = (async () => {
+      try {
+        const res = await fetch(`${API_BASE_URL}/auth/refresh`, {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+        });
+        if (!res.ok) {
+          setAccessToken(null);
+          return null;
+        }
+        const data = (await res.json()) as AuthResponse;
+        setAccessToken(data.access_token);
+        return data;
+      } catch {
+        setAccessToken(null);
+        return null;
+      } finally {
+        refreshPromise = null;
+      }
+    })();
+  }
+  return refreshPromise;
+}
+
+export async function apiRequest<T>(
+  path: string,
+  init?: RequestInit & { skipAuthRefresh?: boolean },
+): Promise<T> {
+  const execute = async () => {
+    const headers: Record<string, string> = {
       'Content-Type': 'application/json',
-      ...init?.headers,
-    },
-    credentials: 'include',
-  });
+      ...(init?.headers as Record<string, string> | undefined),
+    };
+    if (inMemoryAccessToken && !headers['Authorization']) {
+      headers['Authorization'] = `Bearer ${inMemoryAccessToken}`;
+    }
+
+    return fetch(`${API_BASE_URL}${path}`, {
+      ...init,
+      headers,
+      credentials: 'include',
+    });
+  };
+
+  let res = await execute();
+
+  if (res.status === 401 && !init?.skipAuthRefresh && !path.startsWith('/auth/')) {
+    const refreshed = await refreshSession();
+    if (refreshed) {
+      res = await execute();
+    }
+  }
 
   if (!res.ok) {
     let payload: ApiErrorPayload | null = null;

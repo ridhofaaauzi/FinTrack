@@ -1,0 +1,226 @@
+export interface User {
+  id: string;
+  email: string;
+  display_name: string;
+  email_verified_at?: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AuthResponse {
+  user: User;
+  access_token: string;
+  expires_at: string;
+}
+
+export interface FinancialProfile {
+  id: string;
+  user_id: string;
+  currency_code: string;
+  timezone: string;
+  payday_day: number | null;
+  next_payday_override: string | null;
+  opening_balance: number;
+  setup_completed_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export type CategoryType = 'income' | 'expense';
+
+export interface Category {
+  id: string;
+  user_id?: string | null;
+  name: string;
+  category_type: CategoryType;
+  is_default: boolean;
+  is_archived: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export type PaymentMethod = 'cash' | 'debit' | 'credit' | 'transfer' | 'e-wallet' | 'other';
+
+export interface Transaction {
+  id: string;
+  user_id: string;
+  budget_period_id?: string | null;
+  category_id?: string | null;
+  category_name?: string | null;
+  transaction_type: CategoryType;
+  amount: number;
+  description?: string | null;
+  occurred_at: string;
+  payment_method?: PaymentMethod | null;
+  counts_toward_variable_budget: boolean;
+  status: 'posted' | 'voided';
+  idempotency_key?: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface TransactionListResult {
+  items: Transaction[];
+  page: number;
+  page_size: number;
+  total_items: number;
+  total_pages: number;
+}
+
+export interface BudgetPeriod {
+  id: string;
+  user_id: string;
+  start_date: string;
+  end_date: string;
+  next_payday: string;
+  status: 'upcoming' | 'active' | 'closed';
+  created_at: string;
+}
+
+export type AllocationType = 'fixed' | 'savings' | 'other';
+
+export interface BudgetAllocation {
+  id: string;
+  budget_plan_id: string;
+  allocation_type: AllocationType;
+  name: string;
+  amount: number;
+  is_active: boolean;
+}
+
+export interface BudgetPlan {
+  id: string;
+  budget_period_id: string;
+  planned_income: number;
+  fixed_allocations_total: number;
+  savings_allocation: number;
+  other_allocations_total: number;
+  variable_budget: number;
+  allocations_exceed_income: boolean;
+  calculation_basis: 'planned_income' | 'actual_funds';
+  confirmed_at?: string | null;
+  allocations: BudgetAllocation[];
+}
+
+export interface CalculationMetrics {
+  remaining_days: number;
+  actual_income: number;
+  total_expenses: number;
+  actual_variable_spend: number;
+  remaining_variable_budget: number;
+  daily_safe_limit: number;
+  is_over_budget: boolean;
+  today_expense_total: number;
+  today_spending_status: 'safe' | 'warning' | 'exceeded';
+  warning_threshold_percent: number;
+}
+
+export interface PeriodDetail {
+  period: BudgetPeriod;
+  plan: BudgetPlan | null;
+  metrics: CalculationMetrics;
+  currency: string;
+  timezone: string;
+}
+
+export interface CategoryBreakdownItem {
+  category_id?: string | null;
+  category_name: string;
+  total_amount: number;
+  transaction_count: number;
+}
+
+export interface DashboardResponse {
+  period: {
+    id: string;
+    start_date: string;
+    end_date: string;
+    next_payday: string;
+    remaining_days: number;
+    status: string;
+  };
+  cash_position: {
+    opening_balance: number;
+    cumulative_income: number;
+    cumulative_expenses: number;
+    available_cash: number;
+  };
+  income: {
+    planned: number;
+    actual: number;
+  };
+  allocations: {
+    fixed: number;
+    savings: number;
+    other: number;
+    exceeds_income: boolean;
+  };
+  budget: {
+    variable: number;
+    actual_variable_spend: number;
+    remaining_variable: number;
+    daily_safe_limit: number;
+    is_over_budget: boolean;
+    calculation_basis: string;
+  };
+  today: {
+    expense_total: number;
+    status: 'safe' | 'warning' | 'exceeded';
+    warning_threshold_percent: number;
+  };
+  category_breakdown: CategoryBreakdownItem[];
+  recent_transactions: Array<{
+    id: string;
+    category_id?: string | null;
+    category_name?: string | null;
+    transaction_type: CategoryType;
+    amount: number;
+    description?: string | null;
+    payment_method?: PaymentMethod | null;
+    occurred_at: string;
+  }>;
+  currency: string;
+  metadata: {
+    currency: string;
+    timezone: string;
+    calculated_at: string;
+  };
+}
+
+export interface SummaryReport {
+  report_mode: 'payday_period' | 'calendar_month' | 'custom';
+  start_date: string;
+  end_date: string;
+  total_income: number;
+  total_expenses: number;
+  variable_expenses: number;
+  net_cash_flow: number;
+  transaction_count: number;
+  income_by_source: CategoryBreakdownItem[];
+  currency: string;
+  timezone: string;
+}
+
+export interface CategoryReport {
+  report_mode: string;
+  start_date: string;
+  end_date: string;
+  total: number;
+  categories: CategoryBreakdownItem[];
+  currency: string;
+  timezone: string;
+}
+
+export interface TrendsReport {
+  granularity: 'daily' | 'weekly' | 'monthly';
+  start_date: string;
+  end_date: string;
+  points: Array<{
+    date: string;
+    total_income: number;
+    total_expenses: number;
+    net_cash_flow: number;
+  }>;
+  currency: string;
+  timezone: string;
+}

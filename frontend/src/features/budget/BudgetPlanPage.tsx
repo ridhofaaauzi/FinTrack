@@ -1,0 +1,278 @@
+import { useEffect, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link } from 'react-router-dom';
+import { AlertTriangle, CheckCircle2, Plus, Trash2 } from 'lucide-react';
+import { apiRequest, ApiError } from '@/lib/api-client';
+import { formatIDR } from '@/lib/money';
+import type { AllocationType, PeriodDetail } from '@/types/api';
+
+interface AllocationRow {
+  allocation_type: AllocationType;
+  name: string;
+  amount: string;
+}
+
+export function BudgetPlanPage() {
+  const queryClient = useQueryClient();
+
+  const { data, isLoading, error } = useQuery({
+    queryKey: ['budget-current'],
+    queryFn: () => apiRequest<PeriodDetail>('/budget-periods/current'),
+    retry: false,
+  });
+
+  const [plannedIncome, setPlannedIncome] = useState('6500000');
+  const [basis, setBasis] = useState<'planned_income' | 'actual_funds'>('planned_income');
+  const [rows, setRows] = useState<AllocationRow[]>([
+    { allocation_type: 'fixed', name: 'Tagihan & Sewa', amount: '1050000' },
+    { allocation_type: 'savings', name: 'Tabungan Bulanan', amount: '1500000' },
+  ]);
+  const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (data?.plan) {
+      setPlannedIncome(String(data.plan.planned_income));
+      setBasis(data.plan.calculation_basis);
+      setRows(
+        data.plan.allocations.map((a) => ({
+          allocation_type: a.allocation_type,
+          name: a.name,
+          amount: String(a.amount),
+        })),
+      );
+    }
+  }, [data]);
+
+  const mutation = useMutation({
+    mutationFn: () => {
+      if (!data?.period.id) throw new Error('Periode aktif tidak ditemukan.');
+      return apiRequest<PeriodDetail>(`/budget-periods/${data.period.id}/plan`, {
+        method: 'PUT',
+        body: JSON.stringify({
+          planned_income: Math.max(0, Math.floor(Number(plannedIncome || '0'))),
+          calculation_basis: basis,
+          confirm: true,
+          allocations: rows
+            .filter((r) => r.name.trim() !== '')
+            .map((r) => ({
+              allocation_type: r.allocation_type,
+              name: r.name.trim(),
+              amount: Math.max(0, Math.floor(Number(r.amount || '0'))),
+              is_active: true,
+            })),
+        }),
+      });
+    },
+    onSuccess: () => {
+      setErrorMsg(null);
+      setStatusMsg('Rencana budget periode ini berhasil disimpan & dikonfirmasi.');
+      void queryClient.invalidateQueries({ queryKey: ['budget-current'] });
+      void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+    },
+    onError: (err) => {
+      setStatusMsg(null);
+      setErrorMsg(err instanceof ApiError ? err.message : 'Gagal menyimpan rencana budget.');
+    },
+  });
+
+  if (isLoading) {
+    return <div className="py-12 text-center text-sm text-slate-500">Memuat periode budget...</div>;
+  }
+
+  if (error) {
+    return (
+      <div className="mx-auto max-w-xl rounded-2xl border border-amber-200 bg-amber-50 p-6">
+        <h2 className="text-lg font-semibold text-amber-900">Jadwal Gajian Belum Diatur</h2>
+        <p className="mt-1 text-sm text-amber-800">
+          Atur tanggal gajian terlebih dahulu di halaman Profil & Gajian sebelum menyusun rencana budget.
+        </p>
+        <Link
+          to="/onboarding"
+          className="mt-4 inline-flex rounded-xl bg-amber-600 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-700"
+        >
+          Atur Jadwal Gajian
+        </Link>
+      </div>
+    );
+  }
+
+  const incomeVal = Math.max(0, Math.floor(Number(plannedIncome || '0')));
+  const protectedTotal = rows.reduce((sum, r) => sum + Math.max(0, Math.floor(Number(r.amount || '0'))), 0);
+  const exceeds = protectedTotal > incomeVal;
+  const previewVariable = Math.max(0, incomeVal - protectedTotal);
+  const remainingDays = data?.metrics.remaining_days ?? 1;
+  const previewDaily = remainingDays > 0 ? Math.floor(previewVariable / remainingDays) : 0;
+
+  return (
+    <div className="mx-auto max-w-3xl space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900">Rencana Budget Periode Aktif</h1>
+          {data && (
+            <p className="mt-1 text-sm text-slate-600">
+              Periode {data.period.start_date} s/d {data.period.end_date} ({data.metrics.remaining_days} hari menuju gajian {data.period.next_payday})
+            </p>
+          )}
+        </div>
+      </div>
+
+      {statusMsg && (
+        <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+          <CheckCircle2 className="h-4 w-4 shrink-0" />
+          {statusMsg}
+        </div>
+      )}
+
+      {errorMsg && (
+        <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+          {errorMsg}
+        </div>
+      )}
+
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          mutation.mutate();
+        }}
+        className="space-y-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-xs"
+      >
+        <div className="grid gap-5 sm:grid-cols-2">
+          <div>
+            <label htmlFor="planned-income" className="block text-sm font-medium text-slate-700">
+              Rencana Pendapatan Periode Ini (IDR)
+            </label>
+            <input
+              id="planned-income"
+              type="number"
+              min={0}
+              step={50000}
+              value={plannedIncome}
+              onChange={(e) => setPlannedIncome(e.target.value)}
+              className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+            />
+            <p className="mt-1 text-xs text-slate-500">
+              Nilai rencana tidak langsung menambah kas aktual sampai transaksi pemasukan dicatat.
+            </p>
+          </div>
+
+          <div>
+            <label htmlFor="calc-basis" className="block text-sm font-medium text-slate-700">
+              Basis Perhitungan
+            </label>
+            <select
+              id="calc-basis"
+              value={basis}
+              onChange={(e) => setBasis(e.target.value as 'planned_income' | 'actual_funds')}
+              className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+            >
+              <option value="planned_income">Rencana Pendapatan (Gaji Tetap)</option>
+              <option value="actual_funds">Dana Aktual Tersedia (Freelance / Tidak Tetap)</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm font-semibold text-slate-900">Alokasi Terproteksi (Kewajiban Tetap, Tabungan, Lainnya)</h2>
+            <button
+              type="button"
+              onClick={() => setRows([...rows, { allocation_type: 'fixed', name: '', amount: '0' }])}
+              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            >
+              <Plus className="h-3.5 w-3.5" /> Tambah Alokasi
+            </button>
+          </div>
+
+          <div className="mt-3 space-y-2.5">
+            {rows.map((row, idx) => (
+              <div key={idx} className="grid grid-cols-12 gap-2">
+                <select
+                  aria-label="Tipe alokasi"
+                  value={row.allocation_type}
+                  onChange={(e) => {
+                    const next = [...rows];
+                    next[idx] = { ...row, allocation_type: e.target.value as AllocationType };
+                    setRows(next);
+                  }}
+                  className="col-span-4 rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-xs sm:col-span-3"
+                >
+                  <option value="fixed">Tetap (Fixed)</option>
+                  <option value="savings">Tabungan</option>
+                  <option value="other">Lainnya</option>
+                </select>
+                <input
+                  aria-label="Nama alokasi"
+                  type="text"
+                  placeholder="Nama pos alokasi"
+                  value={row.name}
+                  onChange={(e) => {
+                    const next = [...rows];
+                    next[idx] = { ...row, name: e.target.value };
+                    setRows(next);
+                  }}
+                  className="col-span-4 rounded-xl border border-slate-300 px-3 py-2 text-xs sm:col-span-5"
+                />
+                <input
+                  aria-label="Nominal alokasi"
+                  type="number"
+                  min={0}
+                  step={10000}
+                  value={row.amount}
+                  onChange={(e) => {
+                    const next = [...rows];
+                    next[idx] = { ...row, amount: e.target.value };
+                    setRows(next);
+                  }}
+                  className="col-span-3 rounded-xl border border-slate-300 px-3 py-2 text-xs"
+                />
+                <button
+                  type="button"
+                  aria-label="Hapus alokasi"
+                  onClick={() => setRows(rows.filter((_, i) => i !== idx))}
+                  className="col-span-1 flex items-center justify-center rounded-xl text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Live Preview Summary */}
+        <div className={`rounded-xl border p-4 ${exceeds ? 'border-rose-200 bg-rose-50' : 'border-emerald-200 bg-emerald-50/70'}`}>
+          {exceeds && (
+            <div className="mb-3 flex items-center gap-2 text-xs font-semibold text-rose-700">
+              <AlertTriangle className="h-4 w-4 shrink-0" />
+              Peringatan: Total alokasi ({formatIDR(protectedTotal)}) melebihi rencana pendapatan ({formatIDR(incomeVal)}). Variable budget diset Rp0.
+            </div>
+          )}
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div>
+              <p className="text-xs text-slate-600">Total Terproteksi</p>
+              <p className="text-base font-bold text-slate-900">{formatIDR(protectedTotal)}</p>
+            </div>
+            <div>
+              <p className="text-xs text-slate-600">Estimasi Variable Budget</p>
+              <p className="text-base font-bold text-emerald-700">{formatIDR(previewVariable)}</p>
+            </div>
+            <div>
+              <p className="text-xs text-slate-600">Estimasi Limit Harian Awal</p>
+              <p className="text-base font-bold text-slate-900">{formatIDR(previewDaily)} / hari</p>
+            </div>
+          </div>
+        </div>
+
+        <div className="flex justify-end border-t border-slate-100 pt-4">
+          <button
+            type="submit"
+            disabled={mutation.isPending}
+            className="rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-60"
+          >
+            {mutation.isPending ? 'Menyimpan...' : 'Simpan & Konfirmasi Plan'}
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}
