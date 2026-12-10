@@ -1,0 +1,15 @@
+openapi: 3.1.0
+info:
+  title: FinTrack API
+  version: 1.0.0
+  description: Personal finance, payday-based budgeting, and dynamic daily safe limit API.
+servers:
+  - url: http://localhost:8080/api/v1
+    description: Local development
+paths:
+  /ping:
+    get:
+      summary: API health ping
+      responses:
+        "200":
+          description: Service is running
