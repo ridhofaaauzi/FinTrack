@@ -1,15 +1,611 @@
 openapi: 3.1.0
 info:
-  title: FinTrack API
+  title: FinTrack REST API
   version: 1.0.0
-  description: Personal finance, payday-based budgeting, and dynamic daily safe limit API.
+  description: |
+    Personal finance tracking, payday-based budgeting, dynamic daily safe limit,
+    and reporting API. All monetary values are exact integer IDR (`int64`).
 servers:
   - url: http://localhost:8080/api/v1
-    description: Local development
+    description: Local development server
+
+tags:
+  - name: Health
+  - name: Auth
+  - name: Profile
+  - name: Categories
+  - name: Transactions
+  - name: Budget Periods
+  - name: Dashboard & Reports
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Short-lived HS256 JWT access token (default TTL 15m).
+    RefreshCookie:
+      type: apiKey
+      in: cookie
+      name: fintrack_refresh_token
+      description: Rotating HttpOnly refresh token cookie scoped to `/api/v1/auth`.
+
+  schemas:
+    ErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code: { type: string, example: VALIDATION_ERROR }
+            message: { type: string, example: amount must be greater than zero }
+            request_id: { type: string, example: req_01234567-89ab-cdef }
+
+    User:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        email: { type: string, format: email }
+        display_name: { type: string }
+        email_verified_at: { type: string, format: date-time, nullable: true }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    AuthResponse:
+      type: object
+      properties:
+        user: { $ref: "#/components/schemas/User" }
+        access_token: { type: string }
+        expires_at: { type: string, format: date-time }
+
+    FinancialProfile:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        user_id: { type: string, format: uuid }
+        currency_code: { type: string, example: IDR }
+        timezone: { type: string, example: Asia/Jakarta }
+        payday_day: { type: integer, minimum: 1, maximum: 31, nullable: true }
+        next_payday_override: { type: string, format: date, nullable: true }
+        opening_balance: { type: integer, format: int64, minimum: 0 }
+        setup_completed_at: { type: string, format: date, nullable: true }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    Category:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        user_id: { type: string, format: uuid, nullable: true }
+        name: { type: string }
+        category_type: { type: string, enum: [income, expense] }
+        is_default: { type: boolean }
+        is_archived: { type: boolean }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    Transaction:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        user_id: { type: string, format: uuid }
+        budget_period_id: { type: string, format: uuid, nullable: true }
+        category_id: { type: string, format: uuid, nullable: true }
+        category_name: { type: string, nullable: true }
+        transaction_type: { type: string, enum: [income, expense] }
+        amount: { type: integer, format: int64, minimum: 1 }
+        description: { type: string, nullable: true }
+        occurred_at: { type: string, format: date-time }
+        payment_method:
+          type: string
+          enum: [cash, debit, credit, transfer, e-wallet, other]
+          nullable: true
+        counts_toward_variable_budget: { type: boolean }
+        status: { type: string, enum: [posted, voided] }
+        idempotency_key: { type: string, nullable: true }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    BudgetPeriod:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        user_id: { type: string, format: uuid }
+        start_date: { type: string, format: date }
+        end_date: { type: string, format: date }
+        next_payday: { type: string, format: date }
+        status: { type: string, enum: [upcoming, active, closed] }
+        created_at: { type: string, format: date-time }
+
+    BudgetAllocation:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        budget_plan_id: { type: string, format: uuid }
+        allocation_type: { type: string, enum: [fixed, savings, other] }
+        name: { type: string }
+        amount: { type: integer, format: int64, minimum: 0 }
+        is_active: { type: boolean }
+
+    BudgetPlan:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        budget_period_id: { type: string, format: uuid }
+        planned_income: { type: integer, format: int64 }
+        fixed_allocations_total: { type: integer, format: int64 }
+        savings_allocation: { type: integer, format: int64 }
+        other_allocations_total: { type: integer, format: int64 }
+        variable_budget: { type: integer, format: int64 }
+        allocations_exceed_income: { type: boolean }
+        calculation_basis: { type: string, enum: [planned_income, actual_funds] }
+        confirmed_at: { type: string, format: date-time, nullable: true }
+        allocations:
+          type: array
+          items: { $ref: "#/components/schemas/BudgetAllocation" }
+
+    CalculationMetrics:
+      type: object
+      properties:
+        remaining_days: { type: integer }
+        actual_income: { type: integer, format: int64 }
+        total_expenses: { type: integer, format: int64 }
+        actual_variable_spend: { type: integer, format: int64 }
+        remaining_variable_budget: { type: integer, format: int64 }
+        daily_safe_limit: { type: integer, format: int64 }
+        is_over_budget: { type: boolean }
+        today_expense_total: { type: integer, format: int64 }
+        today_spending_status: { type: string, enum: [safe, warning, exceeded] }
+        warning_threshold_percent: { type: integer }
+
 paths:
   /ping:
     get:
+      tags: [Health]
       summary: API health ping
       responses:
         "200":
           description: Service is running
+
+  /auth/register:
+    post:
+      tags: [Auth]
+      summary: Register a new user account and default financial profile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password, display_name]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string, minLength: 8, maxLength: 128 }
+                display_name: { type: string, minLength: 2, maxLength: 120 }
+      responses:
+        "201":
+          description: Registered; sets HttpOnly `fintrack_refresh_token` cookie
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AuthResponse" }
+        "400": { description: Validation error }
+        "409": { description: Email already registered }
+
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Authenticate with email and password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string }
+      responses:
+        "200":
+          description: Authenticated; sets HttpOnly `fintrack_refresh_token` cookie
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AuthResponse" }
+        "401": { description: Invalid credentials }
+        "429": { description: Rate limited }
+
+  /auth/refresh:
+    post:
+      tags: [Auth]
+      summary: Rotate refresh token and issue a new access token
+      security:
+        - RefreshCookie: []
+      responses:
+        "200":
+          description: Rotated tokens
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AuthResponse" }
+        "401": { description: Invalid, expired, or reused refresh token }
+
+  /auth/logout:
+    post:
+      tags: [Auth]
+      summary: Revoke refresh token and clear cookie
+      security:
+        - RefreshCookie: []
+      responses:
+        "204": { description: Logged out }
+
+  /me:
+    get:
+      tags: [Profile]
+      summary: Get current authenticated user
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Current user }
+        "401": { description: Unauthorized }
+    patch:
+      tags: [Profile]
+      summary: Update display name, email, or password
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                display_name: { type: string }
+                email: { type: string, format: email }
+                current_password: { type: string }
+                new_password: { type: string }
+      responses:
+        "200": { description: Updated user }
+        "400": { description: Validation error }
+        "401": { description: Invalid current password }
+        "409": { description: Email conflict }
+
+  /financial-profile:
+    get:
+      tags: [Profile]
+      summary: Get financial profile settings
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Financial profile }
+    put:
+      tags: [Profile]
+      summary: Update financial profile and payday settings
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                currency_code: { type: string, example: IDR }
+                timezone: { type: string, example: Asia/Jakarta }
+                payday_day: { type: integer, minimum: 1, maximum: 31, nullable: true }
+                next_payday_override: { type: string, format: date, nullable: true }
+                opening_balance: { type: integer, format: int64, minimum: 0 }
+      responses:
+        "200": { description: Updated financial profile }
+        "400": { description: Validation error }
+
+  /categories:
+    get:
+      tags: [Categories]
+      summary: List default and user-defined categories
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - name: type
+          in: query
+          schema: { type: string, enum: [income, expense] }
+        - name: include_archived
+          in: query
+          schema: { type: boolean, default: false }
+      responses:
+        "200": { description: Category list }
+    post:
+      tags: [Categories]
+      summary: Create custom category
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, category_type]
+              properties:
+                name: { type: string, maxLength: 80 }
+                category_type: { type: string, enum: [income, expense] }
+      responses:
+        "201": { description: Category created }
+        "409": { description: Duplicate active category }
+
+  /categories/{id}:
+    patch:
+      tags: [Categories]
+      summary: Rename a custom category
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string }
+      responses:
+        "200": { description: Category updated }
+        "403": { description: Cannot modify system default category }
+        "404": { description: Category not found }
+    delete:
+      tags: [Categories]
+      summary: Archive a custom category (soft archival)
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: Category archived }
+        "403": { description: Cannot archive system default category }
+        "404": { description: Category not found }
+
+  /transactions:
+    get:
+      tags: [Transactions]
+      summary: List transactions with pagination and filters
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - name: type
+          in: query
+          schema: { type: string, enum: [income, expense] }
+        - name: category_id
+          in: query
+          schema: { type: string, format: uuid }
+        - name: payment_method
+          in: query
+          schema: { type: string, enum: [cash, debit, credit, transfer, e-wallet, other] }
+        - name: from
+          in: query
+          schema: { type: string }
+        - name: to
+          in: query
+          schema: { type: string }
+        - name: page
+          in: query
+          schema: { type: integer, default: 1 }
+        - name: page_size
+          in: query
+          schema: { type: integer, default: 20, maximum: 100 }
+        - name: sort
+          in: query
+          schema:
+            type: string
+            enum: [occurred_at_desc, occurred_at_asc, amount_desc, amount_asc]
+      responses:
+        "200": { description: Paginated transactions }
+    post:
+      tags: [Transactions]
+      summary: Create an income or expense transaction (supports Idempotency-Key)
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          schema: { type: string, maxLength: 100 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [transaction_type, amount, occurred_at]
+              properties:
+                transaction_type: { type: string, enum: [income, expense] }
+                amount: { type: integer, format: int64, minimum: 1 }
+                category_id: { type: string, format: uuid, nullable: true }
+                description: { type: string, maxLength: 500, nullable: true }
+                occurred_at: { type: string, format: date-time }
+                payment_method: { type: string, enum: [cash, debit, credit, transfer, e-wallet, other] }
+                counts_toward_variable_budget: { type: boolean }
+                idempotency_key: { type: string }
+      responses:
+        "201": { description: Transaction created }
+        "200": { description: Existing transaction returned for repeated Idempotency-Key }
+        "400": { description: Validation error or category mismatch }
+
+  /transactions/{id}:
+    get:
+      tags: [Transactions]
+      summary: Read a single transaction
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: Transaction detail }
+        "404": { description: Transaction not found }
+    patch:
+      tags: [Transactions]
+      summary: Update a transaction
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: Transaction updated }
+        "404": { description: Transaction not found }
+    delete:
+      tags: [Transactions]
+      summary: Soft-delete a transaction
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "204": { description: Transaction deleted }
+        "404": { description: Transaction not found }
+
+  /budget-periods/current:
+    get:
+      tags: [Budget Periods]
+      summary: Resolve/ensure current payday period, plan snapshot, and live metrics
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Current period detail }
+        "400": { description: Payday not configured yet }
+
+  /budget-periods:
+    get:
+      tags: [Budget Periods]
+      summary: List all budget periods for the user
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Budget period list }
+
+  /budget-periods/{id}/plan:
+    get:
+      tags: [Budget Periods]
+      summary: Read period plan snapshot and metrics
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: Period plan detail }
+        "404": { description: Period not found }
+    put:
+      tags: [Budget Periods]
+      summary: Create or update period plan snapshot and allocations atomically
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [planned_income, allocations]
+              properties:
+                planned_income: { type: integer, format: int64, minimum: 0 }
+                calculation_basis: { type: string, enum: [planned_income, actual_funds] }
+                confirm: { type: boolean }
+                allocations:
+                  type: array
+                  items:
+                    type: object
+                    required: [allocation_type, name, amount]
+                    properties:
+                      allocation_type: { type: string, enum: [fixed, savings, other] }
+                      name: { type: string }
+                      amount: { type: integer, format: int64, minimum: 0 }
+                      is_active: { type: boolean, default: true }
+      responses:
+        "200": { description: Updated period plan and recalculated metrics }
+        "409": { description: Period is closed and immutable }
+
+  /dashboard:
+    get:
+      tags: [Dashboard & Reports]
+      summary: Get full dashboard overview (cash position, budget plan, daily limit, breakdown, recent tx)
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Dashboard overview }
+
+  /reports/summary:
+    get:
+      tags: [Dashboard & Reports]
+      summary: Get financial summary by payday period, calendar month, or custom range
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - name: mode
+          in: query
+          schema: { type: string, enum: [payday_period, calendar_month, custom], default: payday_period }
+        - name: period_id
+          in: query
+          schema: { type: string, format: uuid }
+        - name: month
+          in: query
+          schema: { type: string, example: "2026-12" }
+        - name: from
+          in: query
+          schema: { type: string, format: date }
+        - name: to
+          in: query
+          schema: { type: string, format: date }
+      responses:
+        "200": { description: Summary report }
+
+  /reports/expenses-by-category:
+    get:
+      tags: [Dashboard & Reports]
+      summary: Get expense totals grouped by category
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - name: mode
+          in: query
+          schema: { type: string, enum: [payday_period, calendar_month, custom], default: payday_period }
+        - name: period_id
+          in: query
+          schema: { type: string, format: uuid }
+        - name: month
+          in: query
+          schema: { type: string }
+        - name: from
+          in: query
+          schema: { type: string, format: date }
+        - name: to
+          in: query
+          schema: { type: string, format: date }
+      responses:
+        "200": { description: Category expense breakdown }
+
+  /reports/trends:
+    get:
+      tags: [Dashboard & Reports]
+      summary: Get daily, weekly, or monthly income/expense trends
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - name: granularity
+          in: query
+          schema: { type: string, enum: [daily, weekly, monthly], default: daily }
+        - name: mode
+          in: query
+          schema: { type: string, enum: [payday_period, calendar_month, custom], default: payday_period }
+        - name: month
+          in: query
+          schema: { type: string }
+        - name: from
+          in: query
+          schema: { type: string, format: date }
+        - name: to
+          in: query
+          schema: { type: string, format: date }
+      responses:
+        "200": { description: Trend points }

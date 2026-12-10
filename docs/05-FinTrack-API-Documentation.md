@@ -1,0 +1,224 @@
+# FinTrack --- API Documentation
+
+**Version:** 1.0  
+**Base URL (Local):** `http://localhost:8080/api/v1`  
+**OpenAPI Spec:** [backend/api/openapi.yaml](../backend/api/openapi.yaml)
+
+---
+
+## 1. Konvensi Umum
+
+- **Format:** JSON (`Content-Type: application/json`). Field tidak dikenal pada request body akan ditolak (`400 INVALID_JSON`) untuk mencegah *mass assignment*.
+- **Mata Uang:** Semua nominal uang adalah **integer IDR** (`int64`, tanpa desimal/floating-point). Contoh: `Rp120.000` dikirim dan dikembalikan sebagai `120000`.
+- **Timestamp & Timezone:** Semua timestamp disimpan & dikirim dalam format **RFC3339 UTC** (contoh: `2026-12-10T06:00:00Z`). Pengelompokan hari & batas periode gajian dihitung berdasarkan IANA timezone pada `financial_profiles` user (default `Asia/Jakarta`).
+- **Request ID:** Setiap response menyertakan header `X-Request-ID` dan field `error.request_id` saat terjadi error.
+
+### Format Error Standar
+
+```json
+{
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "amount must be greater than zero",
+    "request_id": "req_9f2a1d3e-..."
+  }
+}
+```
+
+| HTTP Status | Kode Umum | Keterangan |
+| :--- | :--- | :--- |
+| `400` | `VALIDATION_ERROR`, `INVALID_JSON`, `INVALID_ID` | Input tidak valid atau melanggar aturan domain |
+| `401` | `UNAUTHORIZED`, `INVALID_CREDENTIALS`, `INVALID_TOKEN` | Token tidak ada, kedaluwarsa, atau kredensial salah |
+| `403` | `FORBIDDEN` | Aksi dilarang (mis. mengubah/mengarsip kategori default sistem) |
+| `404` | `NOT_FOUND` | Resource tidak ditemukan (atau milik user lain — anti-IDOR) |
+| `409` | `EMAIL_CONFLICT`, `CATEGORY_CONFLICT`, `PERIOD_CLOSED` | Konflik data atau periode sudah berstatus `closed` |
+| `429` | `RATE_LIMITED` | Melebihi batas rate limit endpoint autentikasi |
+
+---
+
+## 2. Autentikasi & Keamanan
+
+- **Access Token:** JWT HS256 berumur pendek (default `15m`), dikirim melalui header:
+  ```http
+  Authorization: Bearer <access_token>
+  ```
+- **Refresh Token:** Token acak ber-entropi tinggi yang disimpan sebagai **HttpOnly cookie** (`fintrack_refresh_token`, `SameSite=Lax`, `Path=/api/v1/auth`). Setiap pemanggilan `POST /auth/refresh` merotasi token; penggunaan ulang token lama (*reuse detection*) otomatis mencabut seluruh token family.
+- **Rate Limiting:** Endpoint `/auth/*` dibatasi per-IP untuk mencegah *brute force*.
+
+---
+
+## 3. Health Endpoints (Root)
+
+| Method | Path | Deskripsi |
+| :--- | :--- | :--- |
+| `GET` | `/healthz` | Liveness check (`{"status":"ok"}`) |
+| `GET` | `/readyz` | Readiness check termasuk ping PostgreSQL (`{"status":"ready"}`) |
+| `GET` | `/api/v1/ping` | Ping service API |
+
+---
+
+## 4. Identity & Authentication (`/auth`, `/me`)
+
+### 4.1 Register — `POST /api/v1/auth/register`
+
+Membuat akun user sekaligus `financial_profiles` default (`IDR`, `Asia/Jakarta`, `opening_balance: 0`) secara atomik.
+
+**Request:**
+```json
+{
+  "email": "budi@example.com",
+  "password": "SecurePassword123!",
+  "display_name": "Budi Santoso"
+}
+```
+
+**Response (`201 Created` + Set-Cookie `fintrack_refresh_token`):**
+```json
+{
+  "user": {
+    "id": "954fe2bd-02f6-47c9-8559-38158c4157b2",
+    "email": "budi@example.com",
+    "display_name": "Budi Santoso",
+    "created_at": "2026-12-10T06:00:00Z",
+    "updated_at": "2026-12-10T06:00:00Z"
+  },
+  "access_token": "eyJhbGciOiJIUzI1NiIs...",
+  "expires_at": "2026-12-10T06:15:00Z"
+}
+```
+
+### 4.2 Login — `POST /api/v1/auth/login`
+
+**Request:** `{ "email": "budi@example.com", "password": "SecurePassword123!" }`  
+**Response (`200 OK`):** Sama seperti Register + Set-Cookie refresh token.
+
+### 4.3 Refresh Token — `POST /api/v1/auth/refresh`
+
+Menggunakan cookie `fintrack_refresh_token` (atau fallback body `{ "refresh_token": "..." }`). Mengembalikan `access_token` baru dan merotasi cookie refresh token.
+
+### 4.4 Logout — `POST /api/v1/auth/logout`
+
+Mencabut refresh token di database dan menghapus cookie. Response: `204 No Content`.
+
+### 4.5 User Profile — `GET /api/v1/me` & `PATCH /api/v1/me` (Auth)
+
+`PATCH /api/v1/me` menerima `display_name`, `email`, `current_password`, `new_password` (opsional). Perubahan password otomatis mencabut seluruh refresh token aktif user.
+
+---
+
+## 5. Financial Profile (`/financial-profile`)
+
+### 5.1 Read Profile — `GET /api/v1/financial-profile` (Auth)
+### 5.2 Update Profile — `PUT /api/v1/financial-profile` (Auth)
+
+**Request:**
+```json
+{
+  "currency_code": "IDR",
+  "timezone": "Asia/Jakarta",
+  "payday_day": 25,
+  "next_payday_override": null,
+  "opening_balance": 5000000
+}
+```
+
+> Minimal salah satu dari `payday_day` (1–31) atau `next_payday_override` (`YYYY-MM-DD`) wajib diisi.
+
+---
+
+## 6. Categories (`/categories`)
+
+| Method | Path | Deskripsi |
+| :--- | :--- | :--- |
+| `GET` | `/api/v1/categories` | Daftar kategori default sistem + kustom user. Query: `?type=income\|expense&include_archived=false` |
+| `POST` | `/api/v1/categories` | Buat kategori kustom (`{"name": "Coffee", "category_type": "expense"}`) |
+| `PATCH` | `/api/v1/categories/{id}` | Ubah nama kategori kustom (`{"name": "Coffee & Snacks"}`) |
+| `DELETE` | `/api/v1/categories/{id}` | **Arsip** kategori kustom (`is_archived = true`). Kategori default sistem mengembalikan `403`. |
+
+---
+
+## 7. Transactions (`/transactions`)
+
+### 7.1 List — `GET /api/v1/transactions` (Auth)
+
+Query parameters:
+- `type`: `income` | `expense`
+- `category_id`: UUID
+- `payment_method`: `cash` | `debit` | `credit` | `transfer` | `e-wallet` | `other`
+- `from`, `to`: `YYYY-MM-DD` atau RFC3339
+- `page` (default `1`), `page_size` (default `20`, maks `100`)
+- `sort`: `occurred_at_desc` (default) | `occurred_at_asc` | `amount_desc` | `amount_asc`
+
+### 7.2 Create — `POST /api/v1/transactions` (Auth)
+
+Mendukung header `Idempotency-Key` (atau field `idempotency_key`) untuk mencegah duplikasi saat retry jaringan. Retry dengan key yang sama mengembalikan `200 OK` beserta transaksi yang sudah ada.
+
+**Request:**
+```json
+{
+  "transaction_type": "expense",
+  "amount": 45000,
+  "category_id": "uuid-kategori-expense",
+  "description": "Es kopi susu",
+  "payment_method": "e-wallet",
+  "occurred_at": "2026-12-10T06:30:00Z",
+  "counts_toward_variable_budget": true
+}
+```
+
+> Aturan validasi: `amount > 0`, `category_type` wajib cocok dengan `transaction_type`, kategori terarsip ditolak, dan transaksi `income` selalu memiliki `counts_toward_variable_budget = false`.
+
+### 7.3 Detail, Update, Delete (Auth)
+
+- `GET /api/v1/transactions/{id}`
+- `PATCH /api/v1/transactions/{id}` (bila `occurred_at` berubah, `budget_period_id` otomatis disesuaikan ulang)
+- `DELETE /api/v1/transactions/{id}` (soft delete `deleted_at = now()`, mengembalikan `204 No Content`)
+
+---
+
+## 8. Budget Periods & Plan Snapshots (`/budget-periods`)
+
+| Method | Path | Deskripsi |
+| :--- | :--- | :--- |
+| `GET` | `/api/v1/budget-periods/current` | Resolve/buat periode aktif berdasarkan payday profile + kalkulasi live (`remaining_days`, `remaining_variable_budget`, `daily_safe_limit`, `today_spending_status`) |
+| `GET` | `/api/v1/budget-periods` | Daftar seluruh periode budget milik user |
+| `GET` | `/api/v1/budget-periods/{id}/plan` | Detail plan snapshot, alokasi, dan metrik periode |
+| `PUT` | `/api/v1/budget-periods/{id}/plan` | Buat/ubah plan snapshot & alokasi secara atomik (periode `closed` mengembalikan `409 PERIOD_CLOSED`) |
+
+**Request `PUT /api/v1/budget-periods/{id}/plan`:**
+```json
+{
+  "planned_income": 6500000,
+  "calculation_basis": "planned_income",
+  "confirm": true,
+  "allocations": [
+    { "allocation_type": "fixed", "name": "Kos & Internet", "amount": 1050000 },
+    { "allocation_type": "savings", "name": "Tabungan Bulanan", "amount": 1500000 },
+    { "allocation_type": "other", "name": "Keluarga", "amount": 250000 }
+  ]
+}
+```
+
+---
+
+## 9. Dashboard & Reports (`/dashboard`, `/reports/*`)
+
+### 9.1 Dashboard — `GET /api/v1/dashboard` (Auth)
+
+Mengembalikan ringkasan lengkap dalam satu request:
+- `period`: tanggal periode aktif, `next_payday`, `remaining_days`
+- `cash_position`: `opening_balance`, `cumulative_income`, `cumulative_expenses`, `available_cash` *(kas aktual)*
+- `income`: `planned` vs `actual`
+- `allocations`: `fixed`, `savings`, `other`, `exceeds_income`
+- `budget`: `variable`, `actual_variable_spend`, `remaining_variable`, `daily_safe_limit`, `is_over_budget`
+- `today`: `expense_total`, `status` (`safe` | `warning` | `exceeded`), `warning_threshold_percent`
+- `category_breakdown` & `recent_transactions` (5 terakhir)
+- `metadata`: `currency`, `timezone`, `calculated_at`
+
+### 9.2 Reports (Auth)
+
+| Endpoint | Query Parameters | Deskripsi |
+| :--- | :--- | :--- |
+| `GET /api/v1/reports/summary` | `mode=payday_period\|calendar_month\|custom`, `period_id`, `month=YYYY-MM`, `from`, `to` | Ringkasan pemasukan, pengeluaran, variable expense, net cash flow, dan `income_by_source` |
+| `GET /api/v1/reports/expenses-by-category` | Sama seperti summary | Total pengeluaran per kategori + jumlah transaksi |
+| `GET /api/v1/reports/trends` | `granularity=daily\|weekly\|monthly` + parameter range | Tren pemasukan, pengeluaran, dan net cash flow per hari/minggu/bulan sesuai timezone user |
