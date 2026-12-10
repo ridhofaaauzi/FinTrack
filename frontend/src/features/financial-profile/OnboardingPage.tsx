@@ -53,8 +53,9 @@ export function OnboardingPage() {
       setErrorMsg(null);
       setSavedMsg('Profil finansial & jadwal gajian berhasil disimpan.');
       void queryClient.invalidateQueries({ queryKey: ['financial-profile'] });
-      void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
-      void queryClient.invalidateQueries({ queryKey: ['budget-current'] });
+      queryClient.removeQueries({ queryKey: ['dashboard'] });
+      queryClient.removeQueries({ queryKey: ['budget-current'] });
+      queryClient.removeQueries({ queryKey: ['reports'] });
     },
     onError: (err) => {
       setSavedMsg(null);
@@ -150,7 +151,7 @@ export function OnboardingPage() {
               id="opening-balance"
               type="number"
               min={0}
-              step={1000}
+              step={1}
               value={openingBalance}
               onChange={(e) => setOpeningBalance(e.target.value)}
               className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"

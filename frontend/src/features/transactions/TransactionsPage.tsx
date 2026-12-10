@@ -6,6 +6,7 @@ import { formatIDR } from '@/lib/money';
 import type { Category, CategoryType, PaymentMethod, Transaction, TransactionListResult } from '@/types/api';
 
 const PAYMENT_METHODS: Array<{ value: PaymentMethod; label: string }> = [
+  { value: 'qris', label: 'QRIS' },
   { value: 'e-wallet', label: 'E-Wallet' },
   { value: 'cash', label: 'Tunai (Cash)' },
   { value: 'debit', label: 'Kartu Debit' },
@@ -291,8 +292,8 @@ export function TransactionsPage() {
                         <p className="font-medium text-slate-900">{tx.description || tx.category_name || '-'}</p>
                         <p className="text-xs text-slate-500">{tx.category_name ?? 'Tanpa Kategori'}</p>
                       </td>
-                      <td className="whitespace-nowrap py-3 pr-4 text-xs capitalize text-slate-600">
-                        {tx.payment_method ?? '-'}
+                      <td className="whitespace-nowrap py-3 pr-4 text-xs text-slate-600">
+                        {tx.payment_method === 'qris' ? 'QRIS' : tx.payment_method ? tx.payment_method.replace('-', ' ') : '-'}
                       </td>
                       <td
                         className={`whitespace-nowrap py-3 pr-4 text-right font-semibold ${

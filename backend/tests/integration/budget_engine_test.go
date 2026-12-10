@@ -173,3 +173,48 @@ func TestBudgetPeriodPlanAndDynamicDailyLimitFlow(t *testing.T) {
 		t.Fatalf("cross-user period plan expected 404, got %d", crossResp.Code)
 	}
 }
+
+func TestBudgetPeriodWithPayday31AndOverride(t *testing.T) {
+	dbURL := os.Getenv("DATABASE_URL")
+	if dbURL == "" {
+		dbURL = "postgres://fintrack:fintrack_dev_password@localhost:5432/fintrack?sslmode=disable"
+	}
+	cfg := config.Config{
+		AppEnv:             "test",
+		AppPort:            "8080",
+		AppTimezone:        "Asia/Jakarta",
+		DatabaseURL:        dbURL,
+		AuthJWTSecret:      "integration-test-secret-key-32-bytes",
+		AuthAccessTokenTTL: 15 * time.Minute,
+		AuthRefreshTTL:     24 * time.Hour,
+		CORSAllowedOrigins: []string{"http://localhost:5173"},
+	}
+	ctx := context.Background()
+	application, err := app.New(ctx, cfg, logger.New("test"))
+	if err != nil {
+		t.Fatalf("init app: %v", err)
+	}
+	defer application.Close()
+
+	email := fmt.Sprintf("override-%s@example.com", uuid.NewString()[:8])
+	t.Cleanup(func() {
+		_, _ = application.DB.Exec(context.Background(), "DELETE FROM users WHERE lower(email) = lower($1)", email)
+	})
+	token := registerUserForTest(t, application.Router, email, "Override User")
+
+	profResp := doJSONRequest(t, application.Router, http.MethodPut, "/api/v1/financial-profile", map[string]any{
+		"currency_code":        "IDR",
+		"timezone":             "Asia/Jakarta",
+		"payday_day":           31,
+		"next_payday_override": "2026-12-31",
+		"opening_balance":      2400000,
+	}, token, nil)
+	if profResp.Code != http.StatusOK {
+		t.Fatalf("update profile failed (%d): %s", profResp.Code, profResp.Body.String())
+	}
+
+	curResp := doJSONRequest(t, application.Router, http.MethodGet, "/api/v1/budget-periods/current", nil, token, nil)
+	if curResp.Code != http.StatusOK {
+		t.Fatalf("get current period with override failed (%d): %s", curResp.Code, curResp.Body.String())
+	}
+}

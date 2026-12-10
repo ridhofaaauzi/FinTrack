@@ -22,13 +22,14 @@ var validPaymentMethods = map[string]struct{}{
 	"credit":   {},
 	"transfer": {},
 	"e-wallet": {},
+	"qris":     {},
 	"other":    {},
 }
 
 var (
 	ErrInvalidTransactionType = errors.New("transaction_type must be 'income' or 'expense'")
 	ErrInvalidAmount          = errors.New("amount must be greater than zero")
-	ErrInvalidPaymentMethod   = errors.New("payment_method must be one of cash, debit, credit, transfer, e-wallet, other")
+	ErrInvalidPaymentMethod   = errors.New("payment_method must be one of cash, debit, credit, transfer, e-wallet, qris, other")
 	ErrInvalidOccurredAt      = errors.New("occurred_at is required")
 	ErrInvalidDescription     = errors.New("description must be at most 500 characters")
 	ErrInvalidIdempotencyKey  = errors.New("idempotency key must be at most 100 characters")

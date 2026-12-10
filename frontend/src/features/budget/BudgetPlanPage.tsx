@@ -15,7 +15,7 @@ interface AllocationRow {
 export function BudgetPlanPage() {
   const queryClient = useQueryClient();
 
-  const { data, isLoading, error } = useQuery({
+  const { data, isPending, isFetching, error, refetch } = useQuery({
     queryKey: ['budget-current'],
     queryFn: () => apiRequest<PeriodDetail>('/budget-periods/current'),
     retry: false,
@@ -76,23 +76,46 @@ export function BudgetPlanPage() {
     },
   });
 
-  if (isLoading) {
+  if (isPending || (isFetching && !data)) {
     return <div className="py-12 text-center text-sm text-slate-500">Memuat periode budget...</div>;
   }
 
   if (error) {
+    const isPaydayMissing =
+      error instanceof ApiError &&
+      error.status === 400 &&
+      error.message.toLowerCase().includes('payday');
+
+    if (isPaydayMissing) {
+      return (
+        <div className="mx-auto max-w-xl rounded-2xl border border-amber-200 bg-amber-50 p-6">
+          <h2 className="text-lg font-semibold text-amber-900">Jadwal Gajian Belum Diatur</h2>
+          <p className="mt-1 text-sm text-amber-800">
+            Atur tanggal gajian terlebih dahulu di halaman Profil & Gajian sebelum menyusun rencana budget.
+          </p>
+          <Link
+            to="/onboarding"
+            className="mt-4 inline-flex rounded-xl bg-amber-600 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-700"
+          >
+            Atur Jadwal Gajian
+          </Link>
+        </div>
+      );
+    }
+
     return (
-      <div className="mx-auto max-w-xl rounded-2xl border border-amber-200 bg-amber-50 p-6">
-        <h2 className="text-lg font-semibold text-amber-900">Jadwal Gajian Belum Diatur</h2>
-        <p className="mt-1 text-sm text-amber-800">
-          Atur tanggal gajian terlebih dahulu di halaman Profil & Gajian sebelum menyusun rencana budget.
+      <div className="mx-auto max-w-xl rounded-2xl border border-rose-200 bg-rose-50 p-6">
+        <h2 className="text-lg font-semibold text-rose-900">Gagal Memuat Periode Budget</h2>
+        <p className="mt-1 text-sm text-rose-800">
+          {error instanceof Error ? error.message : 'Terjadi kesalahan saat memuat data periode.'}
         </p>
-        <Link
-          to="/onboarding"
-          className="mt-4 inline-flex rounded-xl bg-amber-600 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-700"
+        <button
+          type="button"
+          onClick={() => void refetch()}
+          className="mt-4 inline-flex rounded-xl bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700"
         >
-          Atur Jadwal Gajian
-        </Link>
+          Coba Lagi
+        </button>
       </div>
     );
   }
@@ -146,7 +169,7 @@ export function BudgetPlanPage() {
               id="planned-income"
               type="number"
               min={0}
-              step={50000}
+              step={1}
               value={plannedIncome}
               onChange={(e) => setPlannedIncome(e.target.value)}
               className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
@@ -217,7 +240,7 @@ export function BudgetPlanPage() {
                   aria-label="Nominal alokasi"
                   type="number"
                   min={0}
-                  step={10000}
+                  step={1}
                   value={row.amount}
                   onChange={(e) => {
                     const next = [...rows];

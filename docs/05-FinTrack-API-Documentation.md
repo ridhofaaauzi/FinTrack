@@ -144,7 +144,7 @@ Mencabut refresh token di database dan menghapus cookie. Response: `204 No Conte
 Query parameters:
 - `type`: `income` | `expense`
 - `category_id`: UUID
-- `payment_method`: `cash` | `debit` | `credit` | `transfer` | `e-wallet` | `other`
+- `payment_method`: `cash` | `debit` | `credit` | `transfer` | `e-wallet` | `qris` | `other`
 - `from`, `to`: `YYYY-MM-DD` atau RFC3339
 - `page` (default `1`), `page_size` (default `20`, maks `100`)
 - `sort`: `occurred_at_desc` (default) | `occurred_at_asc` | `amount_desc` | `amount_asc`

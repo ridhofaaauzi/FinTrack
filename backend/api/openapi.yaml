@@ -101,7 +101,7 @@ components:
         occurred_at: { type: string, format: date-time }
         payment_method:
           type: string
-          enum: [cash, debit, credit, transfer, e-wallet, other]
+          enum: [cash, debit, credit, transfer, e-wallet, qris, other]
           nullable: true
         counts_toward_variable_budget: { type: boolean }
         status: { type: string, enum: [posted, voided] }
@@ -379,7 +379,7 @@ paths:
           schema: { type: string, format: uuid }
         - name: payment_method
           in: query
-          schema: { type: string, enum: [cash, debit, credit, transfer, e-wallet, other] }
+          schema: { type: string, enum: [cash, debit, credit, transfer, e-wallet, qris, other] }
         - name: from
           in: query
           schema: { type: string }
@@ -420,7 +420,7 @@ paths:
                 category_id: { type: string, format: uuid, nullable: true }
                 description: { type: string, maxLength: 500, nullable: true }
                 occurred_at: { type: string, format: date-time }
-                payment_method: { type: string, enum: [cash, debit, credit, transfer, e-wallet, other] }
+                payment_method: { type: string, enum: [cash, debit, credit, transfer, e-wallet, qris, other] }
                 counts_toward_variable_budget: { type: boolean }
                 idempotency_key: { type: string }
       responses:

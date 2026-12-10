@@ -10,7 +10,7 @@ import {
   ShieldAlert,
   Wallet,
 } from 'lucide-react';
-import { apiRequest } from '@/lib/api-client';
+import { apiRequest, ApiError } from '@/lib/api-client';
 import { formatIDR } from '@/lib/money';
 import type { DashboardResponse } from '@/types/api';
 
@@ -37,32 +37,53 @@ function StatusBadge({ status }: { status: 'safe' | 'warning' | 'exceeded' }) {
 }
 
 export function DashboardPage() {
-  const { data, isLoading, error } = useQuery({
+  const { data, isPending, isFetching, error, refetch } = useQuery({
     queryKey: ['dashboard'],
     queryFn: () => apiRequest<DashboardResponse>('/dashboard'),
     retry: false,
   });
 
-  if (isLoading) {
+  if (isPending || (isFetching && !data)) {
     return <div className="py-12 text-center text-sm text-slate-500">Memuat dashboard keuangan...</div>;
   }
 
   if (error || !data) {
-    return (
-      <div className="mx-auto max-w-xl rounded-2xl border border-emerald-200 bg-white p-8 text-center shadow-xs">
-        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600">
-          <Wallet className="h-6 w-6" />
+    const isPaydayMissing =
+      error instanceof ApiError &&
+      error.status === 400 &&
+      error.message.toLowerCase().includes('payday');
+
+    if (isPaydayMissing || !error) {
+      return (
+        <div className="mx-auto max-w-xl rounded-2xl border border-emerald-200 bg-white p-8 text-center shadow-xs">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600">
+            <Wallet className="h-6 w-6" />
+          </div>
+          <h2 className="mt-4 text-xl font-bold text-slate-900">Mulai Setup FinTrack Anda</h2>
+          <p className="mt-2 text-sm text-slate-600">
+            Atur tanggal gajian dan saldo awal terlebih dahulu agar dashboard dapat menghitung sisa budget dan limit aman harian Anda.
+          </p>
+          <Link
+            to="/onboarding"
+            className="mt-6 inline-flex rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700"
+          >
+            Atur Profil & Jadwal Gajian
+          </Link>
         </div>
-        <h2 className="mt-4 text-xl font-bold text-slate-900">Mulai Setup FinTrack Anda</h2>
-        <p className="mt-2 text-sm text-slate-600">
-          Atur tanggal gajian dan saldo awal terlebih dahulu agar dashboard dapat menghitung sisa budget dan limit aman harian Anda.
-        </p>
-        <Link
-          to="/onboarding"
-          className="mt-6 inline-flex rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700"
+      );
+    }
+
+    return (
+      <div className="mx-auto max-w-xl rounded-2xl border border-rose-200 bg-rose-50 p-6 text-center">
+        <h2 className="text-lg font-semibold text-rose-900">Gagal Memuat Dashboard</h2>
+        <p className="mt-1 text-sm text-rose-800">{error.message}</p>
+        <button
+          type="button"
+          onClick={() => void refetch()}
+          className="mt-4 inline-flex rounded-xl bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700"
         >
-          Atur Profil & Jadwal Gajian
-        </Link>
+          Coba Lagi
+        </button>
       </div>
     );
   }

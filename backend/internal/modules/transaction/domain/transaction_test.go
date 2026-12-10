@@ -24,6 +24,10 @@ func TestValidateTransactionFields(t *testing.T) {
 	if pm, err := ValidatePaymentMethod(&validPM); err != nil || pm == nil || *pm != "e-wallet" {
 		t.Fatalf("expected e-wallet valid, got %v err=%v", pm, err)
 	}
+	qrisPM := "QRIS"
+	if pm, err := ValidatePaymentMethod(&qrisPM); err != nil || pm == nil || *pm != "qris" {
+		t.Fatalf("expected qris valid, got %v err=%v", pm, err)
+	}
 	badPM := "crypto"
 	if _, err := ValidatePaymentMethod(&badPM); !errors.Is(err, ErrInvalidPaymentMethod) {
 		t.Fatalf("expected ErrInvalidPaymentMethod, got %v", err)

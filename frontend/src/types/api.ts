@@ -39,7 +39,7 @@ export interface Category {
   updated_at: string;
 }
 
-export type PaymentMethod = 'cash' | 'debit' | 'credit' | 'transfer' | 'e-wallet' | 'other';
+export type PaymentMethod = 'cash' | 'debit' | 'credit' | 'transfer' | 'e-wallet' | 'qris' | 'other';
 
 export interface Transaction {
   id: string;
