@@ -103,6 +103,7 @@ func (a *App) newRouter() http.Handler {
 			protected.Get("/dashboard", a.reportHandler.GetDashboard)
 			protected.Route("/reports", func(rep chi.Router) {
 				rep.Get("/summary", a.reportHandler.GetSummary)
+				rep.Get("/overview", a.reportHandler.GetOverview)
 				rep.Get("/expenses-by-category", a.reportHandler.GetExpensesByCategory)
 				rep.Get("/trends", a.reportHandler.GetTrends)
 			})

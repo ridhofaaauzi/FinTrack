@@ -219,6 +219,7 @@ Mengembalikan ringkasan lengkap dalam satu request:
 
 | Endpoint | Query Parameters | Deskripsi |
 | :--- | :--- | :--- |
+| `GET /api/v1/reports/overview` | `granularity=daily\|weekly\|monthly`, `mode=payday_period\|calendar_month\|custom`, `period_id`, `month=YYYY-MM`, `from`, `to` | Gabungan `summary`, `expenses_by_category`, dan `trends` dalam 1 request (resolusi periode sekali) |
 | `GET /api/v1/reports/summary` | `mode=payday_period\|calendar_month\|custom`, `period_id`, `month=YYYY-MM`, `from`, `to` | Ringkasan pemasukan, pengeluaran, variable expense, net cash flow, dan `income_by_source` |
 | `GET /api/v1/reports/expenses-by-category` | Sama seperti summary | Total pengeluaran per kategori + jumlah transaksi |
 | `GET /api/v1/reports/trends` | `granularity=daily\|weekly\|monthly` + parameter range | Tren pemasukan, pengeluaran, dan net cash flow per hari/minggu/bulan sesuai timezone user |

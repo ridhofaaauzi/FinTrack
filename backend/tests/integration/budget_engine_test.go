@@ -196,6 +196,10 @@ func TestBudgetPeriodWithPayday31AndOverride(t *testing.T) {
 	}
 	defer application.Close()
 
+	if err := application.DB.Ping(ctx); err != nil {
+		t.Skipf("PostgreSQL not reachable: %v", err)
+	}
+
 	email := fmt.Sprintf("override-%s@example.com", uuid.NewString()[:8])
 	t.Cleanup(func() {
 		_, _ = application.DB.Exec(context.Background(), "DELETE FROM users WHERE lower(email) = lower($1)", email)

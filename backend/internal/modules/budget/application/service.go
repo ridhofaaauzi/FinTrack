@@ -54,6 +54,48 @@ func (s *Service) GetCurrentPeriod(ctx context.Context, userID uuid.UUID) (domai
 	return s.buildPeriodDetail(ctx, userID, periodRec, cfg, todayStartUTC, todayEndUTC, todayLocal)
 }
 
+// ResolvePeriodRef returns only the date range and locale of a period (the current one when periodID is nil).
+// It runs profile lookup + period lookup and skips plan, allocation, and transaction aggregation queries.
+func (s *Service) ResolvePeriodRef(ctx context.Context, userID uuid.UUID, periodID *uuid.UUID) (domain.PeriodRef, error) {
+	cfg, err := s.repo.GetProfilePaydayConfig(ctx, userID)
+	if err != nil {
+		return domain.PeriodRef{}, err
+	}
+
+	var rec infrastructure.PeriodRecord
+	if periodID != nil {
+		rec, err = s.repo.FindPeriodByID(ctx, userID, *periodID)
+	} else {
+		_, _, todayLocal := domain.LocalDayUTCBounds(s.clock.Now(), cfg.Timezone)
+		bounds, berr := domain.ResolvePeriodBounds(todayLocal, cfg.PaydayDay, cfg.NextPaydayOverride)
+		if berr != nil {
+			return domain.PeriodRef{}, berr
+		}
+		rec, err = s.repo.EnsureActivePeriod(ctx, userID, bounds.Start, bounds.End, cfg.Timezone)
+	}
+	if err != nil {
+		return domain.PeriodRef{}, err
+	}
+
+	p := rec.ToDomain()
+	return domain.PeriodRef{
+		PeriodStart: p.PeriodStart,
+		PeriodEnd:   p.PeriodEnd,
+		NextPayday:  p.NextPayday,
+		Timezone:    cfg.Timezone,
+		Currency:    cfg.CurrencyCode,
+	}, nil
+}
+
+// GetLocale returns the user's timezone and currency with a single profile lookup.
+func (s *Service) GetLocale(ctx context.Context, userID uuid.UUID) (timezone, currency string, err error) {
+	cfg, err := s.repo.GetProfilePaydayConfig(ctx, userID)
+	if err != nil {
+		return "", "", err
+	}
+	return cfg.Timezone, cfg.CurrencyCode, nil
+}
+
 func (s *Service) ListPeriods(ctx context.Context, userID uuid.UUID) ([]domain.BudgetPeriod, error) {
 	records, err := s.repo.ListPeriods(ctx, userID)
 	if err != nil {

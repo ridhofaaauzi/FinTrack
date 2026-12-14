@@ -23,8 +23,12 @@ type Repository interface {
 
 // BudgetProvider decouples the report module from the budget module's internal implementation.
 type BudgetProvider interface {
+	// GetCurrentPeriod returns the full current period (plan, allocations, live metrics). Used by the dashboard.
 	GetCurrentPeriod(ctx context.Context, userID uuid.UUID) (budgetDomain.PeriodDetail, error)
-	GetPeriodPlan(ctx context.Context, userID, periodID uuid.UUID) (budgetDomain.PeriodDetail, error)
+	// ResolvePeriodRef returns only dates + locale of a period (current when periodID is nil). Used by reports.
+	ResolvePeriodRef(ctx context.Context, userID uuid.UUID, periodID *uuid.UUID) (budgetDomain.PeriodRef, error)
+	// GetLocale returns the user's timezone and currency with one profile lookup.
+	GetLocale(ctx context.Context, userID uuid.UUID) (timezone, currency string, err error)
 }
 
 type Service struct {
@@ -150,7 +154,67 @@ func (s *Service) GetSummaryReport(ctx context.Context, userID uuid.UUID, in Rep
 	if err != nil {
 		return domain.SummaryReport{}, err
 	}
+	return s.buildSummary(ctx, userID, rng)
+}
 
+func (s *Service) GetExpensesByCategoryReport(ctx context.Context, userID uuid.UUID, in ReportRangeInput) (domain.CategoryReport, error) {
+	rng, err := s.resolveRange(ctx, userID, in)
+	if err != nil {
+		return domain.CategoryReport{}, err
+	}
+	return s.buildCategoryReport(ctx, userID, rng)
+}
+
+func (s *Service) GetTrendsReport(ctx context.Context, userID uuid.UUID, granularityRaw string, in ReportRangeInput) (domain.TrendsReport, error) {
+	granularity, err := domain.ValidateGranularity(granularityRaw)
+	if err != nil {
+		return domain.TrendsReport{}, err
+	}
+
+	rng, err := s.resolveRange(ctx, userID, in)
+	if err != nil {
+		return domain.TrendsReport{}, err
+	}
+	return s.buildTrends(ctx, userID, granularity, rng)
+}
+
+// GetOverviewReport returns summary, expenses-by-category, and trends for one range.
+// The period/range is resolved once and the three report views are computed concurrently.
+func (s *Service) GetOverviewReport(ctx context.Context, userID uuid.UUID, granularityRaw string, in ReportRangeInput) (domain.ReportsOverview, error) {
+	granularity, err := domain.ValidateGranularity(granularityRaw)
+	if err != nil {
+		return domain.ReportsOverview{}, err
+	}
+
+	rng, err := s.resolveRange(ctx, userID, in)
+	if err != nil {
+		return domain.ReportsOverview{}, err
+	}
+
+	var out domain.ReportsOverview
+	g, gctx := errgroup.WithContext(ctx)
+	g.Go(func() error {
+		var err error
+		out.Summary, err = s.buildSummary(gctx, userID, rng)
+		return err
+	})
+	g.Go(func() error {
+		var err error
+		out.ExpensesByCategory, err = s.buildCategoryReport(gctx, userID, rng)
+		return err
+	})
+	g.Go(func() error {
+		var err error
+		out.Trends, err = s.buildTrends(gctx, userID, granularity, rng)
+		return err
+	})
+	if err := g.Wait(); err != nil {
+		return domain.ReportsOverview{}, err
+	}
+	return out, nil
+}
+
+func (s *Service) buildSummary(ctx context.Context, userID uuid.UUID, rng resolvedRange) (domain.SummaryReport, error) {
 	agg, err := s.repo.GetRangeAggregates(ctx, userID, rng.StartUTC, rng.EndUTC)
 	if err != nil {
 		return domain.SummaryReport{}, err
@@ -176,12 +240,7 @@ func (s *Service) GetSummaryReport(ctx context.Context, userID uuid.UUID, in Rep
 	}, nil
 }
 
-func (s *Service) GetExpensesByCategoryReport(ctx context.Context, userID uuid.UUID, in ReportRangeInput) (domain.CategoryReport, error) {
-	rng, err := s.resolveRange(ctx, userID, in)
-	if err != nil {
-		return domain.CategoryReport{}, err
-	}
-
+func (s *Service) buildCategoryReport(ctx context.Context, userID uuid.UUID, rng resolvedRange) (domain.CategoryReport, error) {
 	items, err := s.repo.GetBreakdownByCategory(ctx, userID, "expense", rng.StartUTC, rng.EndUTC)
 	if err != nil {
 		return domain.CategoryReport{}, err
@@ -203,17 +262,7 @@ func (s *Service) GetExpensesByCategoryReport(ctx context.Context, userID uuid.U
 	}, nil
 }
 
-func (s *Service) GetTrendsReport(ctx context.Context, userID uuid.UUID, granularityRaw string, in ReportRangeInput) (domain.TrendsReport, error) {
-	granularity, err := domain.ValidateGranularity(granularityRaw)
-	if err != nil {
-		return domain.TrendsReport{}, err
-	}
-
-	rng, err := s.resolveRange(ctx, userID, in)
-	if err != nil {
-		return domain.TrendsReport{}, err
-	}
-
+func (s *Service) buildTrends(ctx context.Context, userID uuid.UUID, granularity string, rng resolvedRange) (domain.TrendsReport, error) {
 	points, err := s.repo.GetTrends(ctx, userID, rng.Timezone, granularity, rng.StartUTC, rng.EndUTC)
 	if err != nil {
 		return domain.TrendsReport{}, err
@@ -229,6 +278,15 @@ func (s *Service) GetTrendsReport(ctx context.Context, userID uuid.UUID, granula
 	}, nil
 }
 
+// localeOrDefault reads the user's timezone/currency, falling back to Asia/Jakarta + IDR when unavailable.
+func (s *Service) localeOrDefault(ctx context.Context, userID uuid.UUID) (tz, currency string) {
+	tz, currency = "Asia/Jakarta", "IDR"
+	if t, c, err := s.budget.GetLocale(ctx, userID); err == nil {
+		tz, currency = t, c
+	}
+	return tz, currency
+}
+
 func (s *Service) resolveRange(ctx context.Context, userID uuid.UUID, in ReportRangeInput) (resolvedRange, error) {
 	mode, err := domain.ValidateReportMode(in.Mode)
 	if err != nil {
@@ -237,35 +295,26 @@ func (s *Service) resolveRange(ctx context.Context, userID uuid.UUID, in ReportR
 
 	switch mode {
 	case domain.ReportModePaydayPeriod:
-		var detail budgetDomain.PeriodDetail
-		if in.PeriodID != nil {
-			detail, err = s.budget.GetPeriodPlan(ctx, userID, *in.PeriodID)
-		} else {
-			detail, err = s.budget.GetCurrentPeriod(ctx, userID)
-		}
+		ref, err := s.budget.ResolvePeriodRef(ctx, userID, in.PeriodID)
 		if err != nil {
 			return resolvedRange{}, err
 		}
-		startUTC, endUTC, err := localDatesToUTCRange(detail.Period.PeriodStart, detail.Period.NextPayday, detail.Timezone)
+		startUTC, endUTC, err := localDatesToUTCRange(ref.PeriodStart, ref.NextPayday, ref.Timezone)
 		if err != nil {
 			return resolvedRange{}, err
 		}
 		return resolvedRange{
 			Mode:      domain.ReportModePaydayPeriod,
-			StartDate: detail.Period.PeriodStart,
-			EndDate:   detail.Period.PeriodEnd,
+			StartDate: ref.PeriodStart,
+			EndDate:   ref.PeriodEnd,
 			StartUTC:  startUTC,
 			EndUTC:    endUTC,
-			Currency:  detail.Currency,
-			Timezone:  detail.Timezone,
+			Currency:  ref.Currency,
+			Timezone:  ref.Timezone,
 		}, nil
 
 	case domain.ReportModeCalendarMonth:
-		tz, currency := "Asia/Jakarta", "IDR"
-		if detail, err := s.budget.GetCurrentPeriod(ctx, userID); err == nil {
-			tz = detail.Timezone
-			currency = detail.Currency
-		}
+		tz, currency := s.localeOrDefault(ctx, userID)
 		loc, err := time.LoadLocation(tz)
 		if err != nil {
 			loc = time.UTC
@@ -302,11 +351,7 @@ func (s *Service) resolveRange(ctx context.Context, userID uuid.UUID, in ReportR
 		if in.From == "" || in.To == "" {
 			return resolvedRange{}, domain.ErrInvalidDateRange
 		}
-		tz, currency := "Asia/Jakarta", "IDR"
-		if detail, err := s.budget.GetCurrentPeriod(ctx, userID); err == nil {
-			tz = detail.Timezone
-			currency = detail.Currency
-		}
+		tz, currency := s.localeOrDefault(ctx, userID)
 		loc, err := time.LoadLocation(tz)
 		if err != nil {
 			loc = time.UTC

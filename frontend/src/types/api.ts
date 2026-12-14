@@ -30,20 +30,16 @@ export type CategoryType = 'income' | 'expense';
 
 export interface Category {
   id: string;
-  user_id?: string | null;
   name: string;
   category_type: CategoryType;
   is_default: boolean;
   is_archived: boolean;
-  created_at: string;
-  updated_at: string;
 }
 
 export type PaymentMethod = 'cash' | 'debit' | 'credit' | 'transfer' | 'e-wallet' | 'qris' | 'other';
 
 export interface Transaction {
   id: string;
-  user_id: string;
   budget_period_id?: string | null;
   category_id?: string | null;
   category_name?: string | null;
@@ -53,10 +49,8 @@ export interface Transaction {
   occurred_at: string;
   payment_method?: PaymentMethod | null;
   counts_toward_variable_budget: boolean;
-  status: 'posted' | 'voided';
-  idempotency_key?: string | null;
-  created_at: string;
-  updated_at: string;
+  created_at?: string;
+  updated_at?: string;
 }
 
 export interface TransactionListResult {
@@ -223,4 +217,10 @@ export interface TrendsReport {
   }>;
   currency: string;
   timezone: string;
+}
+
+export interface ReportsOverview {
+  summary: SummaryReport;
+  expenses_by_category: CategoryReport;
+  trends: TrendsReport;
 }

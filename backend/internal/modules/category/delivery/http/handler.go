@@ -31,6 +31,24 @@ type updateCategoryRequest struct {
 	Name string `json:"name"`
 }
 
+type categoryResponse struct {
+	ID           uuid.UUID `json:"id"`
+	Name         string    `json:"name"`
+	CategoryType string    `json:"category_type"`
+	IsDefault    bool      `json:"is_default"`
+	IsArchived   bool      `json:"is_archived"`
+}
+
+func toCategoryDTO(c domain.Category) categoryResponse {
+	return categoryResponse{
+		ID:           c.ID,
+		Name:         c.Name,
+		CategoryType: c.CategoryType,
+		IsDefault:    c.IsDefault,
+		IsArchived:   c.IsArchived,
+	}
+}
+
 func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 	reqID := middleware.GetRequestID(r.Context())
 	userID, ok := middleware.GetUserID(r.Context())
@@ -48,7 +66,12 @@ func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	httpx.JSON(w, http.StatusOK, map[string]any{"categories": categories})
+	resp := make([]categoryResponse, 0, len(categories))
+	for _, c := range categories {
+		resp = append(resp, toCategoryDTO(c))
+	}
+
+	httpx.JSON(w, http.StatusOK, map[string]any{"categories": resp})
 }
 
 func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
@@ -71,7 +94,7 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	httpx.JSON(w, http.StatusCreated, map[string]any{"category": cat})
+	httpx.JSON(w, http.StatusCreated, map[string]any{"category": toCategoryDTO(cat)})
 }
 
 func (h *Handler) Update(w http.ResponseWriter, r *http.Request) {
@@ -100,7 +123,7 @@ func (h *Handler) Update(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	httpx.JSON(w, http.StatusOK, map[string]any{"category": cat})
+	httpx.JSON(w, http.StatusOK, map[string]any{"category": toCategoryDTO(cat)})
 }
 
 func (h *Handler) Archive(w http.ResponseWriter, r *http.Request) {
@@ -123,7 +146,7 @@ func (h *Handler) Archive(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	httpx.JSON(w, http.StatusOK, map[string]any{"category": cat})
+	httpx.JSON(w, http.StatusOK, map[string]any{"category": toCategoryDTO(cat)})
 }
 
 func (h *Handler) handleError(w http.ResponseWriter, reqID string, err error) {

@@ -45,6 +45,56 @@ type updateTransactionRequest struct {
 	CountsTowardVariableBudget *bool      `json:"counts_toward_variable_budget"`
 }
 
+type transactionListItemResponse struct {
+	ID                         uuid.UUID  `json:"id"`
+	CategoryID                 *uuid.UUID `json:"category_id,omitempty"`
+	CategoryName               *string    `json:"category_name,omitempty"`
+	TransactionType            string     `json:"transaction_type"`
+	Amount                     int64      `json:"amount"`
+	Description                *string    `json:"description,omitempty"`
+	OccurredAt                 time.Time  `json:"occurred_at"`
+	PaymentMethod              *string    `json:"payment_method,omitempty"`
+	CountsTowardVariableBudget bool       `json:"counts_toward_variable_budget"`
+}
+
+type transactionDetailResponse struct {
+	transactionListItemResponse
+	BudgetPeriodID *uuid.UUID `json:"budget_period_id,omitempty"`
+	CreatedAt      time.Time  `json:"created_at"`
+	UpdatedAt      time.Time  `json:"updated_at"`
+}
+
+type transactionListResponse struct {
+	Items      []transactionListItemResponse `json:"items"`
+	Page       int                           `json:"page"`
+	PageSize   int                           `json:"page_size"`
+	TotalItems int64                         `json:"total_items"`
+	TotalPages int                           `json:"total_pages"`
+}
+
+func toListItemDTO(tx domain.Transaction) transactionListItemResponse {
+	return transactionListItemResponse{
+		ID:                         tx.ID,
+		CategoryID:                 tx.CategoryID,
+		CategoryName:               tx.CategoryName,
+		TransactionType:            tx.TransactionType,
+		Amount:                     tx.Amount,
+		Description:                tx.Description,
+		OccurredAt:                 tx.OccurredAt,
+		PaymentMethod:              tx.PaymentMethod,
+		CountsTowardVariableBudget: tx.CountsTowardVariableBudget,
+	}
+}
+
+func toDetailDTO(tx domain.Transaction) transactionDetailResponse {
+	return transactionDetailResponse{
+		transactionListItemResponse: toListItemDTO(tx),
+		BudgetPeriodID:              tx.BudgetPeriodID,
+		CreatedAt:                   tx.CreatedAt,
+		UpdatedAt:                   tx.UpdatedAt,
+	}
+}
+
 func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 	reqID := middleware.GetRequestID(r.Context())
 	userID, ok := middleware.GetUserID(r.Context())
@@ -112,7 +162,18 @@ func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	httpx.JSON(w, http.StatusOK, result)
+	items := make([]transactionListItemResponse, 0, len(result.Items))
+	for _, tx := range result.Items {
+		items = append(items, toListItemDTO(tx))
+	}
+
+	httpx.JSON(w, http.StatusOK, transactionListResponse{
+		Items:      items,
+		Page:       result.Page,
+		PageSize:   result.PageSize,
+		TotalItems: result.TotalItems,
+		TotalPages: result.TotalPages,
+	})
 }
 
 func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
@@ -154,7 +215,7 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 	if !createdNew {
 		status = http.StatusOK
 	}
-	httpx.JSON(w, status, map[string]any{"transaction": tx})
+	httpx.JSON(w, status, map[string]any{"transaction": toDetailDTO(tx)})
 }
 
 func (h *Handler) GetByID(w http.ResponseWriter, r *http.Request) {
@@ -177,7 +238,7 @@ func (h *Handler) GetByID(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	httpx.JSON(w, http.StatusOK, map[string]any{"transaction": tx})
+	httpx.JSON(w, http.StatusOK, map[string]any{"transaction": toDetailDTO(tx)})
 }
 
 func (h *Handler) Update(w http.ResponseWriter, r *http.Request) {
@@ -216,7 +277,7 @@ func (h *Handler) Update(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	httpx.JSON(w, http.StatusOK, map[string]any{"transaction": tx})
+	httpx.JSON(w, http.StatusOK, map[string]any{"transaction": toDetailDTO(tx)})
 }
 
 func (h *Handler) Delete(w http.ResponseWriter, r *http.Request) {

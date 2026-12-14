@@ -99,6 +99,17 @@ type PeriodDetail struct {
 	Timezone string             `json:"timezone"`
 }
 
+// PeriodRef is a lightweight reference to a budget period (dates + locale only).
+// It deliberately excludes the plan and transaction aggregates, so callers that only need the
+// date range (e.g. reports) do not pay for those queries.
+type PeriodRef struct {
+	PeriodStart string // Inclusive YYYY-MM-DD
+	PeriodEnd   string // Inclusive display final day
+	NextPayday  string // Exclusive end date YYYY-MM-DD
+	Timezone    string
+	Currency    string
+}
+
 type AllocationDraft struct {
 	AllocationType string
 	Name           string

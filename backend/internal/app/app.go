@@ -51,7 +51,11 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (*App, error)
 	if err != nil {
 		return nil, err
 	}
+	return NewWithPool(cfg, log, pool), nil
+}
 
+// NewWithPool wires the application around an existing pool (lets tests supply an instrumented pool).
+func NewWithPool(cfg config.Config, log *slog.Logger, pool *pgxpool.Pool) *App {
 	clk := clock.NewSystemClock()
 
 	// Identity module
@@ -101,7 +105,7 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (*App, error)
 	}
 	a.Router = a.newRouter()
 
-	return a, nil
+	return a
 }
 
 func (a *App) Close() {

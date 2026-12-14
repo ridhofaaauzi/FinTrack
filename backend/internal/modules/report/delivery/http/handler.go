@@ -109,6 +109,30 @@ func (h *Handler) GetTrends(w http.ResponseWriter, r *http.Request) {
 	httpx.JSON(w, http.StatusOK, resp)
 }
 
+func (h *Handler) GetOverview(w http.ResponseWriter, r *http.Request) {
+	reqID := middleware.GetRequestID(r.Context())
+	userID, ok := middleware.GetUserID(r.Context())
+	if !ok {
+		httpx.Error(w, http.StatusUnauthorized, "UNAUTHORIZED", "Authentication required.", reqID)
+		return
+	}
+
+	rangeInput, err := parseRangeInput(r)
+	if err != nil {
+		httpx.Error(w, http.StatusBadRequest, "VALIDATION_ERROR", err.Error(), reqID)
+		return
+	}
+	granularity := strings.TrimSpace(r.URL.Query().Get("granularity"))
+
+	resp, err := h.service.GetOverviewReport(r.Context(), userID, granularity, rangeInput)
+	if err != nil {
+		h.handleError(w, reqID, err)
+		return
+	}
+
+	httpx.JSON(w, http.StatusOK, resp)
+}
+
 func parseRangeInput(r *http.Request) (application.ReportRangeInput, error) {
 	q := r.URL.Query()
 	in := application.ReportRangeInput{

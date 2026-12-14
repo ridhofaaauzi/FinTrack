@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { apiRequest } from '@/lib/api-client';
 import { formatIDR } from '@/lib/money';
-import type { CategoryReport, SummaryReport, TrendsReport } from '@/types/api';
+import { queryKeys } from '@/lib/query-keys';
+import type { ReportsOverview } from '@/types/api';
 
 export function ReportsPage() {
   const [mode, setMode] = useState<'payday_period' | 'calendar_month'>('payday_period');
@@ -10,23 +11,15 @@ export function ReportsPage() {
 
   const queryParams = mode === 'calendar_month' ? `mode=calendar_month&month=${month}` : 'mode=payday_period';
 
-  const { data: summary, isLoading: sumLoading } = useQuery({
-    queryKey: ['reports', 'summary', mode, month],
-    queryFn: () => apiRequest<SummaryReport>(`/reports/summary?${queryParams}`),
+  const { data, isLoading: sumLoading } = useQuery({
+    queryKey: queryKeys.reportOverview(mode, month),
+    queryFn: () => apiRequest<ReportsOverview>(`/reports/overview?granularity=daily&${queryParams}`),
     retry: false,
   });
 
-  const { data: byCategory } = useQuery({
-    queryKey: ['reports', 'by-category', mode, month],
-    queryFn: () => apiRequest<CategoryReport>(`/reports/expenses-by-category?${queryParams}`),
-    retry: false,
-  });
-
-  const { data: trends } = useQuery({
-    queryKey: ['reports', 'trends', mode, month],
-    queryFn: () => apiRequest<TrendsReport>(`/reports/trends?granularity=daily&${queryParams}`),
-    retry: false,
-  });
+  const summary = data?.summary;
+  const byCategory = data?.expenses_by_category;
+  const trends = data?.trends;
 
   return (
     <div className="space-y-6">

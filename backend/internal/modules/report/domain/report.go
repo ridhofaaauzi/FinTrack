@@ -145,6 +145,13 @@ type TrendsReport struct {
 	Timezone    string       `json:"timezone"`
 }
 
+// ReportsOverview bundles the three report views so the reports page needs one request.
+type ReportsOverview struct {
+	Summary            SummaryReport  `json:"summary"`
+	ExpensesByCategory CategoryReport `json:"expenses_by_category"`
+	Trends             TrendsReport   `json:"trends"`
+}
+
 func ValidateReportMode(raw string) (string, error) {
 	m := strings.ToLower(strings.TrimSpace(raw))
 	if m == "" {

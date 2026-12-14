@@ -538,6 +538,33 @@ paths:
       responses:
         "200": { description: Dashboard overview }
 
+  /reports/overview:
+    get:
+      tags: [Dashboard & Reports]
+      summary: Get combined summary, category breakdown, and trends in a single request
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - name: granularity
+          in: query
+          schema: { type: string, enum: [daily, weekly, monthly], default: daily }
+        - name: mode
+          in: query
+          schema: { type: string, enum: [payday_period, calendar_month, custom], default: payday_period }
+        - name: period_id
+          in: query
+          schema: { type: string, format: uuid }
+        - name: month
+          in: query
+          schema: { type: string, example: "2026-12" }
+        - name: from
+          in: query
+          schema: { type: string, format: date }
+        - name: to
+          in: query
+          schema: { type: string, format: date }
+      responses:
+        "200": { description: Combined reports overview }
+
   /reports/summary:
     get:
       tags: [Dashboard & Reports]
