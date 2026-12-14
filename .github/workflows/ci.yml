@@ -5,6 +5,7 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -104,3 +105,38 @@ jobs:
 
       - name: Build frontend Docker image
         run: docker build -t fintrack-frontend:ci ./frontend
+
+  migrate-production:
+    name: Auto-Migrate Neon Production DB
+    runs-on: ubuntu-latest
+    needs: [backend, frontend]
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    concurrency:
+      group: neon-production-migrate
+      cancel-in-progress: false
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run pending migrations on Neon
+        env:
+          NEON_DIRECT_DATABASE_URL: ${{ secrets.NEON_DIRECT_DATABASE_URL }}
+        run: |
+          if [ -z "$NEON_DIRECT_DATABASE_URL" ]; then
+            echo "::warning::Secret NEON_DIRECT_DATABASE_URL belum diatur. Melewati migrasi otomatis ke Neon."
+            exit 0
+          fi
+
+          # Strip channel_binding=require (not supported by lib/pq in golang-migrate)
+          CLEAN_URL=$(printf '%s' "$NEON_DIRECT_DATABASE_URL" | sed -E 's/[&?]channel_binding=[^&]*//g')
+
+          if printf '%s' "$CLEAN_URL" | grep -q -- '-pooler'; then
+            echo "::warning::NEON_DIRECT_DATABASE_URL terlihat masih memakai '-pooler'. Gunakan Direct Connection URL (tanpa -pooler) agar advisory lock migrasi aman."
+          fi
+
+          docker run --rm \
+            -v "${{ github.workspace }}/backend/db/migrations:/migrations:ro" \
+            migrate/migrate:v4.18.1 \
+            -path=/migrations \
+            -database="$CLEAN_URL" \
+            up
