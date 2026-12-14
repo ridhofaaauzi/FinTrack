@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildCSV, escapeCSVCell } from './csv';
+import { buildCSV, buildCSVRows, escapeCSVCell } from './csv';
 
 describe('csv export utilities', () => {
   it('escapes commas, quotes, and newlines per RFC-4180', () => {
@@ -19,5 +19,15 @@ describe('csv export utilities', () => {
     const out = buildCSV(['Tanggal', 'Nominal'], [['2026-12-14', 50000]]);
     expect(out.startsWith('\uFEFF')).toBe(true);
     expect(out).toContain('Tanggal,Nominal\r\n2026-12-14,50000\r\n');
+  });
+
+  it('supports structured multi-section CSV reports with banners and blank separators', () => {
+    const out = buildCSVRows([
+      ['FINTRACK - LAPORAN KEUANGAN'],
+      [],
+      ['Tanggal', 'Nominal'],
+      ['2026-12-14', 75000],
+    ]);
+    expect(out).toContain('FINTRACK - LAPORAN KEUANGAN\r\n\r\nTanggal,Nominal\r\n2026-12-14,75000\r\n');
   });
 });

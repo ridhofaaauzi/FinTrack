@@ -4,7 +4,7 @@ import { Download, Pencil, Plus, RotateCcw, Trash2, X } from 'lucide-react';
 import { ConfirmDialog } from '@/components/feedback/ConfirmDialog';
 import { useToast } from '@/components/feedback/ToastContext';
 import { apiRequest, ApiError } from '@/lib/api-client';
-import { downloadCSV } from '@/lib/csv';
+import { downloadCSVRows, type CSVCell } from '@/lib/csv';
 import { formatIDR } from '@/lib/money';
 import type { Category, CategoryType, PaymentMethod, Transaction, TransactionListResult } from '@/types/api';
 
@@ -212,27 +212,69 @@ export function TransactionsPage() {
         return;
       }
 
-      const headers = [
-        'Tanggal',
-        'Tipe',
-        'Kategori',
-        'Catatan',
-        'Metode Bayar',
-        'Hitung ke Variable Budget',
-        'Nominal (IDR)',
-      ];
-      const rows = allItems.map((tx) => [
-        new Date(tx.occurred_at).toISOString().slice(0, 10),
-        tx.transaction_type === 'income' ? 'Pemasukan' : 'Pengeluaran',
-        tx.category_name ?? 'Tanpa Kategori',
-        tx.description ?? '',
-        tx.payment_method === 'qris' ? 'QRIS' : (tx.payment_method ?? ''),
-        tx.counts_toward_variable_budget ? 'Ya' : 'Tidak',
-        tx.amount,
-      ]);
+      const paymentLabelMap: Record<string, string> = {
+        qris: 'QRIS',
+        'e-wallet': 'E-Wallet',
+        cash: 'Tunai (Cash)',
+        debit: 'Kartu Debit',
+        transfer: 'Transfer Bank',
+        credit: 'Kartu Kredit',
+        other: 'Lainnya',
+      };
+
+      const totalIncome = allItems
+        .filter((tx) => tx.transaction_type === 'income')
+        .reduce((sum, tx) => sum + tx.amount, 0);
+      const totalExpense = allItems
+        .filter((tx) => tx.transaction_type === 'expense')
+        .reduce((sum, tx) => sum + tx.amount, 0);
+      const netFlow = totalIncome - totalExpense;
 
       const today = new Date().toISOString().slice(0, 10);
-      downloadCSV(`fintrack-transaksi-${today}.csv`, headers, rows);
+      const activeFilterSummary = [
+        filterType ? `Tipe: ${filterType === 'income' ? 'Pemasukan' : 'Pengeluaran'}` : 'Tipe: Semua',
+        filterPaymentMethod ? `Metode: ${paymentLabelMap[filterPaymentMethod] ?? filterPaymentMethod}` : null,
+        filterFrom || filterTo ? `Rentang: ${filterFrom || '...'} s/d ${filterTo || '...'}` : null,
+      ]
+        .filter(Boolean)
+        .join(' | ');
+
+      const csvRows: CSVCell[][] = [
+        ['FINTRACK - REKAP TRANSAKSI KEUANGAN'],
+        ['Diekspor pada', new Date().toLocaleString('id-ID')],
+        ['Filter Aktif', activeFilterSummary],
+        ['Jumlah Transaksi', allItems.length],
+        [],
+        ['RINGKASAN', 'Nominal (Format Rp)', 'Nominal (Angka)'],
+        ['Total Pemasukan', formatIDR(totalIncome), totalIncome],
+        ['Total Pengeluaran', formatIDR(totalExpense), totalExpense],
+        ['Arus Kas Bersih (Net)', formatIDR(netFlow), netFlow],
+        [],
+        [
+          'No',
+          'Tanggal',
+          'Tipe',
+          'Kategori',
+          'Catatan',
+          'Metode Bayar',
+          'Masuk Variable Budget',
+          'Nominal (Format Rp)',
+          'Nominal (Angka)',
+        ],
+        ...allItems.map((tx, idx): CSVCell[] => [
+          idx + 1,
+          new Date(tx.occurred_at).toLocaleDateString('id-ID'),
+          tx.transaction_type === 'income' ? 'Pemasukan' : 'Pengeluaran',
+          tx.category_name ?? 'Tanpa Kategori',
+          tx.description ?? '-',
+          tx.payment_method ? (paymentLabelMap[tx.payment_method] ?? tx.payment_method) : '-',
+          tx.transaction_type === 'income' ? '-' : tx.counts_toward_variable_budget ? 'Ya' : 'Tidak',
+          `${tx.transaction_type === 'income' ? '+' : '-'} ${formatIDR(tx.amount)}`,
+          tx.transaction_type === 'income' ? tx.amount : -tx.amount,
+        ]),
+      ];
+
+      downloadCSVRows(`fintrack-transaksi-${today}.csv`, csvRows);
       toast.success(`${allItems.length} transaksi berhasil diekspor ke CSV.`);
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : 'Gagal mengekspor transaksi.');

@@ -4,7 +4,7 @@ import { Download } from 'lucide-react';
 import { CashFlowBarChart, CategoryDonutChart } from '@/components/charts/FinanceCharts';
 import { useToast } from '@/components/feedback/ToastContext';
 import { apiRequest } from '@/lib/api-client';
-import { downloadCSV } from '@/lib/csv';
+import { downloadCSVRows, type CSVCell } from '@/lib/csv';
 import { formatIDR } from '@/lib/money';
 import { queryKeys } from '@/lib/query-keys';
 import type { ReportsOverview } from '@/types/api';
@@ -28,13 +28,42 @@ export function ReportsPage() {
 
   const handleExportReportCSV = () => {
     if (!summary) return;
-    const headers = ['Tanggal', 'Total Pemasukan (IDR)', 'Total Pengeluaran (IDR)', 'Arus Kas Bersih (IDR)'];
-    const rows = [
-      ...(trends?.points ?? []).map((pt) => [pt.date, pt.total_income, pt.total_expenses, pt.net_cash_flow]),
-      ['TOTAL PERIODE', summary.total_income, summary.total_expenses, summary.net_cash_flow],
+    const modeLabel = summary.report_mode === 'payday_period' ? 'Periode Gajian' : 'Bulan Kalender';
+    const totalCatExpense = byCategory?.total ?? 0;
+
+    const csvRows: CSVCell[][] = [
+      ['FINTRACK - LAPORAN KEUANGAN'],
+      ['Mode Laporan', modeLabel],
+      ['Rentang Tanggal', `${summary.start_date} s/d ${summary.end_date}`],
+      ['Diekspor pada', new Date().toLocaleString('id-ID')],
+      [],
+      ['1. RINGKASAN ARUS KAS', 'Nominal (Format Rp)', 'Nominal (Angka)'],
+      ['Total Pemasukan', formatIDR(summary.total_income), summary.total_income],
+      ['Total Pengeluaran', formatIDR(summary.total_expenses), summary.total_expenses],
+      ['Pengeluaran Variabel', formatIDR(summary.variable_expenses), summary.variable_expenses],
+      ['Arus Kas Bersih (Net)', formatIDR(summary.net_cash_flow), summary.net_cash_flow],
+      ['Jumlah Transaksi', `${summary.transaction_count} transaksi`, summary.transaction_count],
+      [],
+      ['2. PENGELUARAN PER KATEGORI', 'Jumlah Transaksi', 'Porsi (%)', 'Total (Format Rp)', 'Total (Angka)'],
+      ...(byCategory?.categories ?? []).map((cat): CSVCell[] => {
+        const pct = totalCatExpense > 0 ? Math.round((cat.total_amount / totalCatExpense) * 100) : 0;
+        return [cat.category_name, cat.transaction_count, `${pct}%`, formatIDR(cat.total_amount), cat.total_amount];
+      }),
+      [],
+      ['3. TREN HARIAN', 'Pemasukan (Rp)', 'Pengeluaran (Rp)', 'Net (Rp)', 'Pemasukan (Angka)', 'Pengeluaran (Angka)', 'Net (Angka)'],
+      ...(trends?.points ?? []).map((pt): CSVCell[] => [
+        pt.date,
+        formatIDR(pt.total_income),
+        formatIDR(pt.total_expenses),
+        formatIDR(pt.net_cash_flow),
+        pt.total_income,
+        pt.total_expenses,
+        pt.net_cash_flow,
+      ]),
     ];
-    downloadCSV(`fintrack-laporan-${summary.report_mode}-${summary.start_date}_${summary.end_date}.csv`, headers, rows);
-    toast.success('Laporan berhasil diekspor ke CSV.');
+
+    downloadCSVRows(`fintrack-laporan-${summary.report_mode}-${summary.start_date}_${summary.end_date}.csv`, csvRows);
+    toast.success('Laporan lengkap berhasil diekspor ke CSV.');
   };
 
   return (

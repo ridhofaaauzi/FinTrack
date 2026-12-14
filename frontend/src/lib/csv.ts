@@ -23,18 +23,23 @@ export function escapeCSVCell(value: CSVCell): string {
 }
 
 /**
- * Serializes headers and rows into a UTF-8 BOM CSV string for clean Excel compatibility.
+ * Serializes arbitrary rows (supporting title banners, metadata blocks, and multi-table sections)
+ * into a UTF-8 BOM CSV string for clean Excel & Google Sheets compatibility.
  */
-export function buildCSV(headers: string[], rows: CSVCell[][]): string {
-  const lines = [
-    headers.map(escapeCSVCell).join(','),
-    ...rows.map((row) => row.map(escapeCSVCell).join(',')),
-  ];
+export function buildCSVRows(rows: CSVCell[][]): string {
+  const lines = rows.map((row) => row.map(escapeCSVCell).join(','));
   return `\uFEFF${lines.join('\r\n')}\r\n`;
 }
 
-export function downloadCSV(filename: string, headers: string[], rows: CSVCell[][]): void {
-  const csv = buildCSV(headers, rows);
+/**
+ * Serializes headers and rows into a UTF-8 BOM CSV string.
+ */
+export function buildCSV(headers: string[], rows: CSVCell[][]): string {
+  return buildCSVRows([headers, ...rows]);
+}
+
+export function downloadCSVRows(filename: string, rows: CSVCell[][]): void {
+  const csv = buildCSVRows(rows);
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
@@ -44,4 +49,8 @@ export function downloadCSV(filename: string, headers: string[], rows: CSVCell[]
   link.click();
   document.body.removeChild(link);
   URL.revokeObjectURL(url);
+}
+
+export function downloadCSV(filename: string, headers: string[], rows: CSVCell[][]): void {
+  downloadCSVRows(filename, [headers, ...rows]);
 }
