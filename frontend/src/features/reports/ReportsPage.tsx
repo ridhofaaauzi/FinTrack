@@ -1,12 +1,16 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { Download } from 'lucide-react';
 import { CashFlowBarChart, CategoryDonutChart } from '@/components/charts/FinanceCharts';
+import { useToast } from '@/components/feedback/ToastContext';
 import { apiRequest } from '@/lib/api-client';
+import { downloadCSV } from '@/lib/csv';
 import { formatIDR } from '@/lib/money';
 import { queryKeys } from '@/lib/query-keys';
 import type { ReportsOverview } from '@/types/api';
 
 export function ReportsPage() {
+  const toast = useToast();
   const [mode, setMode] = useState<'payday_period' | 'calendar_month'>('payday_period');
   const [month, setMonth] = useState(() => new Date().toISOString().slice(0, 7));
 
@@ -21,6 +25,17 @@ export function ReportsPage() {
   const summary = data?.summary;
   const byCategory = data?.expenses_by_category;
   const trends = data?.trends;
+
+  const handleExportReportCSV = () => {
+    if (!summary) return;
+    const headers = ['Tanggal', 'Total Pemasukan (IDR)', 'Total Pengeluaran (IDR)', 'Arus Kas Bersih (IDR)'];
+    const rows = [
+      ...(trends?.points ?? []).map((pt) => [pt.date, pt.total_income, pt.total_expenses, pt.net_cash_flow]),
+      ['TOTAL PERIODE', summary.total_income, summary.total_expenses, summary.net_cash_flow],
+    ];
+    downloadCSV(`fintrack-laporan-${summary.report_mode}-${summary.start_date}_${summary.end_date}.csv`, headers, rows);
+    toast.success('Laporan berhasil diekspor ke CSV.');
+  };
 
   return (
     <div className="space-y-6">
@@ -62,6 +77,16 @@ export function ReportsPage() {
               onChange={(e) => setMonth(e.target.value)}
               className="rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium"
             />
+          )}
+
+          {summary && (
+            <button
+              type="button"
+              onClick={handleExportReportCSV}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            >
+              <Download className="h-3.5 w-3.5" /> Export CSV
+            </button>
           )}
         </div>
       </div>

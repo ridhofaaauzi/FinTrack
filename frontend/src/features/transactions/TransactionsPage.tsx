@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Pencil, Plus, RotateCcw, Trash2, X } from 'lucide-react';
+import { Download, Pencil, Plus, RotateCcw, Trash2, X } from 'lucide-react';
 import { ConfirmDialog } from '@/components/feedback/ConfirmDialog';
 import { useToast } from '@/components/feedback/ToastContext';
 import { apiRequest, ApiError } from '@/lib/api-client';
+import { downloadCSV } from '@/lib/csv';
 import { formatIDR } from '@/lib/money';
 import type { Category, CategoryType, PaymentMethod, Transaction, TransactionListResult } from '@/types/api';
 
@@ -58,6 +59,7 @@ export function TransactionsPage() {
 
   // Delete dialog state
   const [deletingTx, setDeletingTx] = useState<Transaction | null>(null);
+  const [isExporting, setIsExporting] = useState(false);
 
   const { data: catData } = useQuery({
     queryKey: ['categories'],
@@ -178,6 +180,65 @@ export function TransactionsPage() {
     setFilterTo('');
     setSortBy('occurred_at_desc');
     setPage(1);
+  };
+
+  const handleExportCSV = async () => {
+    setIsExporting(true);
+    try {
+      const allItems: Transaction[] = [];
+      let currentPage = 1;
+      const maxPages = 10; // Cap at 1,000 rows per export
+
+      while (currentPage <= maxPages) {
+        const params = new URLSearchParams({
+          page: String(currentPage),
+          page_size: '100',
+          sort: sortBy,
+        });
+        if (filterType) params.set('type', filterType);
+        if (filterCategoryId) params.set('category_id', filterCategoryId);
+        if (filterPaymentMethod) params.set('payment_method', filterPaymentMethod);
+        if (filterFrom) params.set('from', filterFrom);
+        if (filterTo) params.set('to', filterTo);
+
+        const res = await apiRequest<TransactionListResult>(`/transactions?${params.toString()}`);
+        allItems.push(...res.items);
+        if (currentPage >= res.total_pages || res.items.length === 0) break;
+        currentPage++;
+      }
+
+      if (allItems.length === 0) {
+        toast.info('Tidak ada transaksi untuk diekspor.');
+        return;
+      }
+
+      const headers = [
+        'Tanggal',
+        'Tipe',
+        'Kategori',
+        'Catatan',
+        'Metode Bayar',
+        'Hitung ke Variable Budget',
+        'Nominal (IDR)',
+      ];
+      const rows = allItems.map((tx) => [
+        new Date(tx.occurred_at).toISOString().slice(0, 10),
+        tx.transaction_type === 'income' ? 'Pemasukan' : 'Pengeluaran',
+        tx.category_name ?? 'Tanpa Kategori',
+        tx.description ?? '',
+        tx.payment_method === 'qris' ? 'QRIS' : (tx.payment_method ?? ''),
+        tx.counts_toward_variable_budget ? 'Ya' : 'Tidak',
+        tx.amount,
+      ]);
+
+      const today = new Date().toISOString().slice(0, 10);
+      downloadCSV(`fintrack-transaksi-${today}.csv`, headers, rows);
+      toast.success(`${allItems.length} transaksi berhasil diekspor ke CSV.`);
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : 'Gagal mengekspor transaksi.');
+    } finally {
+      setIsExporting(false);
+    }
   };
 
   const hasActiveFilters = Boolean(
@@ -352,15 +413,26 @@ export function TransactionsPage() {
       <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-base font-semibold text-slate-900">Riwayat Transaksi</h2>
-          {hasActiveFilters && (
+          <div className="flex items-center gap-2">
+            {hasActiveFilters && (
+              <button
+                type="button"
+                onClick={resetFilters}
+                className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-100"
+              >
+                <RotateCcw className="h-3.5 w-3.5" /> Reset Filter
+              </button>
+            )}
             <button
               type="button"
-              onClick={resetFilters}
-              className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-slate-100"
+              disabled={isExporting}
+              onClick={() => void handleExportCSV()}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
             >
-              <RotateCcw className="h-3.5 w-3.5" /> Reset Filter
+              <Download className="h-3.5 w-3.5" />
+              {isExporting ? 'Mengekspor...' : 'Export CSV'}
             </button>
-          )}
+          </div>
         </div>
 
         <div className="mt-3 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-6">
