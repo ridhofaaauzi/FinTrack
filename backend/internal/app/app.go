@@ -24,6 +24,9 @@ import (
 	reportApp "fintrack/backend/internal/modules/report/application"
 	reportHTTP "fintrack/backend/internal/modules/report/delivery/http"
 	reportInfra "fintrack/backend/internal/modules/report/infrastructure"
+	savingsApp "fintrack/backend/internal/modules/savings/application"
+	savingsHTTP "fintrack/backend/internal/modules/savings/delivery/http"
+	savingsInfra "fintrack/backend/internal/modules/savings/infrastructure"
 	txApp "fintrack/backend/internal/modules/transaction/application"
 	txHTTP "fintrack/backend/internal/modules/transaction/delivery/http"
 	txInfra "fintrack/backend/internal/modules/transaction/infrastructure"
@@ -44,6 +47,7 @@ type App struct {
 	transactionHandler *txHTTP.Handler
 	budgetHandler      *budgetHTTP.Handler
 	reportHandler      *reportHTTP.Handler
+	savingsHandler     *savingsHTTP.Handler
 }
 
 func New(ctx context.Context, cfg config.Config, log *slog.Logger) (*App, error) {
@@ -90,6 +94,11 @@ func NewWithPool(cfg config.Config, log *slog.Logger, pool *pgxpool.Pool) *App {
 	reportSvc := reportApp.NewService(reportRepo, budgetSvc, clk)
 	reportHandler := reportHTTP.NewHandler(reportSvc)
 
+	// Savings Goals module
+	savingsRepo := savingsInfra.NewRepository(pool)
+	savingsSvc := savingsApp.NewService(savingsRepo)
+	savingsHandler := savingsHTTP.NewHandler(savingsSvc)
+
 	a := &App{
 		Config:             cfg,
 		Logger:             log,
@@ -102,6 +111,7 @@ func NewWithPool(cfg config.Config, log *slog.Logger, pool *pgxpool.Pool) *App {
 		transactionHandler: txHandler,
 		budgetHandler:      budgetHandler,
 		reportHandler:      reportHandler,
+		savingsHandler:     savingsHandler,
 	}
 	a.Router = a.newRouter()
 

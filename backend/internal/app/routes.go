@@ -107,6 +107,15 @@ func (a *App) newRouter() http.Handler {
 				rep.Get("/expenses-by-category", a.reportHandler.GetExpensesByCategory)
 				rep.Get("/trends", a.reportHandler.GetTrends)
 			})
+
+			protected.Route("/savings-goals", func(sg chi.Router) {
+				sg.Get("/", a.savingsHandler.ListGoals)
+				sg.Post("/", a.savingsHandler.CreateGoal)
+				sg.Get("/{id}", a.savingsHandler.GetGoalDetail)
+				sg.Patch("/{id}", a.savingsHandler.UpdateGoal)
+				sg.Post("/{id}/contributions", a.savingsHandler.AddContribution)
+				sg.Delete("/{id}/contributions/{contribution_id}", a.savingsHandler.DeleteContribution)
+			})
 		})
 	})
 

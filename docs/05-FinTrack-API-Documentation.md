@@ -223,3 +223,18 @@ Mengembalikan ringkasan lengkap dalam satu request:
 | `GET /api/v1/reports/summary` | `mode=payday_period\|calendar_month\|custom`, `period_id`, `month=YYYY-MM`, `from`, `to` | Ringkasan pemasukan, pengeluaran, variable expense, net cash flow, dan `income_by_source` |
 | `GET /api/v1/reports/expenses-by-category` | Sama seperti summary | Total pengeluaran per kategori + jumlah transaksi |
 | `GET /api/v1/reports/trends` | `granularity=daily\|weekly\|monthly` + parameter range | Tren pemasukan, pengeluaran, dan net cash flow per hari/minggu/bulan sesuai timezone user |
+
+---
+
+## 10. Savings Goals & Multi-Instrument Contributions (Phase 2 — Sprint 2.1)
+
+Semua endpoint di bawah ini memerlukan autentikasi Bearer token dan menerapkan isolasi ketat per `user_id` (composite FK anti-IDOR). Setoran tabungan bersifat **cost-basis** (nilai rupiah yang disetor/dicairkan) dan **tidak** mengurangi `variable_budget` maupun `daily_safe_limit`.
+
+| Endpoint | Method | Deskripsi |
+| :--- | :--- | :--- |
+| `/api/v1/savings-goals` | `GET` | Daftar target tabungan (`?include_archived=true` opsional), `summary_by_instrument`, `total_collected`, dan `total_target` |
+| `/api/v1/savings-goals` | `POST` | Buat target baru (`name`, `instrument_type`: `cash\|bank\|reksadana\|emas\|deposito\|other`, `platform_name`, `target_amount`, `current_estimated_value`, `target_date`) |
+| `/api/v1/savings-goals/{id}` | `GET` | Detail 1 target beserta daftar riwayat `contributions` |
+| `/api/v1/savings-goals/{id}` | `PATCH` | Perbarui metadata target, update manual `current_estimated_value`, atau arsipkan (`status: "archived"`) |
+| `/api/v1/savings-goals/{id}/contributions` | `POST` | Catat `deposit` atau `withdrawal` (otomatis menolak pencairan melebihi saldo terkumpul & auto-transisi status `active` ↔ `completed`) |
+| `/api/v1/savings-goals/{id}/contributions/{contribution_id}` | `DELETE` | Hapus riwayat kontribusi tertentu dan hitung ulang saldo serta status target |

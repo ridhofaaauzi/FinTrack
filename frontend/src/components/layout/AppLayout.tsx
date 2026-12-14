@@ -2,6 +2,7 @@ import { NavLink, Outlet } from 'react-router-dom';
 import {
   ArrowLeftRight,
   BarChart3,
+  Landmark,
   LayoutDashboard,
   LogOut,
   PiggyBank,
@@ -15,8 +16,9 @@ const navItems = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
   { to: '/transactions', label: 'Transaksi', icon: ArrowLeftRight },
   { to: '/budget', label: 'Rencana Budget', icon: PiggyBank },
-  { to: '/categories', label: 'Kategori', icon: Tag },
+  { to: '/savings', label: 'Tabungan', icon: Landmark },
   { to: '/reports', label: 'Laporan', icon: BarChart3 },
+  { to: '/categories', label: 'Kategori', icon: Tag },
   { to: '/onboarding', label: 'Profil & Gajian', icon: Settings },
 ];
 
@@ -84,13 +86,33 @@ export function AppLayout() {
           </div>
           <span className="font-bold text-slate-900">FinTrack</span>
         </div>
-        <button
-          type="button"
-          onClick={() => void logout()}
-          className="rounded-lg px-2.5 py-1.5 text-xs font-medium text-rose-600 hover:bg-rose-50"
-        >
-          Keluar
-        </button>
+        <div className="flex items-center gap-1.5">
+          <NavLink
+            to="/categories"
+            aria-label="Kategori"
+            className={({ isActive }) =>
+              `rounded-lg p-2 transition ${isActive ? 'bg-emerald-50 text-emerald-700' : 'text-slate-600 hover:bg-slate-100'}`
+            }
+          >
+            <Tag className="h-4 w-4" />
+          </NavLink>
+          <NavLink
+            to="/onboarding"
+            aria-label="Profil & Gajian"
+            className={({ isActive }) =>
+              `rounded-lg p-2 transition ${isActive ? 'bg-emerald-50 text-emerald-700' : 'text-slate-600 hover:bg-slate-100'}`
+            }
+          >
+            <Settings className="h-4 w-4" />
+          </NavLink>
+          <button
+            type="button"
+            onClick={() => void logout()}
+            className="rounded-lg px-2.5 py-1.5 text-xs font-medium text-rose-600 hover:bg-rose-50"
+          >
+            Keluar
+          </button>
+        </div>
       </header>
 
       {/* Main Content */}
