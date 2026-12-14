@@ -1,28 +1,46 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
-import { CheckCircle2 } from 'lucide-react';
+import { CheckCircle2, KeyRound } from 'lucide-react';
+import { useToast } from '@/components/feedback/ToastContext';
+import { useAuth } from '@/features/auth/AuthContext';
 import { apiRequest, ApiError } from '@/lib/api-client';
 import { formatIDR } from '@/lib/money';
-import type { FinancialProfile } from '@/types/api';
+import type { FinancialProfile, User } from '@/types/api';
 
 const TIMEZONES = ['Asia/Jakarta', 'Asia/Makassar', 'Asia/Jayapura', 'UTC'];
 
 export function OnboardingPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const toast = useToast();
+  const { user, setUserProfile } = useAuth();
 
   const { data, isLoading } = useQuery({
     queryKey: ['financial-profile'],
     queryFn: () => apiRequest<{ financial_profile: FinancialProfile }>('/financial-profile'),
   });
 
+  // Financial profile state
   const [paydayDay, setPaydayDay] = useState<string>('25');
   const [nextPaydayOverride, setNextPaydayOverride] = useState<string>('');
   const [openingBalance, setOpeningBalance] = useState<string>('0');
   const [timezone, setTimezone] = useState<string>('Asia/Jakarta');
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  // Account & password state
+  const [displayName, setDisplayName] = useState(user?.display_name ?? '');
+  const [email, setEmail] = useState(user?.email ?? '');
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+
+  useEffect(() => {
+    if (user) {
+      setDisplayName(user.display_name);
+      setEmail(user.email);
+    }
+  }, [user]);
 
   useEffect(() => {
     const p = data?.financial_profile;
@@ -52,6 +70,7 @@ export function OnboardingPage() {
     onSuccess: () => {
       setErrorMsg(null);
       setSavedMsg('Profil finansial & jadwal gajian berhasil disimpan.');
+      toast.success('Profil finansial & jadwal gajian disimpan.');
       void queryClient.invalidateQueries({ queryKey: ['financial-profile'] });
       queryClient.removeQueries({ queryKey: ['dashboard'] });
       queryClient.removeQueries({ queryKey: ['budget-current'] });
@@ -59,7 +78,40 @@ export function OnboardingPage() {
     },
     onError: (err) => {
       setSavedMsg(null);
-      setErrorMsg(err instanceof ApiError ? err.message : 'Gagal menyimpan profil finansial.');
+      const msg = err instanceof ApiError ? err.message : 'Gagal menyimpan profil finansial.';
+      setErrorMsg(msg);
+      toast.error(msg);
+    },
+  });
+
+  const accountMutation = useMutation({
+    mutationFn: () => {
+      const payload: Record<string, string> = {
+        display_name: displayName.trim(),
+        email: email.trim(),
+      };
+      if (newPassword.trim()) {
+        payload.current_password = currentPassword;
+        payload.new_password = newPassword;
+      }
+      return apiRequest<{ user: User }>('/me', {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      });
+    },
+    onSuccess: (res) => {
+      const changedPass = Boolean(newPassword.trim());
+      setUserProfile(res.user);
+      setCurrentPassword('');
+      setNewPassword('');
+      toast.success(
+        changedPass
+          ? 'Profil & password diperbarui. Sesi di perangkat lain telah dicabut.'
+          : 'Informasi akun berhasil diperbarui.',
+      );
+    },
+    onError: (err) => {
+      toast.error(err instanceof ApiError ? err.message : 'Gagal memperbarui akun.');
     },
   });
 
@@ -70,9 +122,9 @@ export function OnboardingPage() {
   return (
     <div className="mx-auto max-w-2xl space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-slate-900">Profil Finansial & Jadwal Gajian</h1>
+        <h1 className="text-2xl font-bold text-slate-900">Profil, Gajian & Akun</h1>
         <p className="mt-1 text-sm text-slate-600">
-          Atur tanggal gajian, zona waktu, dan saldo awal agar FinTrack dapat menghitung siklus budget serta limit aman harian Anda.
+          Atur jadwal gajian, saldo awal, zona waktu, serta informasi akun & password Anda.
         </p>
       </div>
 
@@ -98,6 +150,7 @@ export function OnboardingPage() {
         </div>
       )}
 
+      {/* Financial Profile Form */}
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -105,6 +158,8 @@ export function OnboardingPage() {
         }}
         className="space-y-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-xs"
       >
+        <h2 className="text-base font-semibold text-slate-900">Pengaturan Gajian & Saldo Awal</h2>
+
         <div className="grid gap-5 sm:grid-cols-2">
           <div>
             <label htmlFor="payday-day" className="block text-sm font-medium text-slate-700">
@@ -186,7 +241,96 @@ export function OnboardingPage() {
             disabled={mutation.isPending}
             className="rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-60"
           >
-            {mutation.isPending ? 'Menyimpan...' : 'Simpan Pengaturan'}
+            {mutation.isPending ? 'Menyimpan...' : 'Simpan Pengaturan Gajian'}
+          </button>
+        </div>
+      </form>
+
+      {/* Account & Password Form */}
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          accountMutation.mutate();
+        }}
+        className="space-y-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-xs"
+      >
+        <div className="flex items-center gap-2">
+          <KeyRound className="h-4 w-4 text-emerald-600" />
+          <h2 className="text-base font-semibold text-slate-900">Akun & Keamanan Password</h2>
+        </div>
+
+        <div className="grid gap-5 sm:grid-cols-2">
+          <div>
+            <label htmlFor="acc-name" className="block text-sm font-medium text-slate-700">
+              Nama Tampilan
+            </label>
+            <input
+              id="acc-name"
+              type="text"
+              required
+              minLength={2}
+              maxLength={120}
+              value={displayName}
+              onChange={(e) => setDisplayName(e.target.value)}
+              className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-emerald-500 focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="acc-email" className="block text-sm font-medium text-slate-700">
+              Email
+            </label>
+            <input
+              id="acc-email"
+              type="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-emerald-500 focus:outline-none"
+            />
+          </div>
+        </div>
+
+        <div className="grid gap-5 border-t border-slate-100 pt-4 sm:grid-cols-2">
+          <div>
+            <label htmlFor="cur-pass" className="block text-sm font-medium text-slate-700">
+              Password Saat Ini
+            </label>
+            <input
+              id="cur-pass"
+              type="password"
+              autoComplete="current-password"
+              value={currentPassword}
+              onChange={(e) => setCurrentPassword(e.target.value)}
+              placeholder="Isi hanya jika ganti password"
+              className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-emerald-500 focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="new-pass" className="block text-sm font-medium text-slate-700">
+              Password Baru (min. 8 karakter)
+            </label>
+            <input
+              id="new-pass"
+              type="password"
+              autoComplete="new-password"
+              minLength={8}
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              placeholder="Kosongkan jika tidak diubah"
+              className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-emerald-500 focus:outline-none"
+            />
+          </div>
+        </div>
+
+        <div className="flex items-center justify-end border-t border-slate-100 pt-4">
+          <button
+            type="submit"
+            disabled={accountMutation.isPending}
+            className="rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:opacity-60"
+          >
+            {accountMutation.isPending ? 'Memperbarui...' : 'Perbarui Akun'}
           </button>
         </div>
       </form>

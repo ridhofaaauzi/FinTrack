@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { CashFlowBarChart, CategoryDonutChart } from '@/components/charts/FinanceCharts';
 import { apiRequest } from '@/lib/api-client';
 import { formatIDR } from '@/lib/money';
 import { queryKeys } from '@/lib/query-keys';
@@ -105,29 +106,14 @@ export function ReportsPage() {
           <div className="grid gap-6 lg:grid-cols-2">
             <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
               <h2 className="text-base font-semibold text-slate-900">Pengeluaran per Kategori</h2>
-              {!byCategory || byCategory.categories.length === 0 ? (
-                <p className="mt-4 text-sm text-slate-500">Belum ada pengeluaran pada rentang ini.</p>
-              ) : (
-                <ul className="mt-4 divide-y divide-slate-100">
-                  {byCategory.categories.map((item, i) => (
-                    <li key={item.category_id ?? i} className="flex items-center justify-between py-2.5 text-sm">
-                      <div>
-                        <p className="font-medium text-slate-800">{item.category_name}</p>
-                        <p className="text-xs text-slate-500">{item.transaction_count} transaksi</p>
-                      </div>
-                      <span className="font-semibold text-slate-900">{formatIDR(item.total_amount)}</span>
-                    </li>
-                  ))}
-                </ul>
-              )}
+              <CategoryDonutChart items={byCategory?.categories ?? []} />
             </section>
 
             <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
-              <h2 className="text-base font-semibold text-slate-900">Tren Harian</h2>
-              {!trends || trends.points.length === 0 ? (
-                <p className="mt-4 text-sm text-slate-500">Belum ada data tren harian.</p>
-              ) : (
-                <div className="mt-4 overflow-x-auto">
+              <h2 className="text-base font-semibold text-slate-900">Grafik Tren Harian (Masuk vs Keluar)</h2>
+              <CashFlowBarChart points={trends?.points ?? []} />
+              {trends && trends.points.length > 0 && (
+                <div className="mt-4 max-h-48 overflow-y-auto overflow-x-auto">
                   <table className="w-full text-left text-xs">
                     <thead>
                       <tr className="border-b border-slate-100 text-slate-500">

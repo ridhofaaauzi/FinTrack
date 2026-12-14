@@ -1,14 +1,18 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Archive, Plus } from 'lucide-react';
+import { ConfirmDialog } from '@/components/feedback/ConfirmDialog';
+import { useToast } from '@/components/feedback/ToastContext';
 import { apiRequest, ApiError } from '@/lib/api-client';
 import type { Category, CategoryType } from '@/types/api';
 
 export function CategoriesPage() {
   const queryClient = useQueryClient();
+  const toast = useToast();
   const [name, setName] = useState('');
   const [categoryType, setCategoryType] = useState<CategoryType>('expense');
   const [errMsg, setErrMsg] = useState<string | null>(null);
+  const [archivingCat, setArchivingCat] = useState<Category | null>(null);
 
   const { data, isLoading } = useQuery({
     queryKey: ['categories'],
@@ -25,17 +29,28 @@ export function CategoriesPage() {
       setErrMsg(null);
       setName('');
       void queryClient.invalidateQueries({ queryKey: ['categories'] });
+      toast.success('Kategori baru berhasil ditambahkan.');
     },
-    onError: (err) => setErrMsg(err instanceof ApiError ? err.message : 'Gagal membuat kategori.'),
+    onError: (err) => {
+      const msg = err instanceof ApiError ? err.message : 'Gagal membuat kategori.';
+      setErrMsg(msg);
+      toast.error(msg);
+    },
   });
 
   const archiveMutation = useMutation({
     mutationFn: (id: string) => apiRequest<{ category: Category }>(`/categories/${id}`, { method: 'DELETE' }),
     onSuccess: () => {
       setErrMsg(null);
+      setArchivingCat(null);
       void queryClient.invalidateQueries({ queryKey: ['categories'] });
+      toast.success('Kategori berhasil diarsipkan.');
     },
-    onError: (err) => setErrMsg(err instanceof ApiError ? err.message : 'Gagal mengarsipkan kategori.'),
+    onError: (err) => {
+      const msg = err instanceof ApiError ? err.message : 'Gagal mengarsipkan kategori.';
+      setErrMsg(msg);
+      toast.error(msg);
+    },
   });
 
   const expenseCategories = (data?.categories ?? []).filter((c) => c.category_type === 'expense');
@@ -117,11 +132,7 @@ export function CategoriesPage() {
                       <button
                         type="button"
                         disabled={archiveMutation.isPending}
-                        onClick={() => {
-                          if (window.confirm(`Arsipkan kategori "${c.name}"? Transaksi lama tetap tersimpan.`)) {
-                            archiveMutation.mutate(c.id);
-                          }
-                        }}
+                        onClick={() => setArchivingCat(c)}
                         className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-rose-600 hover:bg-rose-50 disabled:opacity-40"
                       >
                         <Archive className="h-3.5 w-3.5" /> Arsipkan
@@ -134,6 +145,22 @@ export function CategoriesPage() {
           ))}
         </div>
       )}
+
+      <ConfirmDialog
+        open={Boolean(archivingCat)}
+        title="Arsipkan Kategori?"
+        description={
+          archivingCat
+            ? `Kategori "${archivingCat.name}" akan disembunyikan dari pilihan transaksi baru. Riwayat transaksi lama tetap aman.`
+            : ''
+        }
+        confirmLabel="Ya, Arsipkan"
+        isLoading={archiveMutation.isPending}
+        onCancel={() => setArchivingCat(null)}
+        onConfirm={() => {
+          if (archivingCat) archiveMutation.mutate(archivingCat.id);
+        }}
+      />
     </div>
   );
 }
