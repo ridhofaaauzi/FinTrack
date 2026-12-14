@@ -10,4 +10,7 @@ export const queryKeys = {
   reportSummary: (mode: string, month: string) => ['reports', 'summary', mode, month] as const,
   reportByCategory: (mode: string, month: string) => ['reports', 'by-category', mode, month] as const,
   reportTrends: (mode: string, month: string) => ['reports', 'trends', mode, month] as const,
+  savingsRoot: ['savings-goals'] as const,
+  savingsGoals: (includeArchived: boolean) => ['savings-goals', { includeArchived }] as const,
+  savingsGoalDetail: (id: string) => ['savings-goals', 'detail', id] as const,
 };

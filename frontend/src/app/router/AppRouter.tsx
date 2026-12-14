@@ -20,6 +20,9 @@ const CategoriesPage = lazy(() =>
 const ReportsPage = lazy(() =>
   import('@/features/reports/ReportsPage').then((m) => ({ default: m.ReportsPage })),
 );
+const SavingsPage = lazy(() =>
+  import('@/features/savings/SavingsPage').then((m) => ({ default: m.SavingsPage })),
+);
 const OnboardingPage = lazy(() =>
   import('@/features/financial-profile/OnboardingPage').then((m) => ({ default: m.OnboardingPage })),
 );
@@ -58,6 +61,7 @@ export function AppRouter() {
             <Route path="/" element={<DashboardPage />} />
             <Route path="/transactions" element={<TransactionsPage />} />
             <Route path="/budget" element={<BudgetPlanPage />} />
+            <Route path="/savings" element={<SavingsPage />} />
             <Route path="/categories" element={<CategoriesPage />} />
             <Route path="/reports" element={<ReportsPage />} />
             <Route path="/onboarding" element={<OnboardingPage />} />

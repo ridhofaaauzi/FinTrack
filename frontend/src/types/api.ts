@@ -224,3 +224,52 @@ export interface ReportsOverview {
   expenses_by_category: CategoryReport;
   trends: TrendsReport;
 }
+
+export type SavingsInstrument = 'cash' | 'bank' | 'reksadana' | 'emas' | 'deposito' | 'other';
+export type SavingsGoalStatus = 'active' | 'completed' | 'archived';
+export type SavingsContributionType = 'deposit' | 'withdrawal';
+
+export interface SavingsGoal {
+  id: string;
+  name: string;
+  instrument_type: SavingsInstrument;
+  platform_name?: string | null;
+  target_amount: number;
+  collected_amount: number;
+  progress_percent: number;
+  current_estimated_value?: number | null;
+  target_date?: string | null;
+  status: SavingsGoalStatus;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface SavingsContribution {
+  id: string;
+  savings_goal_id: string;
+  contribution_type: SavingsContributionType;
+  amount: number;
+  contribution_date: string;
+  note?: string | null;
+  created_at: string;
+}
+
+export interface InstrumentSummary {
+  instrument_type: SavingsInstrument;
+  goal_count: number;
+  collected_amount: number;
+  target_amount: number;
+}
+
+export interface SavingsOverview {
+  goals: SavingsGoal[];
+  summary_by_instrument: InstrumentSummary[];
+  total_collected: number;
+  total_target: number;
+  currency: string;
+}
+
+export interface SavingsGoalDetail {
+  goal: SavingsGoal;
+  contributions: SavingsContribution[];
+}

@@ -636,3 +636,123 @@ paths:
           schema: { type: string, format: date }
       responses:
         "200": { description: Trend points }
+
+  /savings-goals:
+    get:
+      tags: [Savings Goals]
+      summary: List savings goals with collected totals and multi-instrument breakdown
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - name: include_archived
+          in: query
+          schema: { type: boolean, default: false }
+      responses:
+        "200": { description: Savings overview with goals, summary_by_instrument, total_collected, total_target }
+    post:
+      tags: [Savings Goals]
+      summary: Create a new savings/investment goal
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, target_amount]
+              properties:
+                name: { type: string, maxLength: 120 }
+                instrument_type: { type: string, enum: [cash, bank, reksadana, emas, deposito, other], default: bank }
+                platform_name: { type: string, maxLength: 80, nullable: true }
+                target_amount: { type: integer, format: int64, minimum: 1 }
+                current_estimated_value: { type: integer, format: int64, minimum: 0, nullable: true }
+                target_date: { type: string, format: date, nullable: true }
+      responses:
+        "201": { description: Created savings goal }
+        "400": { description: Validation error }
+
+  /savings-goals/{id}:
+    get:
+      tags: [Savings Goals]
+      summary: Get savings goal detail and contribution history
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: Goal detail and contributions list }
+        "404": { description: Goal not found }
+    patch:
+      tags: [Savings Goals]
+      summary: Update savings goal metadata, estimated value, or archive status
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string, maxLength: 120 }
+                instrument_type: { type: string, enum: [cash, bank, reksadana, emas, deposito, other] }
+                platform_name: { type: string, maxLength: 80, nullable: true }
+                target_amount: { type: integer, format: int64, minimum: 1 }
+                current_estimated_value: { type: integer, format: int64, minimum: 0, nullable: true }
+                target_date: { type: string, format: date, nullable: true }
+                status: { type: string, enum: [active, completed, archived] }
+      responses:
+        "200": { description: Updated savings goal }
+        "400": { description: Validation error }
+        "404": { description: Goal not found }
+
+  /savings-goals/{id}/contributions:
+    post:
+      tags: [Savings Goals]
+      summary: Record a deposit or withdrawal contribution (cost-basis, does not affect variable_budget)
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [amount, contribution_date]
+              properties:
+                contribution_type: { type: string, enum: [deposit, withdrawal], default: deposit }
+                amount: { type: integer, format: int64, minimum: 1 }
+                contribution_date: { type: string, format: date }
+                note: { type: string, maxLength: 300, nullable: true }
+      responses:
+        "201": { description: Recorded contribution and updated goal }
+        "400": { description: Validation error or withdrawal exceeds collected balance }
+        "404": { description: Goal not found }
+        "409": { description: Goal is archived }
+
+  /savings-goals/{id}/contributions/{contribution_id}:
+    delete:
+      tags: [Savings Goals]
+      summary: Delete a contribution and recalculate goal balance and status
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: contribution_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: Updated goal after deleting contribution }
+        "404": { description: Goal or contribution not found }
