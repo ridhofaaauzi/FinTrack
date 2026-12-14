@@ -36,23 +36,26 @@ Setelah MVP berhasil membantu pengguna mencatat transaksi harian, menyusun renca
 ### 3.1 Savings Goals & Contribution History (P1)
 
 **Aturan Bisnis (PRD 4.10 & ERD 5.8–5.9):**
-- Memisahkan dengan tegas antara **alokasi tabungan** (`budget_plans.savings_allocation`), **setoran aktual** (`savings_contributions`), dan **saldo target** (akumulasi kontribusi).
-- Setoran tabungan **bukan pengeluaran konsumsi** — tidak mengurangi `variable_budget` dan tidak muncul pada grafik pengeluaran konsumsi.
-- Semua nominal tetap menggunakan `BIGINT` (integer IDR).
+- Memisahkan dengan tegas antara **alokasi tabungan** (`budget_plans.savings_allocation`), **setoran/pencairan aktual** (`savings_contributions`), dan **saldo target** (akumulasi `deposit` dikurangi `withdrawal`).
+- Mendukung beragam instrumen penyimpanan uang yang umum dipakai pengguna (mis. **Reksadana/SBN di Bibit**, **Emas di Pegadaian/Pluang/fisik**, **Deposito**, **Tabungan Bank**).
+- Setoran tabungan/pembelian emas/top-up Bibit **bukan pengeluaran konsumsi** — tidak mengurangi `variable_budget` dan tidak muncul pada grafik pengeluaran konsumsi.
+- **Batasan (Cost-Basis, bukan Live Portfolio Tracker):** FinTrack mencatat modal Rupiah yang disisihkan/dicairkan (`BIGINT` IDR) agar fokus tetap pada cash-flow & payday budgeting, tanpa pelacakan harga pasar live harian. Pengguna tetap dapat mengisi estimasi nilai pasar terkini secara manual melalui field opsional `current_estimated_value`.
 
 **Skema Database (`000006`):**
-- `savings_goals`: `id`, `user_id`, `name`, `target_amount (> 0)`, `target_date (NULL)`, `status ('active' | 'completed' | 'archived')`, `created_at`, `updated_at`.
-- `savings_contributions`: `id`, `savings_goal_id`, `user_id`, `transaction_id (NULL)`, `amount (> 0)`, `contribution_date`, `note`, `created_at`.
+- `savings_goals`:
+  - `id`, `user_id`, `name`, `instrument_type ('cash' | 'bank' | 'reksadana' | 'emas' | 'deposito' | 'other')`, `platform_name (VARCHAR(80), NULL — mis. 'Bibit', 'Pegadaian', 'Pluang', 'Emas Fisik')`, `target_amount (> 0)`, `current_estimated_value (BIGINT, NULL — opsional update manual)`, `target_date (DATE, NULL)`, `status ('active' | 'completed' | 'archived')`, `created_at`, `updated_at`.
+- `savings_contributions`:
+  - `id`, `savings_goal_id`, `user_id`, `transaction_id (NULL)`, `contribution_type ('deposit' | 'withdrawal')`, `amount (> 0)`, `contribution_date`, `note`, `created_at`.
 
 **API Endpoints:**
-- `GET /api/v1/savings-goals` — daftar target + total terkumpul + persentase progres.
-- `POST /api/v1/savings-goals` — buat target baru.
-- `PATCH /api/v1/savings-goals/{id}` — ubah nama, target nominal, target tanggal, atau arsipkan.
-- `POST /api/v1/savings-goals/{id}/contributions` — catat setoran tabungan (otomatis ubah status menjadi `completed` saat `collected >= target_amount`).
-- `DELETE /api/v1/savings-goals/{id}/contributions/{contribution_id}` — hapus setoran.
+- `GET /api/v1/savings-goals` — daftar target + total modal terkumpul (`SUM(deposit) - SUM(withdrawal)`) + ringkasan per instrumen/platform + persentase progres.
+- `POST /api/v1/savings-goals` — buat target baru (termasuk `instrument_type` & `platform_name`).
+- `PATCH /api/v1/savings-goals/{id}` — ubah nama, instrumen/platform, target nominal, estimasi nilai terkini, target tanggal, atau arsipkan.
+- `POST /api/v1/savings-goals/{id}/contributions` — catat `deposit` (setor/beli emas/top-up Bibit) atau `withdrawal` (pencairan; otomatis ubah status menjadi `completed` saat `collected >= target_amount`).
+- `DELETE /api/v1/savings-goals/{id}/contributions/{contribution_id}` — hapus entri kontribusi.
 
 **UI Frontend:**
-- Halaman baru `/savings`: kartu target tabungan dengan progress bar, estimasi setoran per bulan hingga `target_date`, tombol *Tambah Setoran*, dan riwayat kontribusi.
+- Halaman baru `/savings`: ringkasan total dana tersimpan per instrumen (mis. *Bibit / Reksadana*, *Emas*, *Bank*), kartu target dengan progress bar, estimasi setoran per bulan hingga `target_date`, tombol *Catat Setoran / Pencairan*, dan riwayat kontribusi.
 
 ---
 
