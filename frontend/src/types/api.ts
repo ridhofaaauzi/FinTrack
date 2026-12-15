@@ -356,3 +356,21 @@ export interface BatchImportResponse {
   imported_count: number;
   skipped_count: number;
 }
+
+export interface TransactionAuditSnapshot {
+  transaction_type?: string;
+  amount?: number;
+  category_name?: string | null;
+  description?: string | null;
+  payment_method?: string | null;
+  occurred_at?: string;
+}
+
+export interface TransactionAuditLog {
+  id: string;
+  transaction_id: string;
+  action: 'update' | 'delete';
+  before_json: TransactionAuditSnapshot;
+  after_json?: TransactionAuditSnapshot | null;
+  created_at: string;
+}

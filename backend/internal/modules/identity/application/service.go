@@ -24,6 +24,8 @@ type Repository interface {
 	RotateRefreshToken(ctx context.Context, oldTokenID, userID, familyID uuid.UUID, newTokenHash string, newExpiresAt time.Time) error
 	RevokeTokenFamily(ctx context.Context, familyID uuid.UUID) error
 	RevokeRefreshTokenByHash(ctx context.Context, tokenHash string) error
+	CreatePasswordResetToken(ctx context.Context, userID uuid.UUID, tokenHash string, expiresAt time.Time) error
+	ConsumePasswordResetToken(ctx context.Context, tokenHash, newPasswordHash string, now time.Time) error
 }
 
 type Service struct {

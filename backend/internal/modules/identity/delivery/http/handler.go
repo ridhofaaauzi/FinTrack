@@ -185,6 +185,54 @@ func (h *Handler) UpdateMe(w http.ResponseWriter, r *http.Request) {
 	httpx.JSON(w, http.StatusOK, map[string]any{"user": user})
 }
 
+type forgotPasswordRequest struct {
+	Email string `json:"email"`
+}
+
+type resetPasswordRequest struct {
+	Token       string `json:"token"`
+	NewPassword string `json:"new_password"`
+}
+
+func (h *Handler) ForgotPassword(w http.ResponseWriter, r *http.Request) {
+	reqID := middleware.GetRequestID(r.Context())
+
+	var req forgotPasswordRequest
+	if err := decodeStrictJSON(r, &req); err != nil {
+		httpx.Error(w, http.StatusBadRequest, "INVALID_JSON", "Malformed request body.", reqID)
+		return
+	}
+
+	if _, err := h.service.RequestPasswordReset(r.Context(), req.Email); err != nil {
+		h.handleError(w, reqID, err)
+		return
+	}
+
+	httpx.JSON(w, http.StatusOK, map[string]string{
+		"message": "Jika email terdaftar, tautan reset password telah dikirim.",
+	})
+}
+
+func (h *Handler) ResetPassword(w http.ResponseWriter, r *http.Request) {
+	reqID := middleware.GetRequestID(r.Context())
+
+	var req resetPasswordRequest
+	if err := decodeStrictJSON(r, &req); err != nil {
+		httpx.Error(w, http.StatusBadRequest, "INVALID_JSON", "Malformed request body.", reqID)
+		return
+	}
+
+	if err := h.service.ResetPassword(r.Context(), req.Token, req.NewPassword); err != nil {
+		h.handleError(w, reqID, err)
+		return
+	}
+
+	h.clearRefreshCookie(w)
+	httpx.JSON(w, http.StatusOK, map[string]string{
+		"message": "Password berhasil diperbarui. Silakan masuk kembali.",
+	})
+}
+
 func (h *Handler) extractRefreshToken(r *http.Request) string {
 	if cookie, err := r.Cookie(refreshCookieName); err == nil && cookie.Value != "" {
 		return cookie.Value
