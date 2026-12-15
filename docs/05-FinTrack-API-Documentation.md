@@ -249,3 +249,18 @@ Category Budgets adalah **subdivisi pemantauan** dari `variable_budget` pada per
 | :--- | :--- | :--- |
 | `/api/v1/budget-periods/{id}/category-budgets` | `GET` | Daftar batas kategori, `actual_spend`, `remaining_amount`, `utilization_percent`, `status` (`safe\|warning\|exceeded`), serta flag `exceeds_variable_budget` |
 | `/api/v1/budget-periods/{id}/category-budgets` | `PUT` | Simpan/ganti seluruh daftar batas kategori pengeluaran periode secara atomik dalam 1 transaksi DB (`items: [{ category_id, limit_amount, warning_threshold_percent }]`) |
+
+---
+
+## 12. Recurring Income & Expenses (Phase 2 — Sprint 2.3)
+
+Template transaksi rutin mendukung frekuensi `monthly` (dengan clamping tanggal 31 di bulan pendek), `weekly`, dan `biweekly`, serta proteksi anti-duplikasi `UNIQUE (template_id, scheduled_date)`.
+
+| Endpoint | Method | Deskripsi |
+| :--- | :--- | :--- |
+| `/api/v1/recurring-templates` | `GET` | Daftar seluruh template transaksi rutin beserta `last_generated_date` dan `generated_count` |
+| `/api/v1/recurring-templates` | `POST` | Buat template rutin baru (`income` atau `expense`) |
+| `/api/v1/recurring-templates/{id}` | `PATCH` | Perbarui nominal, jadwal, kategori, atau jeda/aktifkan (`is_active`) |
+| `/api/v1/recurring-templates/{id}` | `DELETE` | Hapus template (transaksi yang sudah pernah tercatat tetap dipertahankan) |
+| `/api/v1/recurring-templates/{id}/generate-now` | `POST` | Catat transaksi untuk `next_run_date` sekarang dan majukan jadwal ke siklus berikutnya (idempoten/anti-duplikasi) |
+| `/api/v1/recurring-templates/process-due` | `POST` | Proses seluruh template aktif yang jatuh tempo (`next_run_date <= hari ini` sesuai timezone user) |

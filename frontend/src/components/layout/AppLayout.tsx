@@ -6,6 +6,7 @@ import {
   LayoutDashboard,
   LogOut,
   PiggyBank,
+  Repeat,
   Settings,
   Tag,
   Wallet,
@@ -18,6 +19,7 @@ const navItems = [
   { to: '/budget', label: 'Rencana Budget', icon: PiggyBank },
   { to: '/savings', label: 'Tabungan', icon: Landmark },
   { to: '/reports', label: 'Laporan', icon: BarChart3 },
+  { to: '/recurring', label: 'Transaksi Rutin', icon: Repeat },
   { to: '/categories', label: 'Kategori', icon: Tag },
   { to: '/onboarding', label: 'Profil & Gajian', icon: Settings },
 ];
@@ -87,6 +89,15 @@ export function AppLayout() {
           <span className="font-bold text-slate-900">FinTrack</span>
         </div>
         <div className="flex items-center gap-1.5">
+          <NavLink
+            to="/recurring"
+            aria-label="Transaksi Rutin"
+            className={({ isActive }) =>
+              `rounded-lg p-2 transition ${isActive ? 'bg-emerald-50 text-emerald-700' : 'text-slate-600 hover:bg-slate-100'}`
+            }
+          >
+            <Repeat className="h-4 w-4" />
+          </NavLink>
           <NavLink
             to="/categories"
             aria-label="Kategori"

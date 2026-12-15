@@ -801,3 +801,84 @@ paths:
         "400": { description: Validation error (duplicate category, invalid limit, or non-expense category) }
         "404": { description: Budget period not found }
         "409": { description: Budget period is closed }
+
+  /recurring-templates:
+    get:
+      tags: [Recurring Transactions]
+      summary: List user's recurring income and expense templates
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: List of recurring templates }
+    post:
+      tags: [Recurring Transactions]
+      summary: Create a new recurring transaction template
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [transaction_type, amount, description, next_run_date]
+              properties:
+                category_id: { type: string, format: uuid, nullable: true }
+                transaction_type: { type: string, enum: [income, expense] }
+                amount: { type: integer, format: int64, minimum: 1 }
+                description: { type: string, maxLength: 255 }
+                payment_method: { type: string, enum: [cash, debit, credit, transfer, e-wallet, qris, other], nullable: true }
+                counts_toward_variable_budget: { type: boolean, default: false }
+                frequency: { type: string, enum: [monthly, weekly, biweekly], default: monthly }
+                day_of_month: { type: integer, minimum: 1, maximum: 31, nullable: true }
+                next_run_date: { type: string, format: date }
+      responses:
+        "201": { description: Created recurring template }
+        "400": { description: Validation error }
+
+  /recurring-templates/process-due:
+    post:
+      tags: [Recurring Transactions]
+      summary: Generate transactions for all active due templates (next_run_date <= today), guarded against duplicates
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Processed due count and generated results }
+
+  /recurring-templates/{id}:
+    patch:
+      tags: [Recurring Transactions]
+      summary: Update or pause/resume a recurring template
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: Updated template }
+        "404": { description: Template not found }
+    delete:
+      tags: [Recurring Transactions]
+      summary: Delete a recurring template (preserves already generated transactions)
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "204": { description: Deleted }
+        "404": { description: Template not found }
+
+  /recurring-templates/{id}/generate-now:
+    post:
+      tags: [Recurring Transactions]
+      summary: Manually generate the next scheduled transaction for an active template (anti-duplicate per scheduled_date)
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: Generated transaction result and advanced next_run_date }
+        "404": { description: Template not found }
+        "409": { description: Template is inactive }
