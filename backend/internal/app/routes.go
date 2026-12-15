@@ -88,6 +88,7 @@ func (a *App) newRouter() http.Handler {
 			protected.Route("/transactions", func(tx chi.Router) {
 				tx.Get("/", a.transactionHandler.List)
 				tx.Post("/", a.transactionHandler.Create)
+				tx.Post("/import", a.transactionHandler.BatchImport)
 				tx.Get("/{id}", a.transactionHandler.GetByID)
 				tx.Patch("/{id}", a.transactionHandler.Update)
 				tx.Delete("/{id}", a.transactionHandler.Delete)
@@ -126,6 +127,12 @@ func (a *App) newRouter() http.Handler {
 				rt.Patch("/{id}", a.recurringHandler.Update)
 				rt.Delete("/{id}", a.recurringHandler.Delete)
 				rt.Post("/{id}/generate-now", a.recurringHandler.GenerateNow)
+			})
+
+			protected.Route("/notifications", func(nt chi.Router) {
+				nt.Get("/", a.notifHandler.List)
+				nt.Post("/read-all", a.notifHandler.MarkAllRead)
+				nt.Patch("/{id}/read", a.notifHandler.MarkRead)
 			})
 		})
 	})

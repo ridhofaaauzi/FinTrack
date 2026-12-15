@@ -16,4 +16,5 @@ export const queryKeys = {
   categoryBudgetsRoot: ['category-budgets'] as const,
   categoryBudgets: (periodId: string) => ['category-budgets', periodId] as const,
   recurringTemplates: ['recurring-templates'] as const,
+  notifications: ['notifications'] as const,
 };

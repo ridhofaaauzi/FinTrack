@@ -264,3 +264,14 @@ Template transaksi rutin mendukung frekuensi `monthly` (dengan clamping tanggal 
 | `/api/v1/recurring-templates/{id}` | `DELETE` | Hapus template (transaksi yang sudah pernah tercatat tetap dipertahankan) |
 | `/api/v1/recurring-templates/{id}/generate-now` | `POST` | Catat transaksi untuk `next_run_date` sekarang dan majukan jadwal ke siklus berikutnya (idempoten/anti-duplikasi) |
 | `/api/v1/recurring-templates/process-due` | `POST` | Proses seluruh template aktif yang jatuh tempo (`next_run_date <= hari ini` sesuai timezone user) |
+
+---
+
+## 13. In-App Notifications & Batch CSV Import (Phase 2 — Sprint 2.4)
+
+| Endpoint | Method | Deskripsi |
+| :--- | :--- | :--- |
+| `/api/v1/notifications` | `GET` | Sinkronisasi alert otomatis anti-duplikasi (tagihan rutin H-3, batas kategori warning/exceeded, target tabungan tercapai) + daftar notifikasi & `unread_count` (`?unread_only=true&limit=30`) |
+| `/api/v1/notifications/{id}/read` | `PATCH` | Tandai 1 notifikasi sebagai sudah dibaca |
+| `/api/v1/notifications/read-all` | `POST` | Tandai seluruh notifikasi belum dibaca sebagai sudah dibaca |
+| `/api/v1/transactions/import` | `POST` | Import batch hingga 200 transaksi secara atomik dalam 1 transaksi DB dengan dedup `idempotency_key` |

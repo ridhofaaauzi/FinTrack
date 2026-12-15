@@ -18,6 +18,9 @@ import (
 	identityApp "fintrack/backend/internal/modules/identity/application"
 	identityHTTP "fintrack/backend/internal/modules/identity/delivery/http"
 	identityInfra "fintrack/backend/internal/modules/identity/infrastructure"
+	notifApp "fintrack/backend/internal/modules/notification/application"
+	notifHTTP "fintrack/backend/internal/modules/notification/delivery/http"
+	notifInfra "fintrack/backend/internal/modules/notification/infrastructure"
 	profileApp "fintrack/backend/internal/modules/profile/application"
 	profileHTTP "fintrack/backend/internal/modules/profile/delivery/http"
 	profileInfra "fintrack/backend/internal/modules/profile/infrastructure"
@@ -52,6 +55,7 @@ type App struct {
 	reportHandler      *reportHTTP.Handler
 	savingsHandler     *savingsHTTP.Handler
 	recurringHandler   *recurringHTTP.Handler
+	notifHandler       *notifHTTP.Handler
 }
 
 func New(ctx context.Context, cfg config.Config, log *slog.Logger) (*App, error) {
@@ -108,6 +112,11 @@ func NewWithPool(cfg config.Config, log *slog.Logger, pool *pgxpool.Pool) *App {
 	recurringSvc := recurringApp.NewService(recurringRepo, clk)
 	recurringHandler := recurringHTTP.NewHandler(recurringSvc)
 
+	// Notifications module
+	notifRepo := notifInfra.NewRepository(pool)
+	notifSvc := notifApp.NewService(notifRepo, clk)
+	notifHandler := notifHTTP.NewHandler(notifSvc)
+
 	a := &App{
 		Config:             cfg,
 		Logger:             log,
@@ -122,6 +131,7 @@ func NewWithPool(cfg config.Config, log *slog.Logger, pool *pgxpool.Pool) *App {
 		reportHandler:      reportHandler,
 		savingsHandler:     savingsHandler,
 		recurringHandler:   recurringHandler,
+		notifHandler:       notifHandler,
 	}
 	a.Router = a.newRouter()
 

@@ -19,6 +19,7 @@ type Repository interface {
 	List(ctx context.Context, f domain.ListFilter) (domain.ListResult, error)
 	Update(ctx context.Context, p infrastructure.UpdateParams) (domain.Transaction, error)
 	SoftDelete(ctx context.Context, userID, txID uuid.UUID) error
+	BatchCreate(ctx context.Context, items []infrastructure.CreateParams) (infrastructure.BatchImportCounts, error)
 }
 
 type Service struct {
@@ -259,4 +260,80 @@ func (s *Service) Update(ctx context.Context, in UpdateInput) (domain.Transactio
 
 func (s *Service) Delete(ctx context.Context, userID, txID uuid.UUID) error {
 	return s.repo.SoftDelete(ctx, userID, txID)
+}
+
+func (s *Service) BatchImport(ctx context.Context, userID uuid.UUID, inputs []CreateInput) (infrastructure.BatchImportCounts, error) {
+	catCache := make(map[uuid.UUID]infrastructure.CategoryInfo)
+	params := make([]infrastructure.CreateParams, 0, len(inputs))
+
+	for _, in := range inputs {
+		txType, err := domain.ValidateType(in.TransactionType)
+		if err != nil {
+			return infrastructure.BatchImportCounts{}, err
+		}
+		if err := domain.ValidateAmount(in.Amount); err != nil {
+			return infrastructure.BatchImportCounts{}, err
+		}
+		if in.OccurredAt.IsZero() {
+			return infrastructure.BatchImportCounts{}, domain.ErrInvalidOccurredAt
+		}
+		desc, err := domain.NormalizeDescription(in.Description)
+		if err != nil {
+			return infrastructure.BatchImportCounts{}, err
+		}
+		pm, err := domain.ValidatePaymentMethod(in.PaymentMethod)
+		if err != nil {
+			return infrastructure.BatchImportCounts{}, err
+		}
+		idemKey, err := domain.NormalizeIdempotencyKey(in.IdempotencyKey)
+		if err != nil {
+			return infrastructure.BatchImportCounts{}, err
+		}
+
+		if in.CategoryID != nil {
+			cat, ok := catCache[*in.CategoryID]
+			if !ok {
+				var catErr error
+				cat, catErr = s.repo.FindAccessibleCategory(ctx, userID, *in.CategoryID)
+				if catErr != nil {
+					return infrastructure.BatchImportCounts{}, catErr
+				}
+				catCache[*in.CategoryID] = cat
+			}
+			if cat.IsArchived {
+				return infrastructure.BatchImportCounts{}, domain.ErrCategoryArchived
+			}
+			if cat.CategoryType != txType {
+				return infrastructure.BatchImportCounts{}, domain.ErrCategoryMismatch
+			}
+		}
+
+		countsTowardVariable := false
+		if txType == domain.TypeExpense {
+			countsTowardVariable = true
+			if in.CountsTowardVariableBudget != nil {
+				countsTowardVariable = *in.CountsTowardVariableBudget
+			}
+		}
+
+		periodID, err := s.repo.ResolveBudgetPeriodForTimestamp(ctx, userID, in.OccurredAt)
+		if err != nil {
+			return infrastructure.BatchImportCounts{}, err
+		}
+
+		params = append(params, infrastructure.CreateParams{
+			UserID:                     userID,
+			BudgetPeriodID:             periodID,
+			CategoryID:                 in.CategoryID,
+			TransactionType:            txType,
+			Amount:                     in.Amount,
+			Description:                desc,
+			OccurredAt:                 in.OccurredAt,
+			PaymentMethod:              pm,
+			CountsTowardVariableBudget: countsTowardVariable,
+			IdempotencyKey:             idemKey,
+		})
+	}
+
+	return s.repo.BatchCreate(ctx, params)
 }
