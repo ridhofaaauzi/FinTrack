@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Download, History, Pencil, Plus, RotateCcw, Trash2, Upload, X } from 'lucide-react';
+import { Download, History, Pencil, Plus, RotateCcw, SlidersHorizontal, Trash2, Upload, X } from 'lucide-react';
 import { ConfirmDialog } from '@/components/feedback/ConfirmDialog';
 import { useToast } from '@/components/feedback/ToastContext';
 import { apiRequest, ApiError } from '@/lib/api-client';
-import { downloadCSVRows, type CSVCell } from '@/lib/csv';
+import { downloadCSVRows, formatIDRForCSV, type CSVCell } from '@/lib/csv';
 import { formatIDR } from '@/lib/money';
 import type { Category, CategoryType, PaymentMethod, Transaction, TransactionListResult } from '@/types/api';
 import { AuditLogModal } from './AuditLogModal';
@@ -34,6 +34,7 @@ export function TransactionsPage() {
   // Filters & pagination
   const [showImportModal, setShowImportModal] = useState(false);
   const [showAuditModal, setShowAuditModal] = useState(false);
+  const [showMobileFilters, setShowMobileFilters] = useState(false);
   const [filterType, setFilterType] = useState('');
   const [filterCategoryId, setFilterCategoryId] = useState('');
   const [filterPaymentMethod, setFilterPaymentMethod] = useState('');
@@ -274,7 +275,7 @@ export function TransactionsPage() {
           tx.description ?? '-',
           tx.payment_method ? (paymentLabelMap[tx.payment_method] ?? tx.payment_method) : '-',
           tx.transaction_type === 'income' ? '-' : tx.counts_toward_variable_budget ? 'Ya' : 'Tidak',
-          `${tx.transaction_type === 'income' ? '+' : '-'} ${formatIDR(tx.amount)}`,
+          formatIDRForCSV(tx.transaction_type === 'income' ? tx.amount : -tx.amount),
           tx.transaction_type === 'income' ? tx.amount : -tx.amount,
         ]),
       ];
@@ -457,17 +458,29 @@ export function TransactionsPage() {
       </form>
 
       {/* Filter Bar & List */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
           <h2 className="text-base font-semibold text-slate-900">Riwayat Transaksi</h2>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setShowMobileFilters((v) => !v)}
+              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold sm:hidden ${
+                showMobileFilters || hasActiveFilters
+                  ? 'border-emerald-300 bg-emerald-50 text-emerald-700'
+                  : 'border-slate-200 bg-white text-slate-700'
+              }`}
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5" />
+              Filter{hasActiveFilters ? ' •' : ''}
+            </button>
             {hasActiveFilters && (
               <button
                 type="button"
                 onClick={resetFilters}
                 className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-100"
               >
-                <RotateCcw className="h-3.5 w-3.5" /> Reset Filter
+                <RotateCcw className="h-3.5 w-3.5" /> Reset
               </button>
             )}
             <button
@@ -476,7 +489,7 @@ export function TransactionsPage() {
               className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
             >
               <History className="h-3.5 w-3.5" />
-              Riwayat Audit
+              Audit
             </button>
             <button
               type="button"
@@ -484,7 +497,7 @@ export function TransactionsPage() {
               className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
             >
               <Upload className="h-3.5 w-3.5" />
-              Import CSV
+              Import
             </button>
             <button
               type="button"
@@ -498,7 +511,7 @@ export function TransactionsPage() {
           </div>
         </div>
 
-        <div className="mt-3 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-6">
+        <div className={`mt-3 gap-2.5 sm:grid sm:grid-cols-2 lg:grid-cols-6 ${showMobileFilters ? 'grid grid-cols-1' : 'hidden'}`}>
           <select
             aria-label="Filter tipe"
             value={filterType}
@@ -593,7 +606,58 @@ export function TransactionsPage() {
           <p className="py-8 text-center text-sm text-slate-500">Belum ada transaksi ditemukan.</p>
         ) : (
           <>
-            <div className="mt-4 overflow-x-auto">
+            {/* Mobile Card List (no horizontal scroll) */}
+            <div className="mt-4 space-y-2.5 sm:hidden">
+              {txData.items.map((tx) => (
+                <div
+                  key={tx.id}
+                  className="rounded-xl border border-slate-100 bg-slate-50/60 p-3.5"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold text-slate-900">
+                        {tx.description || tx.category_name || '-'}
+                      </p>
+                      <p className="mt-0.5 text-xs text-slate-500">
+                        {tx.category_name ?? 'Tanpa Kategori'} •{' '}
+                        {new Date(tx.occurred_at).toLocaleDateString('id-ID')}
+                        {tx.payment_method
+                          ? ` • ${tx.payment_method === 'qris' ? 'QRIS' : tx.payment_method.replace('-', ' ')}`
+                          : ''}
+                      </p>
+                    </div>
+                    <span
+                      className={`shrink-0 text-sm font-bold ${
+                        tx.transaction_type === 'income' ? 'text-emerald-700' : 'text-slate-900'
+                      }`}
+                    >
+                      {tx.transaction_type === 'income' ? '+' : '-'}
+                      {formatIDR(tx.amount)}
+                    </span>
+                  </div>
+                  <div className="mt-2.5 flex justify-end gap-2 border-t border-slate-200/60 pt-2">
+                    <button
+                      type="button"
+                      onClick={() => openEditModal(tx)}
+                      className="inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-xs font-medium text-slate-600 shadow-2xs ring-1 ring-slate-200"
+                    >
+                      <Pencil className="h-3 w-3" /> Edit
+                    </button>
+                    <button
+                      type="button"
+                      disabled={deleteMutation.isPending}
+                      onClick={() => setDeletingTx(tx)}
+                      className="inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-xs font-medium text-rose-600 shadow-2xs ring-1 ring-rose-200 disabled:opacity-40"
+                    >
+                      <Trash2 className="h-3 w-3" /> Hapus
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Desktop Table */}
+            <div className="mt-4 hidden overflow-x-auto sm:block">
               <table className="w-full text-left text-sm">
                 <thead>
                   <tr className="border-b border-slate-100 text-xs text-slate-500">

@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { buildCSV, buildCSVRows, escapeCSVCell } from './csv';
+import { buildCSV, buildCSVRows, escapeCSVCell, formatIDRForCSV } from './csv';
 
 describe('csv export utilities', () => {
-  it('escapes commas, quotes, and newlines per RFC-4180', () => {
-    expect(escapeCSVCell('Kopi, "Susu"')).toBe('"Kopi, ""Susu"""');
+  it('escapes delimiters, quotes, and newlines per RFC-4180', () => {
+    expect(escapeCSVCell('Kopi; "Susu"')).toBe('"Kopi; ""Susu"""');
     expect(escapeCSVCell('Baris 1\nBaris 2')).toBe('"Baris 1\nBaris 2"');
   });
 
@@ -15,10 +15,16 @@ describe('csv export utilities', () => {
     expect(escapeCSVCell(-50000)).toBe('-50000');
   });
 
-  it('prefixes UTF-8 BOM for Excel compatibility', () => {
+  it('formats IDR cleanly without triggering formula prefix', () => {
+    expect(formatIDRForCSV(50000)).toBe('Rp 50.000');
+    expect(formatIDRForCSV(-3105409)).toBe('Rp -3.105.409');
+    expect(escapeCSVCell(formatIDRForCSV(-3105409))).toBe('Rp -3.105.409');
+  });
+
+  it('prepends sep=; so Excel splits columns across Indonesian and English locales', () => {
     const out = buildCSV(['Tanggal', 'Nominal'], [['2026-12-14', 50000]]);
-    expect(out.startsWith('\uFEFF')).toBe(true);
-    expect(out).toContain('Tanggal,Nominal\r\n2026-12-14,50000\r\n');
+    expect(out.startsWith('sep=;\r\n')).toBe(true);
+    expect(out).toContain('Tanggal;Nominal\r\n2026-12-14;50000\r\n');
   });
 
   it('supports structured multi-section CSV reports with banners and blank separators', () => {
@@ -28,6 +34,6 @@ describe('csv export utilities', () => {
       ['Tanggal', 'Nominal'],
       ['2026-12-14', 75000],
     ]);
-    expect(out).toContain('FINTRACK - LAPORAN KEUANGAN\r\n\r\nTanggal,Nominal\r\n2026-12-14,75000\r\n');
+    expect(out).toContain('sep=;\r\nFINTRACK - LAPORAN KEUANGAN\r\n\r\nTanggal;Nominal\r\n2026-12-14;75000\r\n');
   });
 });
