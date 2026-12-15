@@ -4,7 +4,7 @@ import { Download, Printer } from 'lucide-react';
 import { CashFlowBarChart, CategoryDonutChart } from '@/components/charts/FinanceCharts';
 import { useToast } from '@/components/feedback/ToastContext';
 import { apiRequest } from '@/lib/api-client';
-import { downloadCSVRows, type CSVCell } from '@/lib/csv';
+import { downloadCSVRows, formatIDRForCSV, type CSVCell } from '@/lib/csv';
 import { formatIDR } from '@/lib/money';
 import { queryKeys } from '@/lib/query-keys';
 import type { ReportsOverview } from '@/types/api';
@@ -38,24 +38,24 @@ export function ReportsPage() {
       ['Diekspor pada', new Date().toLocaleString('id-ID')],
       [],
       ['1. RINGKASAN ARUS KAS', 'Nominal (Format Rp)', 'Nominal (Angka)'],
-      ['Total Pemasukan', formatIDR(summary.total_income), summary.total_income],
-      ['Total Pengeluaran', formatIDR(summary.total_expenses), summary.total_expenses],
-      ['Pengeluaran Variabel', formatIDR(summary.variable_expenses), summary.variable_expenses],
-      ['Arus Kas Bersih (Net)', formatIDR(summary.net_cash_flow), summary.net_cash_flow],
+      ['Total Pemasukan', formatIDRForCSV(summary.total_income), summary.total_income],
+      ['Total Pengeluaran', formatIDRForCSV(summary.total_expenses), summary.total_expenses],
+      ['Pengeluaran Variabel', formatIDRForCSV(summary.variable_expenses), summary.variable_expenses],
+      ['Arus Kas Bersih (Net)', formatIDRForCSV(summary.net_cash_flow), summary.net_cash_flow],
       ['Jumlah Transaksi', `${summary.transaction_count} transaksi`, summary.transaction_count],
       [],
       ['2. PENGELUARAN PER KATEGORI', 'Jumlah Transaksi', 'Porsi (%)', 'Total (Format Rp)', 'Total (Angka)'],
       ...(byCategory?.categories ?? []).map((cat): CSVCell[] => {
         const pct = totalCatExpense > 0 ? Math.round((cat.total_amount / totalCatExpense) * 100) : 0;
-        return [cat.category_name, cat.transaction_count, `${pct}%`, formatIDR(cat.total_amount), cat.total_amount];
+        return [cat.category_name, cat.transaction_count, `${pct}%`, formatIDRForCSV(cat.total_amount), cat.total_amount];
       }),
       [],
       ['3. TREN HARIAN', 'Pemasukan (Rp)', 'Pengeluaran (Rp)', 'Net (Rp)', 'Pemasukan (Angka)', 'Pengeluaran (Angka)', 'Net (Angka)'],
       ...(trends?.points ?? []).map((pt): CSVCell[] => [
         pt.date,
-        formatIDR(pt.total_income),
-        formatIDR(pt.total_expenses),
-        formatIDR(pt.net_cash_flow),
+        formatIDRForCSV(pt.total_income),
+        formatIDRForCSV(pt.total_expenses),
+        formatIDRForCSV(pt.net_cash_flow),
         pt.total_income,
         pt.total_expenses,
         pt.net_cash_flow,

@@ -1,32 +1,56 @@
-import { NavLink, Outlet } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import {
   ArrowLeftRight,
   BarChart3,
   Landmark,
   LayoutDashboard,
   LogOut,
+  Menu,
   PiggyBank,
   Repeat,
   Settings,
   Tag,
   Wallet,
+  X,
 } from 'lucide-react';
 import { useAuth } from '@/features/auth/AuthContext';
 import { NotificationBell } from './NotificationBell';
 
-const navItems = [
-  { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
-  { to: '/transactions', label: 'Transaksi', icon: ArrowLeftRight },
-  { to: '/budget', label: 'Rencana Budget', icon: PiggyBank },
-  { to: '/savings', label: 'Tabungan', icon: Landmark },
-  { to: '/reports', label: 'Laporan', icon: BarChart3 },
+const primaryNavItems = [
+  { to: '/', label: 'Dashboard', mobileLabel: 'Beranda', icon: LayoutDashboard, end: true },
+  { to: '/transactions', label: 'Transaksi', mobileLabel: 'Transaksi', icon: ArrowLeftRight },
+  { to: '/budget', label: 'Rencana Budget', mobileLabel: 'Budget', icon: PiggyBank },
+  { to: '/savings', label: 'Tabungan', mobileLabel: 'Tabungan', icon: Landmark },
+  { to: '/reports', label: 'Laporan', mobileLabel: 'Laporan', icon: BarChart3 },
+];
+
+const secondaryNavItems = [
   { to: '/recurring', label: 'Transaksi Rutin', icon: Repeat },
   { to: '/categories', label: 'Kategori', icon: Tag },
   { to: '/onboarding', label: 'Profil & Gajian', icon: Settings },
 ];
 
+const allNavItems = [...primaryNavItems, ...secondaryNavItems];
+
 export function AppLayout() {
   const { user, logout } = useAuth();
+  const location = useLocation();
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  // Close drawer automatically on route change
+  useEffect(() => {
+    setMobileMenuOpen(false);
+  }, [location.pathname]);
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMobileMenuOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [mobileMenuOpen]);
 
   return (
     <div className="min-h-screen bg-slate-50 lg:flex">
@@ -46,13 +70,13 @@ export function AppLayout() {
         </div>
 
         <nav className="flex-1 space-y-1 p-4" aria-label="Navigasi utama">
-          {navItems.map((item) => {
+          {allNavItems.map((item) => {
             const Icon = item.icon;
             return (
               <NavLink
                 key={item.to}
                 to={item.to}
-                end={item.end}
+                end={'end' in item ? Boolean(item.end) : undefined}
                 className={({ isActive }) =>
                   `flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition ${
                     isActive
@@ -84,66 +108,104 @@ export function AppLayout() {
         </div>
       </aside>
 
-      {/* Mobile Header */}
-      <header className="sticky top-0 z-20 flex items-center justify-between border-b border-slate-200 bg-white px-4 py-3 lg:hidden">
+      {/* Mobile Header — clean & uncluttered */}
+      <header className="sticky top-0 z-30 flex items-center justify-between border-b border-slate-200 bg-white/95 px-4 py-3 backdrop-blur-xs lg:hidden">
         <div className="flex items-center gap-2.5">
           <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-600 text-white">
             <Wallet className="h-4 w-4" />
           </div>
-          <span className="font-bold text-slate-900">FinTrack</span>
+          <span className="text-base font-bold text-slate-900">FinTrack</span>
         </div>
-        <div className="flex items-center gap-1.5">
+
+        <div className="flex items-center gap-1">
           <NotificationBell align="right" />
-          <NavLink
-            to="/recurring"
-            aria-label="Transaksi Rutin"
-            className={({ isActive }) =>
-              `rounded-lg p-2 transition ${isActive ? 'bg-emerald-50 text-emerald-700' : 'text-slate-600 hover:bg-slate-100'}`
-            }
-          >
-            <Repeat className="h-4 w-4" />
-          </NavLink>
-          <NavLink
-            to="/categories"
-            aria-label="Kategori"
-            className={({ isActive }) =>
-              `rounded-lg p-2 transition ${isActive ? 'bg-emerald-50 text-emerald-700' : 'text-slate-600 hover:bg-slate-100'}`
-            }
-          >
-            <Tag className="h-4 w-4" />
-          </NavLink>
-          <NavLink
-            to="/onboarding"
-            aria-label="Profil & Gajian"
-            className={({ isActive }) =>
-              `rounded-lg p-2 transition ${isActive ? 'bg-emerald-50 text-emerald-700' : 'text-slate-600 hover:bg-slate-100'}`
-            }
-          >
-            <Settings className="h-4 w-4" />
-          </NavLink>
           <button
             type="button"
-            onClick={() => void logout()}
-            className="rounded-lg px-2.5 py-1.5 text-xs font-medium text-rose-600 hover:bg-rose-50"
+            onClick={() => setMobileMenuOpen(true)}
+            aria-label="Buka menu lainnya"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
           >
-            Keluar
+            <Menu className="h-4 w-4" />
+            Menu
           </button>
         </div>
       </header>
 
+      {/* Mobile Slide-Over Menu Drawer */}
+      {mobileMenuOpen && (
+        <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true">
+          <div
+            className="fixed inset-0 bg-slate-900/40 backdrop-blur-[1px]"
+            onClick={() => setMobileMenuOpen(false)}
+          />
+          <div className="fixed inset-y-0 right-0 flex w-72 max-w-[85vw] flex-col bg-white shadow-2xl">
+            <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
+              <div>
+                <p className="text-sm font-bold text-slate-900">{user?.display_name}</p>
+                <p className="truncate text-xs text-slate-500">{user?.email}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(false)}
+                aria-label="Tutup menu"
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <nav className="flex-1 space-y-1 overflow-y-auto p-4" aria-label="Menu lainnya">
+              <p className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                Menu Lainnya
+              </p>
+              {secondaryNavItems.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <NavLink
+                    key={item.to}
+                    to={item.to}
+                    className={({ isActive }) =>
+                      `flex items-center gap-3 rounded-xl px-3.5 py-3 text-sm font-medium transition ${
+                        isActive
+                          ? 'bg-emerald-50 text-emerald-700'
+                          : 'text-slate-700 hover:bg-slate-100'
+                      }`
+                    }
+                  >
+                    <Icon className="h-4 w-4" />
+                    {item.label}
+                  </NavLink>
+                );
+              })}
+            </nav>
+
+            <div className="border-t border-slate-100 p-4">
+              <button
+                type="button"
+                onClick={() => void logout()}
+                className="flex w-full items-center justify-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-sm font-semibold text-rose-700 hover:bg-rose-100"
+              >
+                <LogOut className="h-4 w-4" />
+                Keluar dari Akun
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Main Content */}
-      <main className="flex-1 px-4 py-6 pb-24 sm:px-6 lg:px-8 lg:py-8 lg:pb-8">
+      <main className="flex-1 px-4 py-5 pb-24 sm:px-6 lg:px-8 lg:py-8 lg:pb-8">
         <div className="mx-auto max-w-6xl">
           <Outlet />
         </div>
       </main>
 
-      {/* Mobile Bottom Nav */}
+      {/* Mobile Bottom Nav — 5 core tabs with clear active state */}
       <nav
         aria-label="Navigasi mobile"
-        className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t border-slate-200 bg-white py-1.5 lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] pt-1.5 backdrop-blur-xs lg:hidden"
       >
-        {navItems.slice(0, 5).map((item) => {
+        {primaryNavItems.map((item) => {
           const Icon = item.icon;
           return (
             <NavLink
@@ -151,13 +213,23 @@ export function AppLayout() {
               to={item.to}
               end={item.end}
               className={({ isActive }) =>
-                `flex flex-col items-center gap-1 py-1 text-[11px] font-medium ${
-                  isActive ? 'text-emerald-600' : 'text-slate-500'
+                `flex flex-col items-center gap-0.5 py-1.5 text-[11px] font-medium transition ${
+                  isActive ? 'text-emerald-700' : 'text-slate-500'
                 }`
               }
             >
-              <Icon className="h-4 w-4" />
-              <span className="truncate">{item.label.split(' ')[0]}</span>
+              {({ isActive }) => (
+                <>
+                  <span
+                    className={`flex h-7 w-11 items-center justify-center rounded-full transition ${
+                      isActive ? 'bg-emerald-50 text-emerald-700' : ''
+                    }`}
+                  >
+                    <Icon className="h-4 w-4" />
+                  </span>
+                  <span className="truncate">{item.mobileLabel}</span>
+                </>
+              )}
             </NavLink>
           );
         })}
