@@ -118,6 +118,15 @@ func (a *App) newRouter() http.Handler {
 				sg.Post("/{id}/contributions", a.savingsHandler.AddContribution)
 				sg.Delete("/{id}/contributions/{contribution_id}", a.savingsHandler.DeleteContribution)
 			})
+
+			protected.Route("/recurring-templates", func(rt chi.Router) {
+				rt.Get("/", a.recurringHandler.List)
+				rt.Post("/", a.recurringHandler.Create)
+				rt.Post("/process-due", a.recurringHandler.ProcessDue)
+				rt.Patch("/{id}", a.recurringHandler.Update)
+				rt.Delete("/{id}", a.recurringHandler.Delete)
+				rt.Post("/{id}/generate-now", a.recurringHandler.GenerateNow)
+			})
 		})
 	})
 

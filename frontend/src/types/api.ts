@@ -297,3 +297,36 @@ export interface CategoryBudgetsSummary {
   items: CategoryBudgetItem[];
   currency: string;
 }
+
+export type RecurringFrequency = 'monthly' | 'weekly' | 'biweekly';
+
+export interface RecurringTemplate {
+  id: string;
+  category_id?: string | null;
+  category_name?: string | null;
+  transaction_type: CategoryType;
+  amount: number;
+  description: string;
+  payment_method?: PaymentMethod | null;
+  counts_toward_variable_budget: boolean;
+  frequency: RecurringFrequency;
+  day_of_month?: number | null;
+  next_run_date: string;
+  is_active: boolean;
+  last_generated_date?: string | null;
+  generated_count: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface RecurringGeneratedResult {
+  template: RecurringTemplate;
+  transaction_id?: string | null;
+  scheduled_date: string;
+  already_exists: boolean;
+}
+
+export interface ProcessDueResult {
+  processed_count: number;
+  results: RecurringGeneratedResult[];
+}

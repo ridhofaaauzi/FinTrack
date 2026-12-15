@@ -21,6 +21,9 @@ import (
 	profileApp "fintrack/backend/internal/modules/profile/application"
 	profileHTTP "fintrack/backend/internal/modules/profile/delivery/http"
 	profileInfra "fintrack/backend/internal/modules/profile/infrastructure"
+	recurringApp "fintrack/backend/internal/modules/recurring/application"
+	recurringHTTP "fintrack/backend/internal/modules/recurring/delivery/http"
+	recurringInfra "fintrack/backend/internal/modules/recurring/infrastructure"
 	reportApp "fintrack/backend/internal/modules/report/application"
 	reportHTTP "fintrack/backend/internal/modules/report/delivery/http"
 	reportInfra "fintrack/backend/internal/modules/report/infrastructure"
@@ -48,6 +51,7 @@ type App struct {
 	budgetHandler      *budgetHTTP.Handler
 	reportHandler      *reportHTTP.Handler
 	savingsHandler     *savingsHTTP.Handler
+	recurringHandler   *recurringHTTP.Handler
 }
 
 func New(ctx context.Context, cfg config.Config, log *slog.Logger) (*App, error) {
@@ -99,6 +103,11 @@ func NewWithPool(cfg config.Config, log *slog.Logger, pool *pgxpool.Pool) *App {
 	savingsSvc := savingsApp.NewService(savingsRepo)
 	savingsHandler := savingsHTTP.NewHandler(savingsSvc)
 
+	// Recurring Transactions module
+	recurringRepo := recurringInfra.NewRepository(pool)
+	recurringSvc := recurringApp.NewService(recurringRepo, clk)
+	recurringHandler := recurringHTTP.NewHandler(recurringSvc)
+
 	a := &App{
 		Config:             cfg,
 		Logger:             log,
@@ -112,6 +121,7 @@ func NewWithPool(cfg config.Config, log *slog.Logger, pool *pgxpool.Pool) *App {
 		budgetHandler:      budgetHandler,
 		reportHandler:      reportHandler,
 		savingsHandler:     savingsHandler,
+		recurringHandler:   recurringHandler,
 	}
 	a.Router = a.newRouter()
 
