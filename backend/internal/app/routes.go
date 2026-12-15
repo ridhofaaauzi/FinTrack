@@ -98,6 +98,8 @@ func (a *App) newRouter() http.Handler {
 				bp.Get("/", a.budgetHandler.ListPeriods)
 				bp.Get("/{id}/plan", a.budgetHandler.GetPeriodPlan)
 				bp.Put("/{id}/plan", a.budgetHandler.UpsertPeriodPlan)
+				bp.Get("/{id}/category-budgets", a.budgetHandler.GetCategoryBudgets)
+				bp.Put("/{id}/category-budgets", a.budgetHandler.ReplaceCategoryBudgets)
 			})
 
 			protected.Get("/dashboard", a.reportHandler.GetDashboard)

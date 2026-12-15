@@ -13,7 +13,8 @@ import {
 import { CategoryDonutChart } from '@/components/charts/FinanceCharts';
 import { apiRequest, ApiError } from '@/lib/api-client';
 import { formatIDR } from '@/lib/money';
-import type { DashboardResponse } from '@/types/api';
+import { queryKeys } from '@/lib/query-keys';
+import type { CategoryBudgetsSummary, DashboardResponse } from '@/types/api';
 
 function StatusBadge({ status }: { status: 'safe' | 'warning' | 'exceeded' }) {
   if (status === 'exceeded') {
@@ -42,6 +43,14 @@ export function DashboardPage() {
     queryKey: ['dashboard'],
     queryFn: () => apiRequest<DashboardResponse>('/dashboard'),
     retry: false,
+  });
+
+  const activePeriodId = data?.period.id;
+  const { data: catBudgets } = useQuery({
+    queryKey: queryKeys.categoryBudgets(activePeriodId ?? ''),
+    queryFn: () =>
+      apiRequest<CategoryBudgetsSummary>(`/budget-periods/${activePeriodId}/category-budgets`),
+    enabled: Boolean(activePeriodId),
   });
 
   if (isPending || (isFetching && !data)) {
@@ -185,6 +194,66 @@ export function DashboardPage() {
           <p className="mt-1 text-[11px] text-slate-500">Alokasi tetap: {formatIDR(data.allocations.fixed)}</p>
         </div>
       </div>
+
+      {/* Category Budgets Alert Widget (shown when user has configured category limits) */}
+      {catBudgets && catBudgets.items.length > 0 && (
+        <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h2 className="text-base font-semibold text-slate-900">Pantauan Batas Kategori</h2>
+              <p className="text-xs text-slate-500">
+                Subdivisi dari Variable Budget ({formatIDR(catBudgets.total_category_limit)} dialokasikan ke {catBudgets.items.length} kategori)
+              </p>
+            </div>
+            <Link to="/budget" className="text-xs font-semibold text-emerald-700 hover:underline">
+              Atur Batas →
+            </Link>
+          </div>
+          <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {[...catBudgets.items]
+              .sort((a, b) => b.utilization_percent - a.utilization_percent)
+              .slice(0, 6)
+              .map((item) => {
+                const barColor =
+                  item.status === 'exceeded'
+                    ? 'bg-rose-500'
+                    : item.status === 'warning'
+                      ? 'bg-amber-500'
+                      : 'bg-emerald-600';
+                const textColor =
+                  item.status === 'exceeded'
+                    ? 'text-rose-700'
+                    : item.status === 'warning'
+                      ? 'text-amber-700'
+                      : 'text-emerald-700';
+                return (
+                  <div
+                    key={item.id}
+                    className="rounded-xl border border-slate-100 bg-slate-50/70 p-3.5"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="truncate text-xs font-semibold text-slate-900">
+                        {item.category_name}
+                      </span>
+                      <span className={`text-xs font-bold ${textColor}`}>
+                        {item.utilization_percent}%
+                      </span>
+                    </div>
+                    <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-slate-200/70">
+                      <div
+                        className={`h-full rounded-full ${barColor}`}
+                        style={{ width: `${Math.min(100, item.utilization_percent)}%` }}
+                      />
+                    </div>
+                    <p className="mt-1.5 text-[11px] text-slate-500">
+                      {formatIDR(item.actual_spend)} / {formatIDR(item.limit_amount)}
+                    </p>
+                  </div>
+                );
+              })}
+          </div>
+        </section>
+      )}
 
       {/* Breakdown & Recent Transactions */}
       <div className="grid gap-6 lg:grid-cols-2">

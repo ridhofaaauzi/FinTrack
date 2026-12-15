@@ -35,6 +35,16 @@ type upsertPlanRequest struct {
 	Allocations      []allocationRequest `json:"allocations"`
 }
 
+type categoryBudgetItemRequest struct {
+	CategoryID              string `json:"category_id"`
+	LimitAmount             int64  `json:"limit_amount"`
+	WarningThresholdPercent int    `json:"warning_threshold_percent"`
+}
+
+type replaceCategoryBudgetsRequest struct {
+	Items []categoryBudgetItemRequest `json:"items"`
+}
+
 func (h *Handler) GetCurrentPeriod(w http.ResponseWriter, r *http.Request) {
 	reqID := middleware.GetRequestID(r.Context())
 	userID, ok := middleware.GetUserID(r.Context())
@@ -140,6 +150,72 @@ func (h *Handler) UpsertPeriodPlan(w http.ResponseWriter, r *http.Request) {
 	httpx.JSON(w, http.StatusOK, detail)
 }
 
+func (h *Handler) GetCategoryBudgets(w http.ResponseWriter, r *http.Request) {
+	reqID := middleware.GetRequestID(r.Context())
+	userID, ok := middleware.GetUserID(r.Context())
+	if !ok {
+		httpx.Error(w, http.StatusUnauthorized, "UNAUTHORIZED", "Authentication required.", reqID)
+		return
+	}
+
+	periodID, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		httpx.Error(w, http.StatusBadRequest, "INVALID_ID", "Invalid budget period ID.", reqID)
+		return
+	}
+
+	summary, err := h.service.GetCategoryBudgets(r.Context(), userID, periodID)
+	if err != nil {
+		h.handleError(w, reqID, err)
+		return
+	}
+
+	httpx.JSON(w, http.StatusOK, summary)
+}
+
+func (h *Handler) ReplaceCategoryBudgets(w http.ResponseWriter, r *http.Request) {
+	reqID := middleware.GetRequestID(r.Context())
+	userID, ok := middleware.GetUserID(r.Context())
+	if !ok {
+		httpx.Error(w, http.StatusUnauthorized, "UNAUTHORIZED", "Authentication required.", reqID)
+		return
+	}
+
+	periodID, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		httpx.Error(w, http.StatusBadRequest, "INVALID_ID", "Invalid budget period ID.", reqID)
+		return
+	}
+
+	var req replaceCategoryBudgetsRequest
+	if err := httpx.DecodeStrictJSON(r, &req); err != nil {
+		httpx.Error(w, http.StatusBadRequest, "INVALID_JSON", "Malformed request body.", reqID)
+		return
+	}
+
+	drafts := make([]domain.CategoryBudgetDraft, 0, len(req.Items))
+	for _, it := range req.Items {
+		catID, parseErr := uuid.Parse(it.CategoryID)
+		if parseErr != nil {
+			httpx.Error(w, http.StatusBadRequest, "VALIDATION_ERROR", "Invalid category_id UUID.", reqID)
+			return
+		}
+		drafts = append(drafts, domain.CategoryBudgetDraft{
+			CategoryID:              catID,
+			LimitAmount:             it.LimitAmount,
+			WarningThresholdPercent: it.WarningThresholdPercent,
+		})
+	}
+
+	summary, err := h.service.ReplaceCategoryBudgets(r.Context(), userID, periodID, drafts)
+	if err != nil {
+		h.handleError(w, reqID, err)
+		return
+	}
+
+	httpx.JSON(w, http.StatusOK, summary)
+}
+
 func (h *Handler) handleError(w http.ResponseWriter, reqID string, err error) {
 	switch {
 	case errors.Is(err, domain.ErrPaydayNotConfigured),
@@ -149,7 +225,11 @@ func (h *Handler) handleError(w http.ResponseWriter, reqID string, err error) {
 		errors.Is(err, domain.ErrInvalidAmount),
 		errors.Is(err, domain.ErrInvalidBasis),
 		errors.Is(err, domain.ErrInvalidAllocationType),
-		errors.Is(err, domain.ErrInvalidAllocationName):
+		errors.Is(err, domain.ErrInvalidAllocationName),
+		errors.Is(err, domain.ErrInvalidCategoryBudgetLimit),
+		errors.Is(err, domain.ErrInvalidWarningThreshold),
+		errors.Is(err, domain.ErrDuplicateCategoryBudget),
+		errors.Is(err, domain.ErrInvalidExpenseCategory):
 		httpx.Error(w, http.StatusBadRequest, "VALIDATION_ERROR", err.Error(), reqID)
 	case errors.Is(err, domain.ErrPeriodClosed):
 		httpx.Error(w, http.StatusConflict, "PERIOD_CLOSED", err.Error(), reqID)

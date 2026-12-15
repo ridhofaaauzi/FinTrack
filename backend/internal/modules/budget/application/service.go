@@ -19,6 +19,8 @@ type Repository interface {
 	GetPlanWithAllocations(ctx context.Context, periodID uuid.UUID) (*domain.BudgetPlan, error)
 	UpsertPlanWithAllocations(ctx context.Context, p infrastructure.UpsertPlanParams) (*domain.BudgetPlan, error)
 	AggregatePeriodTransactions(ctx context.Context, userID, periodID uuid.UUID, todayStartUTC, todayEndUTC time.Time) (infrastructure.PeriodTotals, error)
+	ListCategoryBudgets(ctx context.Context, userID, periodID uuid.UUID) ([]domain.CategoryBudgetItem, error)
+	ReplaceCategoryBudgets(ctx context.Context, userID, periodID uuid.UUID, drafts []domain.CategoryBudgetDraft) error
 }
 
 type Service struct {
@@ -234,4 +236,57 @@ func (s *Service) buildPeriodDetail(
 		Currency: cfg.CurrencyCode,
 		Timezone: cfg.Timezone,
 	}, nil
+}
+
+func (s *Service) GetCategoryBudgets(ctx context.Context, userID, periodID uuid.UUID) (domain.CategoryBudgetsSummary, error) {
+	cfg, err := s.repo.GetProfilePaydayConfig(ctx, userID)
+	if err != nil {
+		return domain.CategoryBudgetsSummary{}, err
+	}
+
+	if _, err := s.repo.FindPeriodByID(ctx, userID, periodID); err != nil {
+		return domain.CategoryBudgetsSummary{}, err
+	}
+
+	plan, err := s.repo.GetPlanWithAllocations(ctx, periodID)
+	if err != nil {
+		return domain.CategoryBudgetsSummary{}, err
+	}
+
+	items, err := s.repo.ListCategoryBudgets(ctx, userID, periodID)
+	if err != nil {
+		return domain.CategoryBudgetsSummary{}, err
+	}
+
+	var variableBudget int64
+	if plan != nil {
+		variableBudget = plan.VariableBudget
+	}
+
+	var totalLimit int64
+	for _, it := range items {
+		totalLimit += it.LimitAmount
+	}
+
+	return domain.CategoryBudgetsSummary{
+		BudgetPeriodID:        periodID,
+		VariableBudget:        variableBudget,
+		TotalCategoryLimit:    totalLimit,
+		ExceedsVariableBudget: totalLimit > 0 && totalLimit > variableBudget,
+		Items:                 items,
+		Currency:              cfg.CurrencyCode,
+	}, nil
+}
+
+func (s *Service) ReplaceCategoryBudgets(ctx context.Context, userID, periodID uuid.UUID, drafts []domain.CategoryBudgetDraft) (domain.CategoryBudgetsSummary, error) {
+	validated, err := domain.ValidateCategoryBudgetDrafts(drafts)
+	if err != nil {
+		return domain.CategoryBudgetsSummary{}, err
+	}
+
+	if err := s.repo.ReplaceCategoryBudgets(ctx, userID, periodID, validated); err != nil {
+		return domain.CategoryBudgetsSummary{}, err
+	}
+
+	return s.GetCategoryBudgets(ctx, userID, periodID)
 }

@@ -238,3 +238,14 @@ Semua endpoint di bawah ini memerlukan autentikasi Bearer token dan menerapkan i
 | `/api/v1/savings-goals/{id}` | `PATCH` | Perbarui metadata target, update manual `current_estimated_value`, atau arsipkan (`status: "archived"`) |
 | `/api/v1/savings-goals/{id}/contributions` | `POST` | Catat `deposit` atau `withdrawal` (otomatis menolak pencairan melebihi saldo terkumpul & auto-transisi status `active` ↔ `completed`) |
 | `/api/v1/savings-goals/{id}/contributions/{contribution_id}` | `DELETE` | Hapus riwayat kontribusi tertentu dan hitung ulang saldo serta status target |
+
+---
+
+## 11. Category Budgets per Periode (Phase 2 — Sprint 2.2)
+
+Category Budgets adalah **subdivisi pemantauan** dari `variable_budget` pada periode gajian aktif dan **tidak** mengurangi `daily_safe_limit` dua kali.
+
+| Endpoint | Method | Deskripsi |
+| :--- | :--- | :--- |
+| `/api/v1/budget-periods/{id}/category-budgets` | `GET` | Daftar batas kategori, `actual_spend`, `remaining_amount`, `utilization_percent`, `status` (`safe\|warning\|exceeded`), serta flag `exceeds_variable_budget` |
+| `/api/v1/budget-periods/{id}/category-budgets` | `PUT` | Simpan/ganti seluruh daftar batas kategori pengeluaran periode secara atomik dalam 1 transaksi DB (`items: [{ category_id, limit_amount, warning_threshold_percent }]`) |

@@ -13,4 +13,6 @@ export const queryKeys = {
   savingsRoot: ['savings-goals'] as const,
   savingsGoals: (includeArchived: boolean) => ['savings-goals', { includeArchived }] as const,
   savingsGoalDetail: (id: string) => ['savings-goals', 'detail', id] as const,
+  categoryBudgetsRoot: ['category-budgets'] as const,
+  categoryBudgets: (periodId: string) => ['category-budgets', periodId] as const,
 };

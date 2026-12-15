@@ -87,6 +87,7 @@ export function TransactionsPage() {
     void queryClient.invalidateQueries({ queryKey: ['transactions'] });
     void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
     void queryClient.invalidateQueries({ queryKey: ['budget-current'] });
+    void queryClient.invalidateQueries({ queryKey: ['category-budgets'] });
     void queryClient.invalidateQueries({ queryKey: ['reports'] });
   };
 
