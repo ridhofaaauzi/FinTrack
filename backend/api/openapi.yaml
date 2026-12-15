@@ -756,3 +756,48 @@ paths:
       responses:
         "200": { description: Updated goal after deleting contribution }
         "404": { description: Goal or contribution not found }
+
+  /budget-periods/{id}/category-budgets:
+    get:
+      tags: [Budget & Payday]
+      summary: Get category budgets and actual spending utilization for a budget period
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: Category budgets summary with utilization and exceeds_variable_budget flag }
+        "404": { description: Budget period not found }
+    put:
+      tags: [Budget & Payday]
+      summary: Atomically replace category budgets for an open budget period (does not double-deduct variable_budget)
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [items]
+              properties:
+                items:
+                  type: array
+                  items:
+                    type: object
+                    required: [category_id, limit_amount]
+                    properties:
+                      category_id: { type: string, format: uuid }
+                      limit_amount: { type: integer, format: int64, minimum: 1 }
+                      warning_threshold_percent: { type: integer, minimum: 1, maximum: 100, default: 80 }
+      responses:
+        "200": { description: Updated category budgets summary }
+        "400": { description: Validation error (duplicate category, invalid limit, or non-expense category) }
+        "404": { description: Budget period not found }
+        "409": { description: Budget period is closed }

@@ -273,3 +273,27 @@ export interface SavingsGoalDetail {
   goal: SavingsGoal;
   contributions: SavingsContribution[];
 }
+
+export interface CategoryBudgetItem {
+  id: string;
+  budget_period_id: string;
+  category_id: string;
+  category_name: string;
+  limit_amount: number;
+  warning_threshold_percent: number;
+  actual_spend: number;
+  remaining_amount: number;
+  utilization_percent: number;
+  status: 'safe' | 'warning' | 'exceeded';
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CategoryBudgetsSummary {
+  budget_period_id: string;
+  variable_budget: number;
+  total_category_limit: number;
+  exceeds_variable_budget: boolean;
+  items: CategoryBudgetItem[];
+  currency: string;
+}

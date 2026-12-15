@@ -5,6 +5,7 @@ import { AlertTriangle, CheckCircle2, Plus, Trash2 } from 'lucide-react';
 import { apiRequest, ApiError } from '@/lib/api-client';
 import { formatIDR } from '@/lib/money';
 import type { AllocationType, PeriodDetail } from '@/types/api';
+import { CategoryBudgetsSection } from './CategoryBudgetsSection';
 
 interface AllocationRow {
   allocation_type: AllocationType;
@@ -296,6 +297,13 @@ export function BudgetPlanPage() {
           </button>
         </div>
       </form>
+
+      {data?.period.id && (
+        <CategoryBudgetsSection
+          periodId={data.period.id}
+          variableBudget={data.plan?.variable_budget ?? previewVariable}
+        />
+      )}
     </div>
   );
 }
