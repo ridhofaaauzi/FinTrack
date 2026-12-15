@@ -275,3 +275,13 @@ Template transaksi rutin mendukung frekuensi `monthly` (dengan clamping tanggal 
 | `/api/v1/notifications/{id}/read` | `PATCH` | Tandai 1 notifikasi sebagai sudah dibaca |
 | `/api/v1/notifications/read-all` | `POST` | Tandai seluruh notifikasi belum dibaca sebagai sudah dibaca |
 | `/api/v1/transactions/import` | `POST` | Import batch hingga 200 transaksi secara atomik dalam 1 transaksi DB dengan dedup `idempotency_key` |
+
+---
+
+## 14. Forgot Password & Transaction Audit Trail (Phase 2 — Sprint 2.5)
+
+| Endpoint | Method | Deskripsi |
+| :--- | :--- | :--- |
+| `/api/v1/auth/forgot-password` | `POST` | Minta token reset password acak sekali pakai (hash SHA-256 di DB, TTL 30 menit, anti-enumerasi selalu return `200`). Mendukung env `RESEND_API_KEY`, `MAIL_FROM`, `FRONTEND_BASE_URL` |
+| `/api/v1/auth/reset-password` | `POST` | Pakai token reset untuk ganti password baru sekaligus merevokasi seluruh refresh session aktif |
+| `/api/v1/transactions/audit-logs` | `GET` | Riwayat audit perubahan (`update`) dan penghapusan (`delete`) transaksi milik user beserta snapshot `before_json` dan `after_json` (`?limit=30`) |

@@ -353,6 +353,30 @@ func (h *Handler) BatchImport(w http.ResponseWriter, r *http.Request) {
 	httpx.JSON(w, http.StatusCreated, res)
 }
 
+func (h *Handler) ListAuditLogs(w http.ResponseWriter, r *http.Request) {
+	reqID := middleware.GetRequestID(r.Context())
+	userID, ok := middleware.GetUserID(r.Context())
+	if !ok {
+		httpx.Error(w, http.StatusUnauthorized, "UNAUTHORIZED", "Authentication required.", reqID)
+		return
+	}
+
+	limit := 30
+	if raw := strings.TrimSpace(r.URL.Query().Get("limit")); raw != "" {
+		if v, err := strconv.Atoi(raw); err == nil && v > 0 {
+			limit = v
+		}
+	}
+
+	entries, err := h.service.ListAuditLogs(r.Context(), userID, limit)
+	if err != nil {
+		h.handleError(w, reqID, err)
+		return
+	}
+
+	httpx.JSON(w, http.StatusOK, map[string]any{"audit_logs": entries})
+}
+
 func (h *Handler) handleError(w http.ResponseWriter, reqID string, err error) {
 	switch {
 	case errors.Is(err, domain.ErrInvalidTransactionType),

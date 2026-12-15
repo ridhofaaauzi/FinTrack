@@ -942,3 +942,50 @@ paths:
       security: [{ BearerAuth: [] }]
       responses:
         "200": { description: Count of notifications marked read }
+
+  /auth/forgot-password:
+    post:
+      tags: [Auth]
+      summary: Request a one-time password reset token (30-min TTL, anti-enumeration generic 200)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: { type: string, format: email }
+      responses:
+        "200": { description: Generic confirmation message }
+
+  /auth/reset-password:
+    post:
+      tags: [Auth]
+      summary: Consume a one-time reset token, update password, and revoke all active refresh sessions
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token, new_password]
+              properties:
+                token: { type: string }
+                new_password: { type: string, minLength: 8 }
+      responses:
+        "200": { description: Password updated }
+        "400": { description: Validation error }
+        "401": { description: Invalid, used, or expired token }
+
+  /transactions/audit-logs:
+    get:
+      tags: [Transactions]
+      summary: List recent transaction edit and delete audit logs with before/after JSON snapshots
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - name: limit
+          in: query
+          schema: { type: integer, default: 30, maximum: 100 }
+      responses:
+        "200": { description: Audit log entries }

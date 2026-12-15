@@ -20,6 +20,8 @@ type Repository interface {
 	Update(ctx context.Context, p infrastructure.UpdateParams) (domain.Transaction, error)
 	SoftDelete(ctx context.Context, userID, txID uuid.UUID) error
 	BatchCreate(ctx context.Context, items []infrastructure.CreateParams) (infrastructure.BatchImportCounts, error)
+	RecordAuditLog(ctx context.Context, userID, txID uuid.UUID, action string, beforeTx domain.Transaction, afterTx *domain.Transaction) error
+	ListAuditLogs(ctx context.Context, userID uuid.UUID, limit int) ([]infrastructure.AuditLogEntry, error)
 }
 
 type Service struct {
@@ -245,7 +247,7 @@ func (s *Service) Update(ctx context.Context, in UpdateInput) (domain.Transactio
 		countsTowardVariable = *in.CountsTowardVariableBudget
 	}
 
-	return s.repo.Update(ctx, infrastructure.UpdateParams{
+	updated, err := s.repo.Update(ctx, infrastructure.UpdateParams{
 		ID:                         existing.ID,
 		UserID:                     in.UserID,
 		BudgetPeriodID:             periodID,
@@ -256,10 +258,27 @@ func (s *Service) Update(ctx context.Context, in UpdateInput) (domain.Transactio
 		PaymentMethod:              pm,
 		CountsTowardVariableBudget: countsTowardVariable,
 	})
+	if err != nil {
+		return domain.Transaction{}, err
+	}
+	_ = s.repo.RecordAuditLog(ctx, in.UserID, existing.ID, "update", existing, &updated)
+	return updated, nil
 }
 
 func (s *Service) Delete(ctx context.Context, userID, txID uuid.UUID) error {
-	return s.repo.SoftDelete(ctx, userID, txID)
+	existing, err := s.repo.FindByID(ctx, userID, txID)
+	if err != nil {
+		return err
+	}
+	if err := s.repo.SoftDelete(ctx, userID, txID); err != nil {
+		return err
+	}
+	_ = s.repo.RecordAuditLog(ctx, userID, txID, "delete", existing, nil)
+	return nil
+}
+
+func (s *Service) ListAuditLogs(ctx context.Context, userID uuid.UUID, limit int) ([]infrastructure.AuditLogEntry, error) {
+	return s.repo.ListAuditLogs(ctx, userID, limit)
 }
 
 func (s *Service) BatchImport(ctx context.Context, userID uuid.UUID, inputs []CreateInput) (infrastructure.BatchImportCounts, error) {

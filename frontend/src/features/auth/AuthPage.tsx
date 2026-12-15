@@ -1,10 +1,11 @@
 import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Wallet } from 'lucide-react';
+import { CheckCircle2, Wallet } from 'lucide-react';
 import { useAuth } from '@/features/auth/AuthContext';
-import { ApiError } from '@/lib/api-client';
+import { apiRequest, ApiError } from '@/lib/api-client';
 
 const loginSchema = z.object({
   email: z.string().email('Masukkan alamat email yang valid'),
@@ -17,19 +18,54 @@ const registerSchema = z.object({
   password: z.string().min(8, 'Password minimal 8 karakter').max(128),
 });
 
+const forgotSchema = z.object({
+  email: z.string().email('Masukkan alamat email yang valid'),
+});
+
+const resetSchema = z.object({
+  token: z.string().min(16, 'Token reset tidak valid'),
+  newPassword: z.string().min(8, 'Password baru minimal 8 karakter').max(128),
+});
+
 type LoginForm = z.infer<typeof loginSchema>;
 type RegisterForm = z.infer<typeof registerSchema>;
+type ForgotForm = z.infer<typeof forgotSchema>;
+type ResetForm = z.infer<typeof resetSchema>;
 
 export function AuthPage() {
-  const [mode, setMode] = useState<'login' | 'register'>('login');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialMode =
+    searchParams.get('mode') === 'reset'
+      ? 'reset'
+      : searchParams.get('mode') === 'forgot'
+        ? 'forgot'
+        : 'login';
+
+  const [mode, setMode] = useState<'login' | 'register' | 'forgot' | 'reset'>(initialMode);
   const [serverError, setServerError] = useState<string | null>(null);
+  const [infoMessage, setInfoMessage] = useState<string | null>(null);
   const { login, register: registerUser } = useAuth();
 
   const loginForm = useForm<LoginForm>({ resolver: zodResolver(loginSchema) });
   const registerForm = useForm<RegisterForm>({ resolver: zodResolver(registerSchema) });
+  const forgotForm = useForm<ForgotForm>({ resolver: zodResolver(forgotSchema) });
+  const resetForm = useForm<ResetForm>({
+    resolver: zodResolver(resetSchema),
+    defaultValues: { token: searchParams.get('token') ?? '', newPassword: '' },
+  });
+
+  const switchMode = (next: 'login' | 'register' | 'forgot' | 'reset') => {
+    setMode(next);
+    setServerError(null);
+    setInfoMessage(null);
+    if (next === 'login' || next === 'register') {
+      setSearchParams({}, { replace: true });
+    }
+  };
 
   const onLogin = async (values: LoginForm) => {
     setServerError(null);
+    setInfoMessage(null);
     try {
       await login(values.email, values.password);
     } catch (err) {
@@ -39,10 +75,43 @@ export function AuthPage() {
 
   const onRegister = async (values: RegisterForm) => {
     setServerError(null);
+    setInfoMessage(null);
     try {
       await registerUser(values.email, values.password, values.displayName);
     } catch (err) {
       setServerError(err instanceof ApiError ? err.message : 'Gagal mendaftar. Coba lagi.');
+    }
+  };
+
+  const onForgot = async (values: ForgotForm) => {
+    setServerError(null);
+    setInfoMessage(null);
+    try {
+      const res = await apiRequest<{ message: string }>('/auth/forgot-password', {
+        method: 'POST',
+        body: JSON.stringify({ email: values.email }),
+      });
+      setInfoMessage(res.message);
+    } catch (err) {
+      setServerError(err instanceof ApiError ? err.message : 'Gagal mengirim permintaan reset.');
+    }
+  };
+
+  const onReset = async (values: ResetForm) => {
+    setServerError(null);
+    setInfoMessage(null);
+    try {
+      const res = await apiRequest<{ message: string }>('/auth/reset-password', {
+        method: 'POST',
+        body: JSON.stringify({ token: values.token, new_password: values.newPassword }),
+      });
+      setInfoMessage(res.message);
+      setMode('login');
+      setSearchParams({}, { replace: true });
+    } catch (err) {
+      setServerError(
+        err instanceof ApiError ? err.message : 'Token tidak valid atau sudah kedaluwarsa.',
+      );
     }
   };
 
@@ -55,36 +124,39 @@ export function AuthPage() {
           </div>
           <div>
             <h1 className="text-xl font-bold text-slate-900">FinTrack</h1>
-            <p className="text-xs text-slate-500">Kontrol cash flow & limit harian hingga gajian</p>
+            <p className="text-xs text-slate-500">Kontrol cash flow &amp; limit harian hingga gajian</p>
           </div>
         </div>
 
-        <div className="mt-6 grid grid-cols-2 rounded-xl bg-slate-100 p-1">
-          <button
-            type="button"
-            onClick={() => {
-              setMode('login');
-              setServerError(null);
-            }}
-            className={`rounded-lg py-2 text-sm font-medium transition ${
-              mode === 'login' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            Masuk
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setMode('register');
-              setServerError(null);
-            }}
-            className={`rounded-lg py-2 text-sm font-medium transition ${
-              mode === 'register' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            Daftar
-          </button>
-        </div>
+        {(mode === 'login' || mode === 'register') && (
+          <div className="mt-6 grid grid-cols-2 rounded-xl bg-slate-100 p-1">
+            <button
+              type="button"
+              onClick={() => switchMode('login')}
+              className={`rounded-lg py-2 text-sm font-medium transition ${
+                mode === 'login' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              Masuk
+            </button>
+            <button
+              type="button"
+              onClick={() => switchMode('register')}
+              className={`rounded-lg py-2 text-sm font-medium transition ${
+                mode === 'register' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              Daftar
+            </button>
+          </div>
+        )}
+
+        {infoMessage && (
+          <div className="mt-4 flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+            <span>{infoMessage}</span>
+          </div>
+        )}
 
         {serverError && (
           <div role="alert" className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
@@ -92,7 +164,7 @@ export function AuthPage() {
           </div>
         )}
 
-        {mode === 'login' ? (
+        {mode === 'login' && (
           <form onSubmit={loginForm.handleSubmit(onLogin)} className="mt-6 space-y-4">
             <div>
               <label htmlFor="login-email" className="block text-sm font-medium text-slate-700">
@@ -112,9 +184,18 @@ export function AuthPage() {
             </div>
 
             <div>
-              <label htmlFor="login-password" className="block text-sm font-medium text-slate-700">
-                Password
-              </label>
+              <div className="flex items-center justify-between">
+                <label htmlFor="login-password" className="block text-sm font-medium text-slate-700">
+                  Password
+                </label>
+                <button
+                  type="button"
+                  onClick={() => switchMode('forgot')}
+                  className="text-xs font-medium text-emerald-700 hover:underline"
+                >
+                  Lupa password?
+                </button>
+              </div>
               <input
                 id="login-password"
                 type="password"
@@ -135,7 +216,9 @@ export function AuthPage() {
               {loginForm.formState.isSubmitting ? 'Memproses...' : 'Masuk'}
             </button>
           </form>
-        ) : (
+        )}
+
+        {mode === 'register' && (
           <form onSubmit={registerForm.handleSubmit(onRegister)} className="mt-6 space-y-4">
             <div>
               <label htmlFor="reg-name" className="block text-sm font-medium text-slate-700">
@@ -193,6 +276,110 @@ export function AuthPage() {
               className="w-full rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-60"
             >
               {registerForm.formState.isSubmitting ? 'Mendaftarkan...' : 'Buat Akun'}
+            </button>
+          </form>
+        )}
+
+        {mode === 'forgot' && (
+          <form onSubmit={forgotForm.handleSubmit(onForgot)} className="mt-6 space-y-4">
+            <div>
+              <h2 className="text-base font-bold text-slate-900">Lupa Password</h2>
+              <p className="mt-1 text-xs text-slate-500">
+                Masukkan email akun Anda untuk menerima tautan reset password (berlaku 30 menit).
+              </p>
+            </div>
+            <div>
+              <label htmlFor="forgot-email" className="block text-sm font-medium text-slate-700">
+                Email
+              </label>
+              <input
+                id="forgot-email"
+                type="email"
+                autoComplete="email"
+                {...forgotForm.register('email')}
+                className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                placeholder="budi@example.com"
+              />
+              {forgotForm.formState.errors.email && (
+                <p className="mt-1 text-xs text-rose-600">{forgotForm.formState.errors.email.message}</p>
+              )}
+            </div>
+            <button
+              type="submit"
+              disabled={forgotForm.formState.isSubmitting}
+              className="w-full rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-60"
+            >
+              {forgotForm.formState.isSubmitting ? 'Mengirim...' : 'Kirim Tautan Reset'}
+            </button>
+            <div className="flex items-center justify-between text-xs">
+              <button
+                type="button"
+                onClick={() => switchMode('login')}
+                className="font-medium text-slate-600 hover:text-slate-900"
+              >
+                ← Kembali ke Masuk
+              </button>
+              <button
+                type="button"
+                onClick={() => switchMode('reset')}
+                className="font-medium text-emerald-700 hover:underline"
+              >
+                Sudah punya token?
+              </button>
+            </div>
+          </form>
+        )}
+
+        {mode === 'reset' && (
+          <form onSubmit={resetForm.handleSubmit(onReset)} className="mt-6 space-y-4">
+            <div>
+              <h2 className="text-base font-bold text-slate-900">Atur Ulang Password</h2>
+              <p className="mt-1 text-xs text-slate-500">
+                Masukkan token reset dari email dan password baru Anda.
+              </p>
+            </div>
+            <div>
+              <label htmlFor="reset-token" className="block text-sm font-medium text-slate-700">
+                Token Reset
+              </label>
+              <input
+                id="reset-token"
+                type="text"
+                {...resetForm.register('token')}
+                className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+              />
+              {resetForm.formState.errors.token && (
+                <p className="mt-1 text-xs text-rose-600">{resetForm.formState.errors.token.message}</p>
+              )}
+            </div>
+            <div>
+              <label htmlFor="reset-new-password" className="block text-sm font-medium text-slate-700">
+                Password Baru (min. 8 karakter)
+              </label>
+              <input
+                id="reset-new-password"
+                type="password"
+                autoComplete="new-password"
+                {...resetForm.register('newPassword')}
+                className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+              />
+              {resetForm.formState.errors.newPassword && (
+                <p className="mt-1 text-xs text-rose-600">{resetForm.formState.errors.newPassword.message}</p>
+              )}
+            </div>
+            <button
+              type="submit"
+              disabled={resetForm.formState.isSubmitting}
+              className="w-full rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-60"
+            >
+              {resetForm.formState.isSubmitting ? 'Memperbarui...' : 'Simpan Password Baru'}
+            </button>
+            <button
+              type="button"
+              onClick={() => switchMode('login')}
+              className="block w-full text-center text-xs font-medium text-slate-600 hover:text-slate-900"
+            >
+              ← Kembali ke Masuk
             </button>
           </form>
         )}

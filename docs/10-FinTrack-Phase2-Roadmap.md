@@ -143,9 +143,9 @@ Setelah MVP berhasil membantu pengguna mencatat transaksi harian, menyusun renca
 
 ## 5. Kriteria Penerimaan (Phase 2 Acceptance Criteria)
 
-- [ ] Setiap tabel baru menerapkan isolasi `user_id` + composite FK dan diuji lintas user (anti-IDOR).
-- [ ] Seluruh nominal uang tetap menggunakan `BIGINT` / `int64` IDR tanpa floating point.
-- [ ] Kontribusi tabungan tidak terhitung sebagai pengeluaran konsumsi maupun pengurang `variable_budget`.
-- [ ] Category budgets tidak mengurangi `variable_budget` dua kali.
-- [ ] Recurring transaction tidak pernah menghasilkan transaksi ganda untuk tanggal jadwal yang sama.
-- [ ] Seluruh migrasi (`000006`+) memiliki file `.up.sql` & `.down.sql` yang reversible serta lulus GitHub Actions CI.
+- [x] Setiap tabel baru menerapkan isolasi `user_id` + composite FK dan diuji lintas user (anti-IDOR).
+- [x] Seluruh nominal uang tetap menggunakan `BIGINT` / `int64` IDR tanpa floating point.
+- [x] Kontribusi tabungan tidak terhitung sebagai pengeluaran konsumsi maupun pengurang `variable_budget`.
+- [x] Category budgets tidak mengurangi `variable_budget` dua kali.
+- [x] Recurring transaction tidak pernah menghasilkan transaksi ganda untuk tanggal jadwal yang sama.
+- [x] Seluruh migrasi (`000006`–`000010`) memiliki file `.up.sql` & `.down.sql` yang reversible serta lulus GitHub Actions CI.

@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Download, Pencil, Plus, RotateCcw, Trash2, Upload, X } from 'lucide-react';
+import { Download, History, Pencil, Plus, RotateCcw, Trash2, Upload, X } from 'lucide-react';
 import { ConfirmDialog } from '@/components/feedback/ConfirmDialog';
 import { useToast } from '@/components/feedback/ToastContext';
 import { apiRequest, ApiError } from '@/lib/api-client';
 import { downloadCSVRows, type CSVCell } from '@/lib/csv';
 import { formatIDR } from '@/lib/money';
 import type { Category, CategoryType, PaymentMethod, Transaction, TransactionListResult } from '@/types/api';
+import { AuditLogModal } from './AuditLogModal';
 import { CsvImportModal } from './CsvImportModal';
 
 const PAYMENT_METHODS: Array<{ value: PaymentMethod; label: string }> = [
@@ -32,6 +33,7 @@ export function TransactionsPage() {
 
   // Filters & pagination
   const [showImportModal, setShowImportModal] = useState(false);
+  const [showAuditModal, setShowAuditModal] = useState(false);
   const [filterType, setFilterType] = useState('');
   const [filterCategoryId, setFilterCategoryId] = useState('');
   const [filterPaymentMethod, setFilterPaymentMethod] = useState('');
@@ -470,6 +472,14 @@ export function TransactionsPage() {
             )}
             <button
               type="button"
+              onClick={() => setShowAuditModal(true)}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            >
+              <History className="h-3.5 w-3.5" />
+              Riwayat Audit
+            </button>
+            <button
+              type="button"
               onClick={() => setShowImportModal(true)}
               className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
             >
@@ -841,6 +851,12 @@ export function TransactionsPage() {
         categories={allCategories}
         onClose={() => setShowImportModal(false)}
         onSuccess={() => invalidateFinanceQueries()}
+      />
+
+      {/* Transaction Audit Log Modal */}
+      <AuditLogModal
+        open={showAuditModal}
+        onClose={() => setShowAuditModal(false)}
       />
     </div>
   );
