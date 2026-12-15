@@ -882,3 +882,63 @@ paths:
         "200": { description: Generated transaction result and advanced next_run_date }
         "404": { description: Template not found }
         "409": { description: Template is inactive }
+
+  /transactions/import:
+    post:
+      tags: [Transactions]
+      summary: Atomically import a batch of up to 200 validated transactions with idempotency dedup
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [transactions]
+              properties:
+                transactions:
+                  type: array
+                  maxItems: 200
+                  items:
+                    type: object
+                    required: [transaction_type, amount, occurred_at]
+      responses:
+        "201": { description: Imported and skipped counts }
+        "400": { description: Validation error }
+
+  /notifications:
+    get:
+      tags: [Notifications]
+      summary: Sync live alerts (deduplicated) and list user notifications with unread_count
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - name: unread_only
+          in: query
+          schema: { type: boolean, default: false }
+        - name: limit
+          in: query
+          schema: { type: integer, default: 30, maximum: 100 }
+      responses:
+        "200": { description: Notifications list and unread_count }
+
+  /notifications/{id}/read:
+    patch:
+      tags: [Notifications]
+      summary: Mark a single notification as read
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: Marked as read }
+        "404": { description: Notification not found }
+
+  /notifications/read-all:
+    post:
+      tags: [Notifications]
+      summary: Mark all unread notifications for the current user as read
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: Count of notifications marked read }

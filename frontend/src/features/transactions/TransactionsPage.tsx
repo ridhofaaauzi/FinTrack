@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Download, Pencil, Plus, RotateCcw, Trash2, X } from 'lucide-react';
+import { Download, Pencil, Plus, RotateCcw, Trash2, Upload, X } from 'lucide-react';
 import { ConfirmDialog } from '@/components/feedback/ConfirmDialog';
 import { useToast } from '@/components/feedback/ToastContext';
 import { apiRequest, ApiError } from '@/lib/api-client';
 import { downloadCSVRows, type CSVCell } from '@/lib/csv';
 import { formatIDR } from '@/lib/money';
 import type { Category, CategoryType, PaymentMethod, Transaction, TransactionListResult } from '@/types/api';
+import { CsvImportModal } from './CsvImportModal';
 
 const PAYMENT_METHODS: Array<{ value: PaymentMethod; label: string }> = [
   { value: 'qris', label: 'QRIS' },
@@ -30,6 +31,7 @@ export function TransactionsPage() {
   const toast = useToast();
 
   // Filters & pagination
+  const [showImportModal, setShowImportModal] = useState(false);
   const [filterType, setFilterType] = useState('');
   const [filterCategoryId, setFilterCategoryId] = useState('');
   const [filterPaymentMethod, setFilterPaymentMethod] = useState('');
@@ -468,6 +470,14 @@ export function TransactionsPage() {
             )}
             <button
               type="button"
+              onClick={() => setShowImportModal(true)}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            >
+              <Upload className="h-3.5 w-3.5" />
+              Import CSV
+            </button>
+            <button
+              type="button"
               disabled={isExporting}
               onClick={() => void handleExportCSV()}
               className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
@@ -823,6 +833,14 @@ export function TransactionsPage() {
         onConfirm={() => {
           if (deletingTx) deleteMutation.mutate(deletingTx.id);
         }}
+      />
+
+      {/* CSV Import Modal */}
+      <CsvImportModal
+        open={showImportModal}
+        categories={allCategories}
+        onClose={() => setShowImportModal(false)}
+        onSuccess={() => invalidateFinanceQueries()}
       />
     </div>
   );

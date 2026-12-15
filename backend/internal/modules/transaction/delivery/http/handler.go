@@ -302,6 +302,57 @@ func (h *Handler) Delete(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+type batchImportRequest struct {
+	Transactions []createTransactionRequest `json:"transactions"`
+}
+
+func (h *Handler) BatchImport(w http.ResponseWriter, r *http.Request) {
+	reqID := middleware.GetRequestID(r.Context())
+	userID, ok := middleware.GetUserID(r.Context())
+	if !ok {
+		httpx.Error(w, http.StatusUnauthorized, "UNAUTHORIZED", "Authentication required.", reqID)
+		return
+	}
+
+	var req batchImportRequest
+	if err := httpx.DecodeStrictJSON(r, &req); err != nil {
+		httpx.Error(w, http.StatusBadRequest, "INVALID_JSON", "Malformed request body.", reqID)
+		return
+	}
+
+	if len(req.Transactions) == 0 {
+		httpx.Error(w, http.StatusBadRequest, "VALIDATION_ERROR", "At least one transaction row is required.", reqID)
+		return
+	}
+	if len(req.Transactions) > 200 {
+		httpx.Error(w, http.StatusBadRequest, "VALIDATION_ERROR", "Maximum 200 transactions per import batch.", reqID)
+		return
+	}
+
+	inputs := make([]application.CreateInput, 0, len(req.Transactions))
+	for _, item := range req.Transactions {
+		inputs = append(inputs, application.CreateInput{
+			UserID:                     userID,
+			CategoryID:                 item.CategoryID,
+			TransactionType:            item.TransactionType,
+			Amount:                     item.Amount,
+			Description:                item.Description,
+			OccurredAt:                 item.OccurredAt,
+			PaymentMethod:              item.PaymentMethod,
+			CountsTowardVariableBudget: item.CountsTowardVariableBudget,
+			IdempotencyKey:             item.IdempotencyKey,
+		})
+	}
+
+	res, err := h.service.BatchImport(r.Context(), userID, inputs)
+	if err != nil {
+		h.handleError(w, reqID, err)
+		return
+	}
+
+	httpx.JSON(w, http.StatusCreated, res)
+}
+
 func (h *Handler) handleError(w http.ResponseWriter, reqID string, err error) {
 	switch {
 	case errors.Is(err, domain.ErrInvalidTransactionType),

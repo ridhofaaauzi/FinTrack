@@ -330,3 +330,29 @@ export interface ProcessDueResult {
   processed_count: number;
   results: RecurringGeneratedResult[];
 }
+
+export interface NotificationItem {
+  id: string;
+  notification_type:
+    | 'daily_limit_warning'
+    | 'daily_limit_exceeded'
+    | 'category_budget_warning'
+    | 'category_budget_exceeded'
+    | 'recurring_due_soon'
+    | 'savings_goal_completed'
+    | 'system';
+  title: string;
+  message: string;
+  is_read: boolean;
+  created_at: string;
+}
+
+export interface NotificationListResponse {
+  notifications: NotificationItem[];
+  unread_count: number;
+}
+
+export interface BatchImportResponse {
+  imported_count: number;
+  skipped_count: number;
+}

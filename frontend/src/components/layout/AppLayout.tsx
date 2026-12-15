@@ -12,6 +12,7 @@ import {
   Wallet,
 } from 'lucide-react';
 import { useAuth } from '@/features/auth/AuthContext';
+import { NotificationBell } from './NotificationBell';
 
 const navItems = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
@@ -31,14 +32,17 @@ export function AppLayout() {
     <div className="min-h-screen bg-slate-50 lg:flex">
       {/* Desktop Sidebar */}
       <aside className="hidden w-64 shrink-0 flex-col border-r border-slate-200 bg-white lg:flex">
-        <div className="flex items-center gap-3 border-b border-slate-100 px-6 py-5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-600 text-white">
-            <Wallet className="h-5 w-5" />
+        <div className="flex items-center justify-between border-b border-slate-100 px-6 py-5">
+          <div className="flex items-center gap-3">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-600 text-white">
+              <Wallet className="h-5 w-5" />
+            </div>
+            <div>
+              <p className="text-base font-bold text-slate-900">FinTrack</p>
+              <p className="text-xs text-slate-500">Payday Budgeting</p>
+            </div>
           </div>
-          <div>
-            <p className="text-base font-bold text-slate-900">FinTrack</p>
-            <p className="text-xs text-slate-500">Payday Budgeting</p>
-          </div>
+          <NotificationBell align="left" />
         </div>
 
         <nav className="flex-1 space-y-1 p-4" aria-label="Navigasi utama">
@@ -89,6 +93,7 @@ export function AppLayout() {
           <span className="font-bold text-slate-900">FinTrack</span>
         </div>
         <div className="flex items-center gap-1.5">
+          <NotificationBell align="right" />
           <NavLink
             to="/recurring"
             aria-label="Transaksi Rutin"

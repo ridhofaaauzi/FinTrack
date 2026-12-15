@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Download } from 'lucide-react';
+import { Download, Printer } from 'lucide-react';
 import { CashFlowBarChart, CategoryDonutChart } from '@/components/charts/FinanceCharts';
 import { useToast } from '@/components/feedback/ToastContext';
 import { apiRequest } from '@/lib/api-client';
@@ -66,6 +66,69 @@ export function ReportsPage() {
     toast.success('Laporan lengkap berhasil diekspor ke CSV.');
   };
 
+  const escapeHtml = (s: string) =>
+    s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+  const handleExportReportPDF = () => {
+    if (!summary) return;
+    const modeLabel = summary.report_mode === 'payday_period' ? 'Periode Gajian' : 'Bulan Kalender';
+    const totalCatExpense = byCategory?.total ?? 0;
+    const catRowsHtml = (byCategory?.categories ?? [])
+      .map((cat) => {
+        const pct = totalCatExpense > 0 ? Math.round((cat.total_amount / totalCatExpense) * 100) : 0;
+        return `<tr><td>${escapeHtml(cat.category_name)}</td><td style="text-align:center">${cat.transaction_count}</td><td style="text-align:right">${pct}%</td><td style="text-align:right">${escapeHtml(formatIDR(cat.total_amount))}</td></tr>`;
+      })
+      .join('');
+
+    const html = `<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8" />
+<title>FinTrack Laporan ${escapeHtml(summary.start_date)} - ${escapeHtml(summary.end_date)}</title>
+<style>
+  body { font-family: system-ui, -apple-system, sans-serif; color: #0f172a; margin: 28px; font-size: 13px; }
+  h1 { margin: 0; font-size: 20px; color: #047857; }
+  .meta { color: #475569; margin: 4px 0 20px; font-size: 12px; }
+  .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 24px; }
+  .card { border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px; }
+  .card-label { font-size: 11px; color: #64748b; text-transform: uppercase; }
+  .card-val { font-size: 16px; font-weight: 700; margin-top: 4px; }
+  h2 { font-size: 15px; margin: 20px 0 10px; border-bottom: 1px solid #e2e8f0; padding-bottom: 6px; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { padding: 8px 10px; border-bottom: 1px solid #e2e8f0; text-align: left; }
+  th { background: #f8fafc; font-size: 11px; text-transform: uppercase; color: #475569; }
+  @media print { body { margin: 12px; } }
+</style>
+</head>
+<body>
+  <h1>FinTrack — Laporan Keuangan</h1>
+  <p class="meta">Mode: ${escapeHtml(modeLabel)} | Periode: ${escapeHtml(summary.start_date)} s/d ${escapeHtml(summary.end_date)} | Dicetak: ${escapeHtml(new Date().toLocaleString('id-ID'))}</p>
+  <div class="grid">
+    <div class="card"><div class="card-label">Total Pemasukan</div><div class="card-val">${escapeHtml(formatIDR(summary.total_income))}</div></div>
+    <div class="card"><div class="card-label">Total Pengeluaran</div><div class="card-val">${escapeHtml(formatIDR(summary.total_expenses))}</div></div>
+    <div class="card"><div class="card-label">Pengeluaran Variabel</div><div class="card-val">${escapeHtml(formatIDR(summary.variable_expenses))}</div></div>
+    <div class="card"><div class="card-label">Arus Kas Bersih</div><div class="card-val">${escapeHtml(formatIDR(summary.net_cash_flow))}</div></div>
+  </div>
+  <h2>Pengeluaran per Kategori (${summary.transaction_count} transaksi)</h2>
+  <table>
+    <thead><tr><th>Kategori</th><th style="text-align:center">Transaksi</th><th style="text-align:right">Porsi</th><th style="text-align:right">Total</th></tr></thead>
+    <tbody>${catRowsHtml || '<tr><td colspan="4" style="text-align:center;color:#64748b">Belum ada pengeluaran pada periode ini.</td></tr>'}</tbody>
+  </table>
+</body>
+</html>`;
+
+    const win = window.open('', '_blank', 'width=900,height=700');
+    if (!win) {
+      toast.error('Pop-up diblokir browser. Izinkan pop-up untuk mencetak PDF.');
+      return;
+    }
+    win.document.open();
+    win.document.write(html);
+    win.document.close();
+    win.focus();
+    setTimeout(() => win.print(), 250);
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -109,13 +172,22 @@ export function ReportsPage() {
           )}
 
           {summary && (
-            <button
-              type="button"
-              onClick={handleExportReportCSV}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-            >
-              <Download className="h-3.5 w-3.5" /> Export CSV
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={handleExportReportCSV}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                <Download className="h-3.5 w-3.5" /> Export CSV
+              </button>
+              <button
+                type="button"
+                onClick={handleExportReportPDF}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                <Printer className="h-3.5 w-3.5" /> Export PDF
+              </button>
+            </>
           )}
         </div>
       </div>
