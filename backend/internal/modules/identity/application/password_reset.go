@@ -13,6 +13,7 @@ import (
 	"html"
 	"io"
 	"log/slog"
+	"net"
 	"net/http"
 	"net/mail"
 	"net/smtp"
@@ -107,7 +108,14 @@ func (s *Service) dispatchResetEmail(ctx context.Context, toEmail, displayName, 
 		safeName, resetURL, resetURL,
 	)
 
-	// 1. Prefer SMTP (e.g. Gmail SMTP) when configured
+	// 1. Prefer Brevo HTTP API (HTTPS port 443 — works on Render Free Tier & sends to any Gmail)
+	brevoKey := strings.TrimSpace(os.Getenv("BREVO_API_KEY"))
+	if brevoKey != "" {
+		s.sendViaBrevo(ctx, brevoKey, toEmail, htmlBody)
+		return
+	}
+
+	// 2. Fallback to SMTP (e.g. Gmail SMTP on local/VPS; note Render Free blocks outbound port 587)
 	smtpHost := strings.TrimSpace(os.Getenv("SMTP_HOST"))
 	smtpUser := strings.TrimSpace(os.Getenv("SMTP_USER"))
 	smtpPass := strings.TrimSpace(os.Getenv("SMTP_PASS"))
@@ -116,20 +124,69 @@ func (s *Service) dispatchResetEmail(ctx context.Context, toEmail, displayName, 
 		return
 	}
 
-	// 2. Fallback to Resend HTTP API when configured
+	// 3. Fallback to Resend HTTP API when configured
 	apiKey := strings.TrimSpace(os.Getenv("RESEND_API_KEY"))
 	if apiKey != "" {
 		s.sendViaResend(ctx, apiKey, toEmail, htmlBody)
 		return
 	}
 
-	// 3. Non-production local dev fallback: log reset link to terminal
+	// 4. Non-production local dev fallback: log reset link to terminal
 	if os.Getenv("APP_ENV") != "production" {
-		s.logger.Info("password reset link generated (no SMTP or RESEND configured)",
+		s.logger.Info("password reset link generated (no email provider configured)",
 			slog.String("email", toEmail),
 			slog.String("reset_url", resetURL),
 		)
 	}
+}
+
+func (s *Service) sendViaBrevo(ctx context.Context, apiKey, toEmail, htmlBody string) {
+	fromRaw := sanitizeHeaderValue(os.Getenv("MAIL_FROM"))
+	if fromRaw == "" {
+		fromRaw = sanitizeHeaderValue(os.Getenv("SMTP_USER"))
+	}
+	senderName := "FinTrack"
+	senderEmail := fromRaw
+	if parsed, err := mail.ParseAddress(fromRaw); err == nil && parsed.Address != "" {
+		senderEmail = parsed.Address
+		if parsed.Name != "" {
+			senderName = parsed.Name
+		}
+	}
+
+	bodyBytes, _ := json.Marshal(map[string]any{
+		"sender":      map[string]string{"name": senderName, "email": senderEmail},
+		"to":          []map[string]string{{"email": sanitizeHeaderValue(toEmail)}},
+		"subject":     "Reset Password FinTrack",
+		"htmlContent": htmlBody,
+	})
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, "https://api.brevo.com/v3/smtp/email", bytes.NewReader(bodyBytes))
+	if err != nil {
+		return
+	}
+	req.Header.Set("api-key", apiKey)
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Accept", "application/json")
+
+	client := &http.Client{Timeout: 8 * time.Second}
+	resp, err := client.Do(req)
+	if err != nil {
+		s.logger.Error("failed sending password reset email via Brevo", slog.Any("error", err))
+		return
+	}
+	defer func() { _ = resp.Body.Close() }()
+
+	if resp.StatusCode >= 300 {
+		respBody, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
+		s.logger.Error("Brevo rejected password reset email",
+			slog.Int("status_code", resp.StatusCode),
+			slog.String("response", string(respBody)),
+		)
+		return
+	}
+
+	s.logger.Info("password reset email dispatched via Brevo", slog.String("email", toEmail))
 }
 
 func (s *Service) sendViaSMTP(host, user, pass, toEmail, htmlBody string) {
@@ -137,6 +194,18 @@ func (s *Service) sendViaSMTP(host, user, pass, toEmail, htmlBody string) {
 	if port == "" {
 		port = "587"
 	}
+
+	// Quick TCP reachability check with 5s timeout so blocked SMTP ports (e.g. Render Free) fail fast
+	probe, err := net.DialTimeout("tcp", net.JoinHostPort(host, port), 5*time.Second)
+	if err != nil {
+		s.logger.Error("SMTP port unreachable (Render Free Tier blocks outbound SMTP; use BREVO_API_KEY instead)",
+			slog.String("smtp_host", host),
+			slog.String("smtp_port", port),
+			slog.Any("error", err),
+		)
+		return
+	}
+	_ = probe.Close()
 
 	fromHeader := sanitizeHeaderValue(os.Getenv("MAIL_FROM"))
 	if fromHeader == "" {
