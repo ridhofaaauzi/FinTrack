@@ -1,6 +1,7 @@
 import { lazy, Suspense } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { ErrorBoundary } from '@/components/feedback/ErrorBoundary';
+import { AppSplashLoader, PageCardsSkeleton } from '@/components/feedback/PageSkeleton';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { useAuth } from '@/features/auth/AuthContext';
 import { AuthPage } from '@/features/auth/AuthPage';
@@ -31,18 +32,18 @@ const OnboardingPage = lazy(() =>
 );
 
 function RouteFallback() {
-  return <div className="py-12 text-center text-sm text-slate-500">Memuat halaman...</div>;
+  return (
+    <div className="py-4">
+      <PageCardsSkeleton cards={2} />
+    </div>
+  );
 }
 
 export function AppRouter() {
   const { user, isLoading } = useAuth();
 
   if (isLoading) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-50 text-sm text-slate-500">
-        Memuat FinTrack...
-      </div>
-    );
+    return <AppSplashLoader />;
   }
 
   if (!user) {
