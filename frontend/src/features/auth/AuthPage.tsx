@@ -116,25 +116,25 @@ export function AuthPage() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4 py-12">
-      <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
+    <div className="flex min-h-screen items-center justify-center bg-[#F5FBF8] px-4 py-12">
+      <div className="w-full max-w-md rounded-3xl border border-[#DCEBE4] bg-white p-8 shadow-sm shadow-emerald-950/5">
         <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-600 text-white">
+          <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-sm shadow-emerald-600/20">
             <Wallet className="h-5 w-5" />
           </div>
           <div>
-            <h1 className="text-xl font-bold text-slate-900">FinTrack</h1>
-            <p className="text-xs text-slate-500">Kontrol cash flow &amp; limit harian hingga gajian</p>
+            <h1 className="text-xl font-extrabold text-[#132A23]">FinTrack</h1>
+            <p className="text-xs text-[#5B736B]">Kontrol cash flow &amp; limit harian hingga gajian</p>
           </div>
         </div>
 
         {(mode === 'login' || mode === 'register') && (
-          <div className="mt-6 grid grid-cols-2 rounded-xl bg-slate-100 p-1">
+          <div className="mt-6 grid grid-cols-2 rounded-2xl bg-[#E6F7EF]/70 p-1">
             <button
               type="button"
               onClick={() => switchMode('login')}
-              className={`rounded-lg py-2 text-sm font-medium transition ${
-                mode === 'login' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+              className={`rounded-xl py-2 text-sm font-semibold transition ${
+                mode === 'login' ? 'bg-white text-[#132A23] shadow-xs' : 'text-[#5B736B] hover:text-[#132A23]'
               }`}
             >
               Masuk
@@ -142,8 +142,8 @@ export function AuthPage() {
             <button
               type="button"
               onClick={() => switchMode('register')}
-              className={`rounded-lg py-2 text-sm font-medium transition ${
-                mode === 'register' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+              className={`rounded-xl py-2 text-sm font-semibold transition ${
+                mode === 'register' ? 'bg-white text-[#132A23] shadow-xs' : 'text-[#5B736B] hover:text-[#132A23]'
               }`}
             >
               Daftar

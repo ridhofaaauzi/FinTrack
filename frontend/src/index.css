@@ -1,5 +1,45 @@
 @import "tailwindcss";
 
+:root {
+  --ft-bg: #f5fbf8;
+  --ft-fg: #132a23;
+  --ft-muted: #5b736b;
+  --ft-border: #dcebe4;
+  --ft-accent: #e6f7ef;
+  --ft-primary: #059669;
+}
+
+@theme inline {
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Nunito", "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+}
+
+@layer base {
+  body {
+    font-family: var(--font-sans);
+    background-color: var(--ft-bg);
+    color: var(--ft-fg);
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-display);
+  }
+}
+
+@keyframes fintrack-hop {
+  0%,
+  80%,
+  100% {
+    transform: translateY(0) scale(1);
+  }
+  40% {
+    transform: translateY(-9px) scale(1.1);
+  }
+}
+
 @keyframes fintrack-shimmer {
   0% {
     background-position: -200% 0;
@@ -18,12 +58,16 @@
   }
 }
 
+.animate-fin-hop {
+  animation: fintrack-hop 1.15s ease-in-out infinite;
+}
+
 .shimmer {
-  background: linear-gradient(90deg, #f1f5f9 25%, #e2e8f0 50%, #f1f5f9 75%);
+  background: linear-gradient(90deg, #e7f4ee 25%, #f5fbf8 50%, #e7f4ee 75%);
   background-size: 200% 100%;
-  animation: fintrack-shimmer 1.8s ease-in-out infinite;
+  animation: fintrack-shimmer 1.6s ease-in-out infinite;
 }
 
 .route-bar {
-  animation: fintrack-bar 1.2s ease-in-out infinite;
+  animation: fintrack-bar 1.15s ease-in-out infinite;
 }

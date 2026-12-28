@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { CategoryDonutChart } from '@/components/charts/FinanceCharts';
 import { DashboardSkeleton } from '@/components/feedback/PageSkeleton';
+import { useAuth } from '@/features/auth/AuthContext';
 import { apiRequest, ApiError } from '@/lib/api-client';
 import { formatIDR } from '@/lib/money';
 import { queryKeys } from '@/lib/query-keys';
@@ -47,6 +48,7 @@ function StatusBadge({ status }: { status: 'safe' | 'warning' | 'exceeded' }) {
 }
 
 export function DashboardPage() {
+  const { user } = useAuth();
   const { data, isPending, isFetching, error, refetch } = useQuery({
     queryKey: ['dashboard'],
     queryFn: () => apiRequest<DashboardResponse>('/dashboard'),
@@ -123,21 +125,23 @@ export function DashboardPage() {
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Dashboard Keuangan</h1>
-          <p className="mt-0.5 text-sm text-slate-600">
+          <h1 className="text-2xl font-extrabold text-[#132A23]">
+            Halo{user?.display_name ? `, ${user.display_name.split(' ')[0]}` : ''}!
+          </h1>
+          <p className="mt-0.5 text-sm text-[#5B736B]">
             Periode gajian {data.period.start_date} s/d {data.period.end_date}
           </p>
         </div>
         <div className="flex items-center gap-2.5">
           <Link
             to="/budget"
-            className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+            className="rounded-2xl border border-[#DCEBE4] bg-white px-4 py-2 text-sm font-semibold text-[#132A23] shadow-2xs transition hover:bg-[#E6F7EF]/60"
           >
             Atur Budget Plan
           </Link>
           <Link
             to="/transactions"
-            className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
+            className="inline-flex items-center gap-1.5 rounded-2xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white shadow-sm shadow-emerald-600/20 transition hover:bg-emerald-700"
           >
             <Plus className="h-4 w-4" /> Catat Transaksi
           </Link>
@@ -146,7 +150,7 @@ export function DashboardPage() {
 
       {/* Hero: Daily Safe Limit & Payday Countdown */}
       <div className="grid gap-4 lg:grid-cols-3">
-        <div className="rounded-2xl border border-emerald-200 bg-white p-6 shadow-xs lg:col-span-2">
+        <div className="rounded-3xl border border-emerald-200/80 bg-white p-6 shadow-xs lg:col-span-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs font-semibold uppercase tracking-wide text-emerald-700">
               Rekomendasi Limit Aman Harian
