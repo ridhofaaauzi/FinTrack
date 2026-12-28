@@ -6,15 +6,23 @@ import {
   ArrowUpRight,
   CalendarClock,
   CheckCircle2,
+  Landmark,
   Plus,
+  Repeat,
   ShieldAlert,
   Wallet,
 } from 'lucide-react';
 import { CategoryDonutChart } from '@/components/charts/FinanceCharts';
+import { DashboardSkeleton } from '@/components/feedback/PageSkeleton';
 import { apiRequest, ApiError } from '@/lib/api-client';
 import { formatIDR } from '@/lib/money';
 import { queryKeys } from '@/lib/query-keys';
-import type { CategoryBudgetsSummary, DashboardResponse } from '@/types/api';
+import type {
+  CategoryBudgetsSummary,
+  DashboardResponse,
+  RecurringTemplate,
+  SavingsOverview,
+} from '@/types/api';
 
 function StatusBadge({ status }: { status: 'safe' | 'warning' | 'exceeded' }) {
   if (status === 'exceeded') {
@@ -53,8 +61,20 @@ export function DashboardPage() {
     enabled: Boolean(activePeriodId),
   });
 
+  const { data: savingsOverview } = useQuery({
+    queryKey: queryKeys.savingsGoals(false),
+    queryFn: () => apiRequest<SavingsOverview>('/savings-goals'),
+    enabled: Boolean(data),
+  });
+
+  const { data: recurringData } = useQuery({
+    queryKey: queryKeys.recurringTemplates,
+    queryFn: () => apiRequest<{ templates: RecurringTemplate[] }>('/recurring-templates'),
+    enabled: Boolean(data),
+  });
+
   if (isPending || (isFetching && !data)) {
-    return <div className="py-12 text-center text-sm text-slate-500">Memuat dashboard keuangan...</div>;
+    return <DashboardSkeleton />;
   }
 
   if (error || !data) {
@@ -193,6 +213,73 @@ export function DashboardPage() {
           <p className="mt-1.5 text-xl font-bold text-slate-900">{formatIDR(data.budget.actual_variable_spend)}</p>
           <p className="mt-1 text-[11px] text-slate-500">Alokasi tetap: {formatIDR(data.allocations.fixed)}</p>
         </div>
+      </div>
+
+      {/* Savings & Recurring Quick Summary */}
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Link
+          to="/savings"
+          className="flex items-center justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-xs transition hover:border-emerald-300"
+        >
+          <div className="flex items-center gap-3.5">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
+              <Landmark className="h-5 w-5" />
+            </div>
+            <div>
+              <p className="text-xs font-medium text-slate-500">Total Tabungan &amp; Aset</p>
+              <p className="mt-0.5 text-lg font-bold text-slate-900">
+                {formatIDR(savingsOverview?.total_collected ?? 0)}
+              </p>
+              <p className="text-[11px] text-slate-500">
+                {savingsOverview && savingsOverview.goals.length > 0
+                  ? `${savingsOverview.goals.length} target aktif · Target ${formatIDR(savingsOverview.total_target)}`
+                  : 'Kelola target tabungan di Bibit, Emas, Bank'}
+              </p>
+            </div>
+          </div>
+          <span className="text-xs font-semibold text-emerald-700">Buka →</span>
+        </Link>
+
+        {(() => {
+          const templates = recurringData?.templates ?? [];
+          const activeTemplates = templates.filter((t) => t.is_active);
+          const todayStr = new Date().toISOString().slice(0, 10);
+          const dueCount = activeTemplates.filter((t) => t.next_run_date <= todayStr).length;
+          return (
+            <Link
+              to="/recurring"
+              className={`flex items-center justify-between rounded-2xl border p-5 shadow-xs transition ${
+                dueCount > 0
+                  ? 'border-amber-300 bg-amber-50/40 hover:border-amber-400'
+                  : 'border-slate-200 bg-white hover:border-emerald-300'
+              }`}
+            >
+              <div className="flex items-center gap-3.5">
+                <div
+                  className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
+                    dueCount > 0 ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-700'
+                  }`}
+                >
+                  <Repeat className="h-5 w-5" />
+                </div>
+                <div>
+                  <p className="text-xs font-medium text-slate-500">Transaksi Rutin</p>
+                  <p className="mt-0.5 text-lg font-bold text-slate-900">
+                    {dueCount > 0
+                      ? `${dueCount} jatuh tempo`
+                      : `${activeTemplates.length} jadwal aktif`}
+                  </p>
+                  <p className="text-[11px] text-slate-500">
+                    {dueCount > 0
+                      ? 'Klik untuk proses tagihan/pemasukan rutin'
+                      : 'Gaji, kos, internet & langganan otomatis'}
+                  </p>
+                </div>
+              </div>
+              <span className="text-xs font-semibold text-emerald-700">Kelola →</span>
+            </Link>
+          );
+        })()}
       </div>
 
       {/* Category Budgets Alert Widget (shown when user has configured category limits) */}

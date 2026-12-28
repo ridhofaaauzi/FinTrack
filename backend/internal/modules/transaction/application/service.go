@@ -2,6 +2,7 @@ package application
 
 import (
 	"context"
+	"log/slog"
 	"time"
 
 	"github.com/google/uuid"
@@ -261,7 +262,12 @@ func (s *Service) Update(ctx context.Context, in UpdateInput) (domain.Transactio
 	if err != nil {
 		return domain.Transaction{}, err
 	}
-	_ = s.repo.RecordAuditLog(ctx, in.UserID, existing.ID, "update", existing, &updated)
+	if auditErr := s.repo.RecordAuditLog(ctx, in.UserID, existing.ID, "update", existing, &updated); auditErr != nil {
+		slog.Warn("failed to record transaction update audit log",
+			slog.String("tx_id", existing.ID.String()),
+			slog.Any("error", auditErr),
+		)
+	}
 	return updated, nil
 }
 
@@ -273,7 +279,12 @@ func (s *Service) Delete(ctx context.Context, userID, txID uuid.UUID) error {
 	if err := s.repo.SoftDelete(ctx, userID, txID); err != nil {
 		return err
 	}
-	_ = s.repo.RecordAuditLog(ctx, userID, txID, "delete", existing, nil)
+	if auditErr := s.repo.RecordAuditLog(ctx, userID, txID, "delete", existing, nil); auditErr != nil {
+		slog.Warn("failed to record transaction delete audit log",
+			slog.String("tx_id", txID.String()),
+			slog.Any("error", auditErr),
+		)
+	}
 	return nil
 }
 

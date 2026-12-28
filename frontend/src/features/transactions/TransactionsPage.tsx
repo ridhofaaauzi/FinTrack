@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Download, History, Pencil, Plus, RotateCcw, SlidersHorizontal, Trash2, Upload, X } from 'lucide-react';
 import { ConfirmDialog } from '@/components/feedback/ConfirmDialog';
 import { useToast } from '@/components/feedback/ToastContext';
+import { CurrencyInput } from '@/components/ui/CurrencyInput';
 import { apiRequest, ApiError } from '@/lib/api-client';
 import { downloadCSVRows, formatIDRForCSV, type CSVCell } from '@/lib/csv';
 import { formatIDR } from '@/lib/money';
@@ -356,16 +357,13 @@ export function TransactionsPage() {
             <label htmlFor="tx-amount" className="block text-xs font-medium text-slate-700">
               Nominal (IDR)
             </label>
-            <input
+            <CurrencyInput
               id="tx-amount"
-              type="number"
-              min={1}
-              step={1}
               required
               value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-              placeholder="50000"
-              className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
+              onValueChange={setAmount}
+              placeholder="50.000"
+              className="mt-1 w-full rounded-xl border border-slate-300 pr-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
             />
           </div>
 

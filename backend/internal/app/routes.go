@@ -21,6 +21,7 @@ func (a *App) newRouter() http.Handler {
 	r.Use(chiMiddleware.Timeout(25 * time.Second))
 	r.Use(middleware.AccessLog(a.Logger))
 	r.Use(middleware.SecurityHeaders)
+	r.Use(chiMiddleware.Compress(5))
 	r.Use(middleware.MaxBodySize(1 << 20)) // 1 MiB max JSON body
 	r.Use(cors.Handler(cors.Options{
 		AllowedOrigins:   a.Config.CORSAllowedOrigins,
@@ -49,6 +50,7 @@ func (a *App) newRouter() http.Handler {
 	})
 
 	authRateLimiter := middleware.NewRateLimiter(20, 10)
+	importRateLimiter := middleware.NewRateLimiter(10, 5)
 
 	r.Route("/api/v1", func(api chi.Router) {
 		api.Get("/ping", func(w http.ResponseWriter, r *http.Request) {
@@ -90,7 +92,7 @@ func (a *App) newRouter() http.Handler {
 			protected.Route("/transactions", func(tx chi.Router) {
 				tx.Get("/", a.transactionHandler.List)
 				tx.Post("/", a.transactionHandler.Create)
-				tx.Post("/import", a.transactionHandler.BatchImport)
+				tx.With(importRateLimiter.Middleware).Post("/import", a.transactionHandler.BatchImport)
 				tx.Get("/audit-logs", a.transactionHandler.ListAuditLogs)
 				tx.Get("/{id}", a.transactionHandler.GetByID)
 				tx.Patch("/{id}", a.transactionHandler.Update)
