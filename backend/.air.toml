@@ -1,0 +1,32 @@
+# Air live-reload configuration for FinTrack Go backend
+# Run from backend/: `air`
+root = "."
+tmp_dir = "tmp"
+
+[build]
+  cmd = "go build -o ./tmp/main.exe ./cmd/api"
+  bin = "./tmp/main.exe"
+  delay = 500
+  include_ext = ["go"]
+  exclude_dir = ["tmp", "bin", "tests", "db", "api"]
+  exclude_regex = ["_test\\.go$"]
+  exclude_unchanged = true
+  follow_symlink = false
+  kill_delay = "500ms"
+  log = "build-errors.log"
+  poll = false
+  send_interrupt = false
+  stop_on_error = true
+
+[log]
+  time = false
+  main_only = false
+
+[color]
+  main = "magenta"
+  watcher = "cyan"
+  build = "yellow"
+  runner = "green"
+
+[misc]
+  clean_on_exit = true

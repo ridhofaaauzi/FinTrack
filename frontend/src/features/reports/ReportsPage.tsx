@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Download, Printer } from 'lucide-react';
 import { CashFlowBarChart, CategoryDonutChart } from '@/components/charts/FinanceCharts';
+import { ReportsSkeleton } from '@/components/feedback/PageSkeleton';
 import { useToast } from '@/components/feedback/ToastContext';
 import { apiRequest } from '@/lib/api-client';
 import { downloadCSVRows, formatIDRForCSV, type CSVCell } from '@/lib/csv';
@@ -193,7 +194,7 @@ export function ReportsPage() {
       </div>
 
       {sumLoading ? (
-        <p className="py-12 text-center text-sm text-slate-500">Memuat laporan...</p>
+        <ReportsSkeleton />
       ) : !summary ? (
         <div className="rounded-2xl border border-slate-200 bg-white p-6 text-sm text-slate-600">
           Laporan belum tersedia. Pastikan jadwal gajian sudah dikonfigurasi.

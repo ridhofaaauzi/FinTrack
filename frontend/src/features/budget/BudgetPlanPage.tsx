@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { AlertTriangle, CheckCircle2, Plus, Trash2 } from 'lucide-react';
+import { BudgetSkeleton } from '@/components/feedback/PageSkeleton';
+import { CurrencyInput } from '@/components/ui/CurrencyInput';
 import { apiRequest, ApiError } from '@/lib/api-client';
 import { formatIDR } from '@/lib/money';
 import type { AllocationType, PeriodDetail } from '@/types/api';
@@ -78,7 +80,7 @@ export function BudgetPlanPage() {
   });
 
   if (isPending || (isFetching && !data)) {
-    return <div className="py-12 text-center text-sm text-slate-500">Memuat periode budget...</div>;
+    return <BudgetSkeleton />;
   }
 
   if (error) {
@@ -166,14 +168,12 @@ export function BudgetPlanPage() {
             <label htmlFor="planned-income" className="block text-sm font-medium text-slate-700">
               Rencana Pendapatan Periode Ini (IDR)
             </label>
-            <input
+            <CurrencyInput
               id="planned-income"
-              type="number"
-              min={0}
-              step={1}
               value={plannedIncome}
-              onChange={(e) => setPlannedIncome(e.target.value)}
-              className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+              onValueChange={setPlannedIncome}
+              placeholder="6.500.000"
+              className="mt-1 w-full rounded-xl border border-slate-300 pr-3.5 py-2.5 text-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
             />
             <p className="mt-1 text-xs text-slate-500">
               Nilai rencana tidak langsung menambah kas aktual sampai transaksi pemasukan dicatat.
