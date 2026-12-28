@@ -132,21 +132,23 @@ export function ReportsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Laporan Keuangan</h1>
-          <p className="mt-1 text-sm text-slate-600">
+          <h1 className="text-2xl font-extrabold text-[#132A23]">Laporan Keuangan</h1>
+          <p className="mt-1 text-sm text-[#5B736B]">
             Bandingkan ringkasan berdasarkan siklus gajian (payday period) atau bulan kalender.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex rounded-xl bg-slate-200/70 p-1">
+        <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center">
+          <div className="grid grid-cols-2 rounded-2xl bg-[#E6F7EF]/80 p-1 sm:inline-flex">
             <button
               type="button"
               onClick={() => setMode('payday_period')}
-              className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold ${
-                mode === 'payday_period' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
+              className={`rounded-xl px-3.5 py-2 text-xs font-semibold transition sm:py-1.5 ${
+                mode === 'payday_period'
+                  ? 'bg-white text-[#132A23] shadow-xs'
+                  : 'text-[#5B736B] hover:text-[#132A23]'
               }`}
             >
               Periode Gajian
@@ -154,8 +156,10 @@ export function ReportsPage() {
             <button
               type="button"
               onClick={() => setMode('calendar_month')}
-              className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold ${
-                mode === 'calendar_month' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
+              className={`rounded-xl px-3.5 py-2 text-xs font-semibold transition sm:py-1.5 ${
+                mode === 'calendar_month'
+                  ? 'bg-white text-[#132A23] shadow-xs'
+                  : 'text-[#5B736B] hover:text-[#132A23]'
               }`}
             >
               Bulan Kalender
@@ -168,27 +172,27 @@ export function ReportsPage() {
               aria-label="Pilih bulan kalender"
               value={month}
               onChange={(e) => setMonth(e.target.value)}
-              className="rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium"
+              className="w-full rounded-2xl border border-[#DCEBE4] bg-white px-3.5 py-2 text-xs font-medium text-[#132A23] sm:w-auto sm:py-1.5"
             />
           )}
 
           {summary && (
-            <>
+            <div className="grid grid-cols-2 gap-2 sm:flex">
               <button
                 type="button"
                 onClick={handleExportReportCSV}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                className="inline-flex items-center justify-center gap-1.5 rounded-2xl border border-[#DCEBE4] bg-white px-3.5 py-2 text-xs font-semibold text-[#132A23] transition hover:bg-[#E6F7EF]/60 sm:py-1.5"
               >
                 <Download className="h-3.5 w-3.5" /> Export CSV
               </button>
               <button
                 type="button"
                 onClick={handleExportReportPDF}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                className="inline-flex items-center justify-center gap-1.5 rounded-2xl border border-[#DCEBE4] bg-white px-3.5 py-2 text-xs font-semibold text-[#132A23] transition hover:bg-[#E6F7EF]/60 sm:py-1.5"
               >
                 <Printer className="h-3.5 w-3.5" /> Export PDF
               </button>
-            </>
+            </div>
           )}
         </div>
       </div>
@@ -196,72 +200,116 @@ export function ReportsPage() {
       {sumLoading ? (
         <ReportsSkeleton />
       ) : !summary ? (
-        <div className="rounded-2xl border border-slate-200 bg-white p-6 text-sm text-slate-600">
+        <div className="rounded-3xl border border-[#DCEBE4]/80 bg-white p-6 text-sm text-[#5B736B]">
           Laporan belum tersedia. Pastikan jadwal gajian sudah dikonfigurasi.
         </div>
       ) : (
         <>
-          <div className="text-xs font-medium text-slate-500">
-            Mode aktif:{' '}
-            <span className="rounded-full bg-slate-200/80 px-2.5 py-0.5 font-semibold text-slate-800">
+          <div className="flex flex-wrap items-center gap-1.5 text-xs font-medium text-[#5B736B]">
+            <span>Mode aktif:</span>
+            <span className="rounded-full bg-[#E6F7EF] px-2.5 py-0.5 font-semibold text-emerald-800">
               {summary.report_mode === 'payday_period' ? 'Periode Gajian' : 'Bulan Kalender'}
-            </span>{' '}
-            • Rentang: {summary.start_date} s/d {summary.end_date}
+            </span>
+            <span>• {summary.start_date} s/d {summary.end_date}</span>
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
-              <p className="text-xs text-slate-500">Total Pemasukan</p>
-              <p className="mt-1 text-xl font-bold text-emerald-700">{formatIDR(summary.total_income)}</p>
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+            <div className="min-w-0 rounded-3xl border border-[#DCEBE4]/80 bg-white p-4 shadow-xs sm:p-5">
+              <p className="text-[11px] font-medium text-[#5B736B] sm:text-xs">Total Pemasukan</p>
+              <p className="mt-1 truncate text-base font-extrabold text-emerald-700 sm:text-xl">
+                {formatIDR(summary.total_income)}
+              </p>
             </div>
-            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
-              <p className="text-xs text-slate-500">Total Pengeluaran</p>
-              <p className="mt-1 text-xl font-bold text-rose-700">{formatIDR(summary.total_expenses)}</p>
+            <div className="min-w-0 rounded-3xl border border-[#DCEBE4]/80 bg-white p-4 shadow-xs sm:p-5">
+              <p className="text-[11px] font-medium text-[#5B736B] sm:text-xs">Total Pengeluaran</p>
+              <p className="mt-1 truncate text-base font-extrabold text-rose-700 sm:text-xl">
+                {formatIDR(summary.total_expenses)}
+              </p>
             </div>
-            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
-              <p className="text-xs text-slate-500">Pengeluaran Variabel</p>
-              <p className="mt-1 text-xl font-bold text-slate-900">{formatIDR(summary.variable_expenses)}</p>
+            <div className="min-w-0 rounded-3xl border border-[#DCEBE4]/80 bg-white p-4 shadow-xs sm:p-5">
+              <p className="text-[11px] font-medium text-[#5B736B] sm:text-xs">Pengeluaran Variabel</p>
+              <p className="mt-1 truncate text-base font-extrabold text-[#132A23] sm:text-xl">
+                {formatIDR(summary.variable_expenses)}
+              </p>
             </div>
-            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
-              <p className="text-xs text-slate-500">Arus Kas Bersih (Net)</p>
-              <p className={`mt-1 text-xl font-bold ${summary.net_cash_flow >= 0 ? 'text-emerald-700' : 'text-rose-700'}`}>
+            <div className="min-w-0 rounded-3xl border border-[#DCEBE4]/80 bg-white p-4 shadow-xs sm:p-5">
+              <p className="text-[11px] font-medium text-[#5B736B] sm:text-xs">Arus Kas Bersih</p>
+              <p
+                className={`mt-1 truncate text-base font-extrabold sm:text-xl ${
+                  summary.net_cash_flow >= 0 ? 'text-emerald-700' : 'text-rose-700'
+                }`}
+              >
                 {formatIDR(summary.net_cash_flow)}
               </p>
             </div>
           </div>
 
-          <div className="grid gap-6 lg:grid-cols-2">
-            <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
-              <h2 className="text-base font-semibold text-slate-900">Pengeluaran per Kategori</h2>
+          <div className="grid gap-5 lg:grid-cols-2">
+            <section className="min-w-0 rounded-3xl border border-[#DCEBE4]/80 bg-white p-5 shadow-xs sm:p-6">
+              <h2 className="text-base font-bold text-[#132A23]">Pengeluaran per Kategori</h2>
               <CategoryDonutChart items={byCategory?.categories ?? []} />
             </section>
 
-            <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
-              <h2 className="text-base font-semibold text-slate-900">Grafik Tren Harian (Masuk vs Keluar)</h2>
+            <section className="min-w-0 rounded-3xl border border-[#DCEBE4]/80 bg-white p-5 shadow-xs sm:p-6">
+              <h2 className="text-base font-bold text-[#132A23]">Grafik Tren Harian (Masuk vs Keluar)</h2>
               <CashFlowBarChart points={trends?.points ?? []} />
               {trends && trends.points.length > 0 && (
-                <div className="mt-4 max-h-48 overflow-y-auto overflow-x-auto">
-                  <table className="w-full text-left text-xs">
-                    <thead>
-                      <tr className="border-b border-slate-100 text-slate-500">
-                        <th className="py-2 pr-3 font-medium">Tanggal</th>
-                        <th className="py-2 pr-3 text-right font-medium">Masuk</th>
-                        <th className="py-2 pr-3 text-right font-medium">Keluar</th>
-                        <th className="py-2 text-right font-medium">Net</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {trends.points.map((pt) => (
-                        <tr key={pt.date}>
-                          <td className="py-2 pr-3 font-medium text-slate-700">{pt.date}</td>
-                          <td className="py-2 pr-3 text-right text-emerald-700">{formatIDR(pt.total_income)}</td>
-                          <td className="py-2 pr-3 text-right text-rose-700">{formatIDR(pt.total_expenses)}</td>
-                          <td className="py-2 text-right font-semibold text-slate-900">{formatIDR(pt.net_cash_flow)}</td>
+                <>
+                  {/* Mobile stacked list (prevents horizontal overflow) */}
+                  <div className="mt-4 max-h-64 space-y-2 overflow-y-auto sm:hidden">
+                    {trends.points.map((pt) => (
+                      <div
+                        key={pt.date}
+                        className="rounded-2xl border border-[#DCEBE4]/70 bg-[#F5FBF8]/70 px-3.5 py-2.5 text-xs"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-semibold text-[#132A23]">{pt.date}</span>
+                          <span
+                            className={`font-bold ${
+                              pt.net_cash_flow >= 0 ? 'text-emerald-700' : 'text-rose-700'
+                            }`}
+                          >
+                            Net: {formatIDR(pt.net_cash_flow)}
+                          </span>
+                        </div>
+                        <div className="mt-1 flex items-center justify-between text-[11px] text-[#5B736B]">
+                          <span>
+                            Masuk:{' '}
+                            <strong className="text-emerald-700">{formatIDR(pt.total_income)}</strong>
+                          </span>
+                          <span>
+                            Keluar:{' '}
+                            <strong className="text-rose-700">{formatIDR(pt.total_expenses)}</strong>
+                          </span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Desktop table */}
+                  <div className="mt-4 hidden max-h-48 overflow-y-auto overflow-x-auto sm:block">
+                    <table className="w-full text-left text-xs">
+                      <thead>
+                        <tr className="border-b border-[#DCEBE4]/70 text-[#5B736B]">
+                          <th className="py-2 pr-3 font-medium">Tanggal</th>
+                          <th className="py-2 pr-3 text-right font-medium">Masuk</th>
+                          <th className="py-2 pr-3 text-right font-medium">Keluar</th>
+                          <th className="py-2 text-right font-medium">Net</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                      </thead>
+                      <tbody className="divide-y divide-[#DCEBE4]/50">
+                        {trends.points.map((pt) => (
+                          <tr key={pt.date}>
+                            <td className="py-2 pr-3 font-medium text-[#132A23]">{pt.date}</td>
+                            <td className="py-2 pr-3 text-right text-emerald-700">{formatIDR(pt.total_income)}</td>
+                            <td className="py-2 pr-3 text-right text-rose-700">{formatIDR(pt.total_expenses)}</td>
+                            <td className="py-2 text-right font-semibold text-[#132A23]">{formatIDR(pt.net_cash_flow)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
               )}
             </section>
           </div>
