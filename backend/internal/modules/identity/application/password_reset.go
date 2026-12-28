@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"net/http"
 	"os"
@@ -122,5 +123,16 @@ func (s *Service) dispatchResetEmail(ctx context.Context, toEmail, displayName, 
 		s.logger.Error("failed sending password reset email via Resend", slog.Any("error", err))
 		return
 	}
-	_ = resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
+
+	if resp.StatusCode >= 300 {
+		respBody, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
+		s.logger.Error("Resend rejected password reset email",
+			slog.Int("status_code", resp.StatusCode),
+			slog.String("response", string(respBody)),
+		)
+		return
+	}
+
+	s.logger.Info("password reset email dispatched via Resend", slog.String("email", toEmail))
 }
