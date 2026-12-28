@@ -10,9 +10,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"html"
 	"io"
 	"log/slog"
 	"net/http"
+	"net/mail"
+	"net/smtp"
 	"os"
 	"strings"
 	"time"
@@ -76,25 +79,99 @@ func hashResetToken(raw string) string {
 	return hex.EncodeToString(sum[:])
 }
 
+func sanitizeHeaderValue(v string) string {
+	v = strings.ReplaceAll(v, "\r", "")
+	v = strings.ReplaceAll(v, "\n", "")
+	return strings.TrimSpace(v)
+}
+
 func (s *Service) dispatchResetEmail(ctx context.Context, toEmail, displayName, rawToken string) {
-	apiKey := strings.TrimSpace(os.Getenv("RESEND_API_KEY"))
 	baseURL := strings.TrimRight(strings.TrimSpace(os.Getenv("FRONTEND_BASE_URL")), "/")
 	if baseURL == "" {
 		baseURL = "http://localhost:5173"
 	}
 	resetURL := fmt.Sprintf("%s/auth?mode=reset&token=%s", baseURL, rawToken)
+	safeName := html.EscapeString(strings.TrimSpace(displayName))
+	if safeName == "" {
+		safeName = "Pengguna FinTrack"
+	}
+	htmlBody := fmt.Sprintf(
+		`<div style="font-family:system-ui,-apple-system,sans-serif;max-width:520px;margin:0 auto;color:#132a23;line-height:1.6">
+  <h2 style="color:#059669;margin-bottom:8px">Reset Password FinTrack</h2>
+  <p>Halo <strong>%s</strong>,</p>
+  <p>Kami menerima permintaan untuk mengatur ulang password akun FinTrack Anda. Klik tombol di bawah ini (tautan berlaku selama 30 menit):</p>
+  <p style="margin:24px 0"><a href="%s" style="background:#059669;color:#ffffff;padding:12px 20px;border-radius:12px;text-decoration:none;font-weight:600;display:inline-block">Atur Ulang Password</a></p>
+  <p style="font-size:12px;color:#5b736b">Jika tombol tidak berfungsi, salin tautan ini ke browser Anda:<br/>%s</p>
+  <p style="font-size:12px;color:#5b736b">Jika Anda tidak merasa meminta reset password, abaikan email ini.</p>
+</div>`,
+		safeName, resetURL, resetURL,
+	)
 
-	if apiKey == "" {
-		// In non-production without Resend configured, log info without failing.
-		if os.Getenv("APP_ENV") != "production" {
-			s.logger.Info("password reset link generated (no RESEND_API_KEY configured)",
-				slog.String("email", toEmail),
-				slog.String("reset_url", resetURL),
-			)
-		}
+	// 1. Prefer SMTP (e.g. Gmail SMTP) when configured
+	smtpHost := strings.TrimSpace(os.Getenv("SMTP_HOST"))
+	smtpUser := strings.TrimSpace(os.Getenv("SMTP_USER"))
+	smtpPass := strings.TrimSpace(os.Getenv("SMTP_PASS"))
+	if smtpHost != "" && smtpUser != "" && smtpPass != "" {
+		s.sendViaSMTP(smtpHost, smtpUser, smtpPass, toEmail, htmlBody)
 		return
 	}
 
+	// 2. Fallback to Resend HTTP API when configured
+	apiKey := strings.TrimSpace(os.Getenv("RESEND_API_KEY"))
+	if apiKey != "" {
+		s.sendViaResend(ctx, apiKey, toEmail, htmlBody)
+		return
+	}
+
+	// 3. Non-production local dev fallback: log reset link to terminal
+	if os.Getenv("APP_ENV") != "production" {
+		s.logger.Info("password reset link generated (no SMTP or RESEND configured)",
+			slog.String("email", toEmail),
+			slog.String("reset_url", resetURL),
+		)
+	}
+}
+
+func (s *Service) sendViaSMTP(host, user, pass, toEmail, htmlBody string) {
+	port := strings.TrimSpace(os.Getenv("SMTP_PORT"))
+	if port == "" {
+		port = "587"
+	}
+
+	fromHeader := sanitizeHeaderValue(os.Getenv("MAIL_FROM"))
+	if fromHeader == "" {
+		fromHeader = fmt.Sprintf("FinTrack <%s>", sanitizeHeaderValue(user))
+	}
+	envelopeFrom := sanitizeHeaderValue(user)
+	if parsed, err := mail.ParseAddress(fromHeader); err == nil && parsed.Address != "" {
+		envelopeFrom = parsed.Address
+	}
+
+	cleanTo := sanitizeHeaderValue(toEmail)
+	msg := strings.Join([]string{
+		"From: " + fromHeader,
+		"To: " + cleanTo,
+		"Subject: Reset Password FinTrack",
+		"MIME-Version: 1.0",
+		`Content-Type: text/html; charset="UTF-8"`,
+		"",
+		htmlBody,
+	}, "\r\n")
+
+	auth := smtp.PlainAuth("", user, pass, host)
+	if err := smtp.SendMail(host+":"+port, auth, envelopeFrom, []string{cleanTo}, []byte(msg)); err != nil {
+		s.logger.Error("failed sending password reset email via SMTP",
+			slog.String("smtp_host", host),
+			slog.String("smtp_port", port),
+			slog.Any("error", err),
+		)
+		return
+	}
+
+	s.logger.Info("password reset email dispatched via SMTP", slog.String("email", cleanTo))
+}
+
+func (s *Service) sendViaResend(ctx context.Context, apiKey, toEmail, htmlBody string) {
 	from := strings.TrimSpace(os.Getenv("MAIL_FROM"))
 	if from == "" {
 		from = "FinTrack <onboarding@resend.dev>"
@@ -104,10 +181,7 @@ func (s *Service) dispatchResetEmail(ctx context.Context, toEmail, displayName, 
 		"from":    from,
 		"to":      []string{toEmail},
 		"subject": "Reset Password FinTrack",
-		"html": fmt.Sprintf(
-			"<p>Halo %s,</p><p>Klik tautan berikut untuk mengatur ulang password FinTrack Anda (berlaku 30 menit):</p><p><a href=\"%s\">Reset Password</a></p><p>Jika Anda tidak meminta reset password, abaikan email ini.</p>",
-			displayName, resetURL,
-		),
+		"html":    htmlBody,
 	})
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, "https://api.resend.com/emails", bytes.NewReader(bodyBytes))
