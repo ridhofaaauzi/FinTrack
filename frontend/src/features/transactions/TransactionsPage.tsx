@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Download, History, Pencil, Plus, RotateCcw, SlidersHorizontal, Trash2, Upload, X } from 'lucide-react';
 import { ConfirmDialog } from '@/components/feedback/ConfirmDialog';
+import { TransactionsSkeleton } from '@/components/feedback/PageSkeleton';
 import { useToast } from '@/components/feedback/ToastContext';
 import { CurrencyInput } from '@/components/ui/CurrencyInput';
 import { apiRequest, ApiError } from '@/lib/api-client';
@@ -599,7 +600,7 @@ export function TransactionsPage() {
         </div>
 
         {isLoading ? (
-          <p className="py-8 text-center text-sm text-slate-500">Memuat transaksi...</p>
+          <TransactionsSkeleton />
         ) : !txData || txData.items.length === 0 ? (
           <p className="py-8 text-center text-sm text-slate-500">Belum ada transaksi ditemukan.</p>
         ) : (

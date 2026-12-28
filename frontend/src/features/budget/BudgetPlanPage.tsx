@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { AlertTriangle, CheckCircle2, Plus, Trash2 } from 'lucide-react';
-import { PageCardsSkeleton } from '@/components/feedback/PageSkeleton';
+import { BudgetSkeleton } from '@/components/feedback/PageSkeleton';
 import { CurrencyInput } from '@/components/ui/CurrencyInput';
 import { apiRequest, ApiError } from '@/lib/api-client';
 import { formatIDR } from '@/lib/money';
@@ -80,7 +80,7 @@ export function BudgetPlanPage() {
   });
 
   if (isPending || (isFetching && !data)) {
-    return <PageCardsSkeleton cards={4} />;
+    return <BudgetSkeleton />;
   }
 
   if (error) {

@@ -12,6 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import { ConfirmDialog } from '@/components/feedback/ConfirmDialog';
+import { ListSkeleton } from '@/components/feedback/PageSkeleton';
 import { useToast } from '@/components/feedback/ToastContext';
 import { apiRequest, ApiError } from '@/lib/api-client';
 import { formatIDR } from '@/lib/money';
@@ -260,9 +261,7 @@ export function RecurringPage() {
 
       {/* Templates List */}
       {isLoading ? (
-        <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500">
-          Memuat template transaksi rutin...
-        </div>
+        <ListSkeleton cards={2} />
       ) : templates.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center">
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600">
