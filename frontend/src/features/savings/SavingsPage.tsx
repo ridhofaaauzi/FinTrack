@@ -16,6 +16,7 @@ import {
 import { ConfirmDialog } from '@/components/feedback/ConfirmDialog';
 import { SavingsSkeleton } from '@/components/feedback/PageSkeleton';
 import { useToast } from '@/components/feedback/ToastContext';
+import { CurrencyInput } from '@/components/ui/CurrencyInput';
 import { apiRequest, ApiError } from '@/lib/api-client';
 import { formatIDR } from '@/lib/money';
 import { queryKeys } from '@/lib/query-keys';
@@ -608,15 +609,12 @@ export function SavingsPage() {
                 <label className="block text-xs font-semibold text-slate-700">
                   Target Nominal (IDR)
                 </label>
-                <input
-                  type="number"
+                <CurrencyInput
                   required
-                  min={1}
-                  step={1}
                   value={createTarget}
-                  onChange={(e) => setCreateTarget(e.target.value)}
-                  placeholder="10000000"
-                  className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                  onValueChange={setCreateTarget}
+                  placeholder="10.000.000"
+                  className="mt-1 w-full rounded-xl border border-slate-300 pr-3.5 py-2 text-sm focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
                 />
               </div>
 
@@ -712,16 +710,12 @@ export function SavingsPage() {
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700">Nominal (IDR)</label>
-                <input
-                  type="number"
+                <CurrencyInput
                   required
-                  min={1}
-                  max={contribType === 'withdrawal' ? contribGoal.collected_amount : undefined}
-                  step={1}
                   value={contribAmount}
-                  onChange={(e) => setContribAmount(e.target.value)}
-                  placeholder="500000"
-                  className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                  onValueChange={setContribAmount}
+                  placeholder="500.000"
+                  className="mt-1 w-full rounded-xl border border-slate-300 pr-3.5 py-2 text-sm focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
                 />
               </div>
 
@@ -864,28 +858,22 @@ export function SavingsPage() {
                   <label className="block text-xs font-semibold text-slate-700">
                     Target Nominal (IDR)
                   </label>
-                  <input
-                    type="number"
+                  <CurrencyInput
                     required
-                    min={1}
-                    step={1}
                     value={editTarget}
-                    onChange={(e) => setEditTarget(e.target.value)}
-                    className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                    onValueChange={setEditTarget}
+                    className="mt-1 w-full rounded-xl border border-slate-300 pr-3 py-2 text-sm focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
                   />
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-700">
                     Estimasi Nilai (IDR)
                   </label>
-                  <input
-                    type="number"
-                    min={0}
-                    step={1}
+                  <CurrencyInput
                     value={editEstimated}
-                    onChange={(e) => setEditEstimated(e.target.value)}
-                    placeholder="Opsional (nilai pasar)"
-                    className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                    onValueChange={setEditEstimated}
+                    placeholder="Opsional"
+                    className="mt-1 w-full rounded-xl border border-slate-300 pr-3 py-2 text-sm focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
                   />
                 </div>
               </div>

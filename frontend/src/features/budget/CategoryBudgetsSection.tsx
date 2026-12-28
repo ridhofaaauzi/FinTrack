@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, CheckCircle2, Plus, ShieldAlert, Trash2 } from 'lucide-react';
 import { useToast } from '@/components/feedback/ToastContext';
+import { CurrencyInput } from '@/components/ui/CurrencyInput';
 import { apiRequest, ApiError } from '@/lib/api-client';
 import { formatIDR } from '@/lib/money';
 import { queryKeys } from '@/lib/query-keys';
@@ -238,21 +239,20 @@ export function CategoryBudgetsSection({
                       ))}
                   </select>
 
-                  <input
-                    aria-label="Batas nominal kategori"
-                    type="number"
-                    required
-                    min={1}
-                    step={1}
-                    placeholder="Batas (IDR)"
-                    value={row.limit_amount}
-                    onChange={(e) => {
-                      const next = [...rows];
-                      next[idx] = { ...row, limit_amount: e.target.value };
-                      setRows(next);
-                    }}
-                    className="col-span-4 rounded-xl border border-slate-300 px-3 py-2 text-xs sm:col-span-4"
-                  />
+                  <div className="col-span-4 sm:col-span-4">
+                    <CurrencyInput
+                      aria-label="Batas nominal kategori"
+                      required
+                      placeholder="1.500.000"
+                      value={row.limit_amount}
+                      onValueChange={(val) => {
+                        const next = [...rows];
+                        next[idx] = { ...row, limit_amount: val };
+                        setRows(next);
+                      }}
+                      className="w-full rounded-xl border border-slate-300 pr-2.5 py-2 text-xs"
+                    />
+                  </div>
 
                   <div className="col-span-2 flex items-center gap-1">
                     <input

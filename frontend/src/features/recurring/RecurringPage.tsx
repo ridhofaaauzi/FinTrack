@@ -14,6 +14,7 @@ import {
 import { ConfirmDialog } from '@/components/feedback/ConfirmDialog';
 import { ListSkeleton } from '@/components/feedback/PageSkeleton';
 import { useToast } from '@/components/feedback/ToastContext';
+import { CurrencyInput } from '@/components/ui/CurrencyInput';
 import { apiRequest, ApiError } from '@/lib/api-client';
 import { formatIDR } from '@/lib/money';
 import { queryKeys } from '@/lib/query-keys';
@@ -485,15 +486,12 @@ export function RecurringPage() {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700">Nominal (IDR)</label>
-                  <input
-                    type="number"
+                  <CurrencyInput
                     required
-                    min={1}
-                    step={1}
                     value={amount}
-                    onChange={(e) => setAmount(e.target.value)}
-                    placeholder="1200000"
-                    className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                    onValueChange={setAmount}
+                    placeholder="1.200.000"
+                    className="mt-1 w-full rounded-xl border border-slate-300 pr-3 py-2 text-sm focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
                   />
                 </div>
                 <div>
