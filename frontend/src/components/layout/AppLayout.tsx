@@ -55,7 +55,7 @@ export function AppLayout() {
   return (
     <div className="min-h-screen bg-slate-50 lg:flex">
       {/* Desktop Sidebar */}
-      <aside className="hidden w-64 shrink-0 flex-col border-r border-slate-200 bg-white lg:flex">
+      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-slate-200 bg-white lg:flex">
         <div className="flex items-center justify-between border-b border-slate-100 px-6 py-5">
           <div className="flex items-center gap-3">
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-600 text-white">
@@ -69,7 +69,7 @@ export function AppLayout() {
           <NotificationBell align="left" />
         </div>
 
-        <nav className="flex-1 space-y-1 p-4" aria-label="Navigasi utama">
+        <nav className="flex-1 space-y-1 overflow-y-auto p-4" aria-label="Navigasi utama">
           {allNavItems.map((item) => {
             const Icon = item.icon;
             return (
