@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { CheckCircle2, KeyRound } from 'lucide-react';
 import { useToast } from '@/components/feedback/ToastContext';
+import { CurrencyInput } from '@/components/ui/CurrencyInput';
 import { useAuth } from '@/features/auth/AuthContext';
 import { apiRequest, ApiError } from '@/lib/api-client';
 import { formatIDR } from '@/lib/money';
@@ -202,14 +203,12 @@ export function OnboardingPage() {
             <label htmlFor="opening-balance" className="block text-sm font-medium text-slate-700">
               Saldo Kas Awal (IDR)
             </label>
-            <input
+            <CurrencyInput
               id="opening-balance"
-              type="number"
-              min={0}
-              step={1}
               value={openingBalance}
-              onChange={(e) => setOpeningBalance(e.target.value)}
-              className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+              onValueChange={setOpeningBalance}
+              placeholder="4.500.000"
+              className="mt-1 w-full rounded-xl border border-slate-300 pr-3.5 py-2.5 text-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
             />
             <p className="mt-1 text-xs text-slate-500">
               Preview: {formatIDR(Number(openingBalance || 0))}

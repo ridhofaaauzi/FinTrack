@@ -780,15 +780,12 @@ export function TransactionsPage() {
                 <label htmlFor="edit-amount" className="block text-xs font-medium text-slate-700">
                   Nominal (IDR)
                 </label>
-                <input
+                <CurrencyInput
                   id="edit-amount"
-                  type="number"
-                  min={1}
-                  step={1}
                   required
                   value={editAmount}
-                  onChange={(e) => setEditAmount(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
+                  onValueChange={setEditAmount}
+                  className="mt-1 w-full rounded-xl border border-slate-300 pr-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
                 />
               </div>
 

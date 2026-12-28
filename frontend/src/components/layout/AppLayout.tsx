@@ -3,6 +3,7 @@ import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import {
   ArrowLeftRight,
   BarChart3,
+  Download,
   Landmark,
   LayoutDashboard,
   LogOut,
@@ -15,6 +16,7 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from '@/features/auth/AuthContext';
+import { usePwaInstall } from '@/hooks/usePwaInstall';
 import { NotificationBell } from './NotificationBell';
 
 const primaryNavItems = [
@@ -35,6 +37,7 @@ const allNavItems = [...primaryNavItems, ...secondaryNavItems];
 
 export function AppLayout() {
   const { user, logout } = useAuth();
+  const { canInstall, install } = usePwaInstall();
   const location = useLocation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -90,6 +93,17 @@ export function AppLayout() {
             );
           })}
         </nav>
+
+        {canInstall && (
+          <button
+            type="button"
+            onClick={() => void install()}
+            className="mt-3 flex w-full shrink-0 items-center justify-center gap-2 rounded-2xl border border-emerald-200 bg-[#E6F7EF] px-3.5 py-2 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-100"
+          >
+            <Download className="h-3.5 w-3.5" />
+            Install FinTrack
+          </button>
+        )}
 
         <div className="mt-4 shrink-0 border-t border-[#DCEBE4]/80 pt-4">
           <div className="mb-2 px-2">
@@ -180,7 +194,17 @@ export function AppLayout() {
                 })}
               </nav>
 
-              <div className="border-t border-[#DCEBE4]/80 p-4">
+              <div className="space-y-2 border-t border-[#DCEBE4]/80 p-4">
+                {canInstall && (
+                  <button
+                    type="button"
+                    onClick={() => void install()}
+                    className="flex w-full items-center justify-center gap-2 rounded-2xl border border-emerald-200 bg-[#E6F7EF] px-4 py-2.5 text-sm font-semibold text-emerald-800 transition hover:bg-emerald-100"
+                  >
+                    <Download className="h-4 w-4" />
+                    Install FinTrack
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => void logout()}

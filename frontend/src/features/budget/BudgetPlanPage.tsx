@@ -237,19 +237,18 @@ export function BudgetPlanPage() {
                   }}
                   className="col-span-4 rounded-xl border border-slate-300 px-3 py-2 text-xs sm:col-span-5"
                 />
-                <input
-                  aria-label="Nominal alokasi"
-                  type="number"
-                  min={0}
-                  step={1}
-                  value={row.amount}
-                  onChange={(e) => {
-                    const next = [...rows];
-                    next[idx] = { ...row, amount: e.target.value };
-                    setRows(next);
-                  }}
-                  className="col-span-3 rounded-xl border border-slate-300 px-3 py-2 text-xs"
-                />
+                <div className="col-span-3">
+                  <CurrencyInput
+                    aria-label="Nominal alokasi"
+                    value={row.amount}
+                    onValueChange={(val) => {
+                      const next = [...rows];
+                      next[idx] = { ...row, amount: val };
+                      setRows(next);
+                    }}
+                    className="w-full rounded-xl border border-slate-300 pr-2.5 py-2 text-xs"
+                  />
+                </div>
                 <button
                   type="button"
                   aria-label="Hapus alokasi"
