@@ -175,8 +175,8 @@ export function AuthPage() {
                 type="email"
                 autoComplete="email"
                 {...loginForm.register('email')}
-                className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
-                placeholder="budi@example.com"
+                className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                placeholder="nama@email.com"
               />
               {loginForm.formState.errors.email && (
                 <p className="mt-1 text-xs text-rose-600">{loginForm.formState.errors.email.message}</p>
@@ -201,7 +201,8 @@ export function AuthPage() {
                 type="password"
                 autoComplete="current-password"
                 {...loginForm.register('password')}
-                className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                placeholder="Masukkan password Anda"
+                className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
               />
               {loginForm.formState.errors.password && (
                 <p className="mt-1 text-xs text-rose-600">{loginForm.formState.errors.password.message}</p>
@@ -229,8 +230,8 @@ export function AuthPage() {
                 type="text"
                 autoComplete="name"
                 {...registerForm.register('displayName')}
-                className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
-                placeholder="Budi Santoso"
+                className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                placeholder="Masukkan nama lengkap Anda"
               />
               {registerForm.formState.errors.displayName && (
                 <p className="mt-1 text-xs text-rose-600">{registerForm.formState.errors.displayName.message}</p>
@@ -246,8 +247,8 @@ export function AuthPage() {
                 type="email"
                 autoComplete="email"
                 {...registerForm.register('email')}
-                className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
-                placeholder="budi@example.com"
+                className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                placeholder="nama@email.com"
               />
               {registerForm.formState.errors.email && (
                 <p className="mt-1 text-xs text-rose-600">{registerForm.formState.errors.email.message}</p>
@@ -263,7 +264,8 @@ export function AuthPage() {
                 type="password"
                 autoComplete="new-password"
                 {...registerForm.register('password')}
-                className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                placeholder="Minimal 8 karakter (huruf & angka)"
+                className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
               />
               {registerForm.formState.errors.password && (
                 <p className="mt-1 text-xs text-rose-600">{registerForm.formState.errors.password.message}</p>
@@ -297,8 +299,8 @@ export function AuthPage() {
                 type="email"
                 autoComplete="email"
                 {...forgotForm.register('email')}
-                className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
-                placeholder="budi@example.com"
+                className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                placeholder="Masukkan email terdaftar Anda"
               />
               {forgotForm.formState.errors.email && (
                 <p className="mt-1 text-xs text-rose-600">{forgotForm.formState.errors.email.message}</p>
@@ -346,7 +348,8 @@ export function AuthPage() {
                 id="reset-token"
                 type="text"
                 {...resetForm.register('token')}
-                className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                placeholder="Tempel token reset dari email Anda"
+                className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
               />
               {resetForm.formState.errors.token && (
                 <p className="mt-1 text-xs text-rose-600">{resetForm.formState.errors.token.message}</p>
@@ -361,7 +364,8 @@ export function AuthPage() {
                 type="password"
                 autoComplete="new-password"
                 {...resetForm.register('newPassword')}
-                className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                placeholder="Buat password baru (min. 8 karakter)"
+                className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
               />
               {resetForm.formState.errors.newPassword && (
                 <p className="mt-1 text-xs text-rose-600">{resetForm.formState.errors.newPassword.message}</p>
