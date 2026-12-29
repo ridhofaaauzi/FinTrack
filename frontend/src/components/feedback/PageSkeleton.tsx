@@ -5,7 +5,7 @@ function Bone({ className = '' }: { className?: string }) {
   return <div className={`shimmer rounded-xl ${className}`} />;
 }
 
-function ColdStartNotice() {
+export function ColdStartNotice() {
   const [slow, setSlow] = useState(false);
 
   useEffect(() => {
