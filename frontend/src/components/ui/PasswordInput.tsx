@@ -6,6 +6,60 @@ export interface PasswordInputProps
   wrapperClassName?: string;
 }
 
+export interface PasswordStrength {
+  score: 0 | 1 | 2 | 3 | 4;
+  label: string;
+  barColor: string;
+  textColor: string;
+}
+
+export function evaluatePasswordStrength(password: string): PasswordStrength {
+  if (!password) {
+    return { score: 0, label: '', barColor: 'bg-slate-200', textColor: 'text-slate-500' };
+  }
+
+  let points = 0;
+  if (password.length >= 8) points += 1;
+  if (password.length >= 12) points += 1;
+  if (/[a-z]/.test(password) && /[A-Z]/.test(password)) points += 1;
+  if (/\d/.test(password)) points += 1;
+  if (/[^A-Za-z0-9]/.test(password)) points += 1;
+
+  if (password.length < 8 || points <= 1) {
+    return { score: 1, label: 'Lemah', barColor: 'bg-rose-500', textColor: 'text-rose-600' };
+  }
+  if (points === 2) {
+    return { score: 2, label: 'Cukup', barColor: 'bg-amber-500', textColor: 'text-amber-600' };
+  }
+  if (points === 3) {
+    return { score: 3, label: 'Bagus', barColor: 'bg-teal-500', textColor: 'text-teal-700' };
+  }
+  return { score: 4, label: 'Kuat', barColor: 'bg-emerald-600', textColor: 'text-emerald-700' };
+}
+
+export function PasswordStrengthMeter({ password }: { password: string }) {
+  if (!password) return null;
+  const strength = evaluatePasswordStrength(password);
+
+  return (
+    <div className="mt-2 space-y-1" aria-live="polite">
+      <div className="grid grid-cols-4 gap-1.5">
+        {[1, 2, 3, 4].map((level) => (
+          <div
+            key={level}
+            className={`h-1.5 rounded-full transition-colors ${
+              level <= strength.score ? strength.barColor : 'bg-slate-200'
+            }`}
+          />
+        ))}
+      </div>
+      <p className={`text-[11px] font-medium ${strength.textColor}`}>
+        Kekuatan password: {strength.label}
+      </p>
+    </div>
+  );
+}
+
 /**
  * Accessible password input with show/hide visibility toggle.
  * Compatible with both controlled inputs and react-hook-form refs.
@@ -38,5 +92,5 @@ export const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(
         </button>
       </div>
     );
-  }
+  },
 );

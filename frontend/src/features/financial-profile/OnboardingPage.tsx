@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { CheckCircle2, KeyRound } from 'lucide-react';
 import { useToast } from '@/components/feedback/ToastContext';
 import { CurrencyInput } from '@/components/ui/CurrencyInput';
-import { PasswordInput } from '@/components/ui/PasswordInput';
+import { PasswordInput, PasswordStrengthMeter } from '@/components/ui/PasswordInput';
 import { useAuth } from '@/features/auth/AuthContext';
 import { apiRequest, ApiError } from '@/lib/api-client';
 import { formatIDR } from '@/lib/money';
@@ -36,6 +36,8 @@ export function OnboardingPage() {
   const [email, setEmail] = useState(user?.email ?? '');
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
+  const [confirmNewPassword, setConfirmNewPassword] = useState('');
+  const [passwordError, setPasswordError] = useState<string | null>(null);
 
   useEffect(() => {
     if (user) {
@@ -106,6 +108,8 @@ export function OnboardingPage() {
       setUserProfile(res.user);
       setCurrentPassword('');
       setNewPassword('');
+      setConfirmNewPassword('');
+      setPasswordError(null);
       toast.success(
         changedPass
           ? 'Profil & password diperbarui. Sesi di perangkat lain telah dicabut.'
@@ -250,6 +254,11 @@ export function OnboardingPage() {
       <form
         onSubmit={(e) => {
           e.preventDefault();
+          if (newPassword.trim() && newPassword !== confirmNewPassword) {
+            setPasswordError('Konfirmasi password baru tidak cocok.');
+            return;
+          }
+          setPasswordError(null);
           accountMutation.mutate();
         }}
         className="space-y-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-xs"
@@ -315,11 +324,39 @@ export function OnboardingPage() {
               autoComplete="new-password"
               minLength={8}
               value={newPassword}
-              onChange={(e) => setNewPassword(e.target.value)}
+              onChange={(e) => {
+                setNewPassword(e.target.value);
+                if (passwordError) setPasswordError(null);
+              }}
               placeholder="Kosongkan jika tidak diubah"
               className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-emerald-500 focus:outline-none"
             />
+            <PasswordStrengthMeter password={newPassword} />
           </div>
+
+          {newPassword.length > 0 && (
+            <div className="sm:col-span-2">
+              <label htmlFor="confirm-new-pass" className="block text-sm font-medium text-slate-700">
+                Konfirmasi Password Baru
+              </label>
+              <PasswordInput
+                id="confirm-new-pass"
+                autoComplete="new-password"
+                required
+                minLength={8}
+                value={confirmNewPassword}
+                onChange={(e) => {
+                  setConfirmNewPassword(e.target.value);
+                  if (passwordError) setPasswordError(null);
+                }}
+                placeholder="Ulangi password baru Anda"
+                className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-emerald-500 focus:outline-none"
+              />
+              {passwordError && (
+                <p className="mt-1 text-xs text-rose-600">{passwordError}</p>
+              )}
+            </div>
+          )}
         </div>
 
         <div className="flex items-center justify-end border-t border-slate-100 pt-4">

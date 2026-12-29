@@ -4,7 +4,8 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { CheckCircle2, Wallet } from 'lucide-react';
-import { PasswordInput } from '@/components/ui/PasswordInput';
+import { ColdStartNotice } from '@/components/feedback/PageSkeleton';
+import { PasswordInput, PasswordStrengthMeter } from '@/components/ui/PasswordInput';
 import { useAuth } from '@/features/auth/AuthContext';
 import { apiRequest, ApiError } from '@/lib/api-client';
 
@@ -13,20 +14,32 @@ const loginSchema = z.object({
   password: z.string().min(1, 'Password wajib diisi'),
 });
 
-const registerSchema = z.object({
-  displayName: z.string().min(2, 'Nama minimal 2 karakter').max(120),
-  email: z.string().email('Masukkan alamat email yang valid'),
-  password: z.string().min(8, 'Password minimal 8 karakter').max(128),
-});
+const registerSchema = z
+  .object({
+    displayName: z.string().min(2, 'Nama minimal 2 karakter').max(120),
+    email: z.string().email('Masukkan alamat email yang valid'),
+    password: z.string().min(8, 'Password minimal 8 karakter').max(128),
+    confirmPassword: z.string().min(1, 'Konfirmasi password wajib diisi'),
+  })
+  .refine((data) => data.password === data.confirmPassword, {
+    message: 'Konfirmasi password tidak cocok',
+    path: ['confirmPassword'],
+  });
 
 const forgotSchema = z.object({
   email: z.string().email('Masukkan alamat email yang valid'),
 });
 
-const resetSchema = z.object({
-  token: z.string().min(16, 'Token reset tidak valid'),
-  newPassword: z.string().min(8, 'Password baru minimal 8 karakter').max(128),
-});
+const resetSchema = z
+  .object({
+    token: z.string().min(16, 'Token reset tidak valid'),
+    newPassword: z.string().min(8, 'Password baru minimal 8 karakter').max(128),
+    confirmNewPassword: z.string().min(1, 'Konfirmasi password baru wajib diisi'),
+  })
+  .refine((data) => data.newPassword === data.confirmNewPassword, {
+    message: 'Konfirmasi password tidak cocok',
+    path: ['confirmNewPassword'],
+  });
 
 type LoginForm = z.infer<typeof loginSchema>;
 type RegisterForm = z.infer<typeof registerSchema>;
@@ -52,8 +65,14 @@ export function AuthPage() {
   const forgotForm = useForm<ForgotForm>({ resolver: zodResolver(forgotSchema) });
   const resetForm = useForm<ResetForm>({
     resolver: zodResolver(resetSchema),
-    defaultValues: { token: searchParams.get('token') ?? '', newPassword: '' },
+    defaultValues: { token: searchParams.get('token') ?? '', newPassword: '', confirmNewPassword: '' },
   });
+
+  const isAuthSubmitting =
+    loginForm.formState.isSubmitting ||
+    registerForm.formState.isSubmitting ||
+    forgotForm.formState.isSubmitting ||
+    resetForm.formState.isSubmitting;
 
   const switchMode = (next: 'login' | 'register' | 'forgot' | 'reset') => {
     setMode(next);
@@ -165,6 +184,12 @@ export function AuthPage() {
           </div>
         )}
 
+        {isAuthSubmitting && (
+          <div className="mt-4">
+            <ColdStartNotice />
+          </div>
+        )}
+
         {mode === 'login' && (
           <form onSubmit={loginForm.handleSubmit(onLogin)} className="mt-6 space-y-4">
             <div>
@@ -266,8 +291,27 @@ export function AuthPage() {
                 placeholder="Minimal 8 karakter (huruf & angka)"
                 className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
               />
+              <PasswordStrengthMeter password={registerForm.watch('password') ?? ''} />
               {registerForm.formState.errors.password && (
                 <p className="mt-1 text-xs text-rose-600">{registerForm.formState.errors.password.message}</p>
+              )}
+            </div>
+
+            <div>
+              <label htmlFor="reg-confirm-password" className="block text-sm font-medium text-slate-700">
+                Konfirmasi Password
+              </label>
+              <PasswordInput
+                id="reg-confirm-password"
+                autoComplete="new-password"
+                {...registerForm.register('confirmPassword')}
+                placeholder="Ulangi password Anda"
+                className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+              />
+              {registerForm.formState.errors.confirmPassword && (
+                <p className="mt-1 text-xs text-rose-600">
+                  {registerForm.formState.errors.confirmPassword.message}
+                </p>
               )}
             </div>
 
@@ -365,8 +409,26 @@ export function AuthPage() {
                 placeholder="Buat password baru (min. 8 karakter)"
                 className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
               />
+              <PasswordStrengthMeter password={resetForm.watch('newPassword') ?? ''} />
               {resetForm.formState.errors.newPassword && (
                 <p className="mt-1 text-xs text-rose-600">{resetForm.formState.errors.newPassword.message}</p>
+              )}
+            </div>
+            <div>
+              <label htmlFor="reset-confirm-password" className="block text-sm font-medium text-slate-700">
+                Konfirmasi Password Baru
+              </label>
+              <PasswordInput
+                id="reset-confirm-password"
+                autoComplete="new-password"
+                {...resetForm.register('confirmNewPassword')}
+                placeholder="Ulangi password baru Anda"
+                className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+              />
+              {resetForm.formState.errors.confirmNewPassword && (
+                <p className="mt-1 text-xs text-rose-600">
+                  {resetForm.formState.errors.confirmNewPassword.message}
+                </p>
               )}
             </div>
             <button
