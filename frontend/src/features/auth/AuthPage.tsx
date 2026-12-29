@@ -4,6 +4,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { CheckCircle2, Wallet } from 'lucide-react';
+import { PasswordInput } from '@/components/ui/PasswordInput';
 import { useAuth } from '@/features/auth/AuthContext';
 import { apiRequest, ApiError } from '@/lib/api-client';
 
@@ -196,13 +197,12 @@ export function AuthPage() {
                   Lupa password?
                 </button>
               </div>
-              <input
+              <PasswordInput
                 id="login-password"
-                type="password"
                 autoComplete="current-password"
                 {...loginForm.register('password')}
                 placeholder="Masukkan password Anda"
-                className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
               />
               {loginForm.formState.errors.password && (
                 <p className="mt-1 text-xs text-rose-600">{loginForm.formState.errors.password.message}</p>
@@ -259,13 +259,12 @@ export function AuthPage() {
               <label htmlFor="reg-password" className="block text-sm font-medium text-slate-700">
                 Password (min. 8 karakter)
               </label>
-              <input
+              <PasswordInput
                 id="reg-password"
-                type="password"
                 autoComplete="new-password"
                 {...registerForm.register('password')}
                 placeholder="Minimal 8 karakter (huruf & angka)"
-                className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
               />
               {registerForm.formState.errors.password && (
                 <p className="mt-1 text-xs text-rose-600">{registerForm.formState.errors.password.message}</p>
@@ -359,13 +358,12 @@ export function AuthPage() {
               <label htmlFor="reset-new-password" className="block text-sm font-medium text-slate-700">
                 Password Baru (min. 8 karakter)
               </label>
-              <input
+              <PasswordInput
                 id="reset-new-password"
-                type="password"
                 autoComplete="new-password"
                 {...resetForm.register('newPassword')}
                 placeholder="Buat password baru (min. 8 karakter)"
-                className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
               />
               {resetForm.formState.errors.newPassword && (
                 <p className="mt-1 text-xs text-rose-600">{resetForm.formState.errors.newPassword.message}</p>
