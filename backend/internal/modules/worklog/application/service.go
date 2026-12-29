@@ -1,0 +1,226 @@
+package application
+
+import (
+	"context"
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/google/uuid"
+
+	budgetDomain "fintrack/backend/internal/modules/budget/domain"
+	"fintrack/backend/internal/modules/worklog/domain"
+	"fintrack/backend/internal/modules/worklog/infrastructure"
+	"fintrack/backend/internal/platform/clock"
+)
+
+type Repository interface {
+	GetProfileWageConfig(ctx context.Context, userID uuid.UUID) (infrastructure.ProfileWageConfig, error)
+	FindPeriodByID(ctx context.Context, userID, periodID uuid.UUID) (infrastructure.PeriodRow, error)
+	ListLogsByDateRange(ctx context.Context, userID uuid.UUID, startInclusive, endExclusive time.Time) ([]domain.WorkLog, error)
+	UpsertLog(ctx context.Context, p infrastructure.UpsertLogParams) (domain.WorkLog, error)
+	DeleteLog(ctx context.Context, userID uuid.UUID, workDate time.Time) error
+	FindSettlementByPeriod(ctx context.Context, userID, periodID uuid.UUID) (*domain.Settlement, error)
+	SettlePeriodTx(ctx context.Context, p infrastructure.SettlePeriodParams) (domain.Settlement, error)
+}
+
+type BudgetPeriodResolver interface {
+	GetCurrentPeriod(ctx context.Context, userID uuid.UUID) (budgetDomain.PeriodDetail, error)
+}
+
+type Service struct {
+	repo         Repository
+	budgetPeriod BudgetPeriodResolver
+	clock        clock.Clock
+}
+
+func NewService(repo Repository, budgetPeriod BudgetPeriodResolver, clk clock.Clock) *Service {
+	return &Service{
+		repo:         repo,
+		budgetPeriod: budgetPeriod,
+		clock:        clk,
+	}
+}
+
+func (s *Service) resolvePeriod(ctx context.Context, userID uuid.UUID, periodID *uuid.UUID) (uuid.UUID, time.Time, time.Time, error) {
+	if periodID != nil {
+		row, err := s.repo.FindPeriodByID(ctx, userID, *periodID)
+		if err != nil {
+			return uuid.Nil, time.Time{}, time.Time{}, err
+		}
+		return row.ID, row.StartDate, row.EndDate, nil
+	}
+
+	cur, err := s.budgetPeriod.GetCurrentPeriod(ctx, userID)
+	if err != nil {
+		return uuid.Nil, time.Time{}, time.Time{}, err
+	}
+
+	start, err := time.Parse("2006-01-02", cur.Period.PeriodStart)
+	if err != nil {
+		return uuid.Nil, time.Time{}, time.Time{}, fmt.Errorf("parse period start: %w", err)
+	}
+	end, err := time.Parse("2006-01-02", cur.Period.NextPayday)
+	if err != nil {
+		return uuid.Nil, time.Time{}, time.Time{}, fmt.Errorf("parse period end: %w", err)
+	}
+	return cur.Period.ID, start, end, nil
+}
+
+func (s *Service) GetSummary(ctx context.Context, userID uuid.UUID, periodID *uuid.UUID) (domain.PeriodWorkSummary, error) {
+	cfg, err := s.repo.GetProfileWageConfig(ctx, userID)
+	if err != nil {
+		return domain.PeriodWorkSummary{}, err
+	}
+
+	pID, startDate, endExclusive, err := s.resolvePeriod(ctx, userID, periodID)
+	if err != nil {
+		return domain.PeriodWorkSummary{}, err
+	}
+
+	logs, err := s.repo.ListLogsByDateRange(ctx, userID, startDate, endExclusive)
+	if err != nil {
+		return domain.PeriodWorkSummary{}, err
+	}
+
+	settlement, err := s.repo.FindSettlementByPeriod(ctx, userID, pID)
+	if err != nil {
+		return domain.PeriodWorkSummary{}, err
+	}
+
+	totals := domain.ComputeSummary(logs, cfg.DailyRate, cfg.TargetWorkDays)
+	displayEnd := endExclusive.AddDate(0, 0, -1)
+	if displayEnd.Before(startDate) {
+		displayEnd = startDate
+	}
+
+	return domain.PeriodWorkSummary{
+		PeriodID:           pID,
+		PeriodStart:        startDate.Format("2006-01-02"),
+		PeriodEnd:          displayEnd.Format("2006-01-02"),
+		PayScheme:          cfg.PayScheme,
+		DailyRate:          cfg.DailyRate,
+		OvertimeHourlyRate: cfg.OvertimeHourlyRate,
+		TargetWorkDays:     cfg.TargetWorkDays,
+		Currency:           cfg.CurrencyCode,
+		Totals:             totals,
+		Settlement:         settlement,
+		Logs:               logs,
+	}, nil
+}
+
+type UpsertLogInput struct {
+	WorkDate         string
+	AttendanceStatus string
+	DailyRate        *int64
+	OvertimeMinutes  int
+	OvertimeAmount   *int64
+	Note             *string
+}
+
+func (s *Service) UpsertLog(ctx context.Context, userID uuid.UUID, input UpsertLogInput) (domain.WorkLog, error) {
+	parsedDate, _, err := domain.ParseWorkDate(input.WorkDate)
+	if err != nil {
+		return domain.WorkLog{}, err
+	}
+
+	status, err := domain.NormalizeAttendanceStatus(input.AttendanceStatus)
+	if err != nil {
+		return domain.WorkLog{}, err
+	}
+
+	cfg, err := s.repo.GetProfileWageConfig(ctx, userID)
+	if err != nil {
+		return domain.WorkLog{}, err
+	}
+
+	rateSnapshot := cfg.DailyRate
+	if input.DailyRate != nil {
+		rateSnapshot = *input.DailyRate
+	}
+
+	basePay, err := domain.ComputeBasePay(status, rateSnapshot)
+	if err != nil {
+		return domain.WorkLog{}, err
+	}
+
+	overtimePay, err := domain.ComputeOvertimePay(input.OvertimeMinutes, cfg.OvertimeHourlyRate, input.OvertimeAmount)
+	if err != nil {
+		return domain.WorkLog{}, err
+	}
+
+	var cleanNote *string
+	if input.Note != nil {
+		trimmed := strings.TrimSpace(*input.Note)
+		if trimmed != "" {
+			cleanNote = &trimmed
+		}
+	}
+
+	return s.repo.UpsertLog(ctx, infrastructure.UpsertLogParams{
+		UserID:            userID,
+		WorkDate:          parsedDate,
+		AttendanceStatus:  status,
+		DailyRateSnapshot: rateSnapshot,
+		BasePayAmount:     basePay,
+		OvertimeMinutes:   input.OvertimeMinutes,
+		OvertimeAmount:    overtimePay,
+		Note:              cleanNote,
+	})
+}
+
+func (s *Service) DeleteLog(ctx context.Context, userID uuid.UUID, rawDate string) error {
+	parsedDate, _, err := domain.ParseWorkDate(rawDate)
+	if err != nil {
+		return err
+	}
+	return s.repo.DeleteLog(ctx, userID, parsedDate)
+}
+
+type SettlePeriodInput struct {
+	PeriodID      *uuid.UUID
+	CategoryID    *uuid.UUID
+	SettledAmount *int64
+	Description   string
+}
+
+func (s *Service) SettlePeriod(ctx context.Context, userID uuid.UUID, input SettlePeriodInput) (domain.Settlement, error) {
+	summary, err := s.GetSummary(ctx, userID, input.PeriodID)
+	if err != nil {
+		return domain.Settlement{}, err
+	}
+	if summary.Settlement != nil {
+		return domain.Settlement{}, domain.ErrPeriodAlreadySettled
+	}
+
+	amount := summary.Totals.AccruedTotalPay
+	if input.SettledAmount != nil {
+		amount = *input.SettledAmount
+	}
+	if amount <= 0 {
+		return domain.Settlement{}, domain.ErrInvalidSettleAmount
+	}
+
+	desc := strings.TrimSpace(input.Description)
+	if desc == "" {
+		if summary.Totals.TotalOvertimeMins > 0 {
+			desc = fmt.Sprintf("Gaji %.1f hari kerja + lembur %d menit (%s s/d %s)",
+				summary.Totals.WorkedDays, summary.Totals.TotalOvertimeMins, summary.PeriodStart, summary.PeriodEnd)
+		} else {
+			desc = fmt.Sprintf("Gaji %.1f hari kerja (%s s/d %s)",
+				summary.Totals.WorkedDays, summary.PeriodStart, summary.PeriodEnd)
+		}
+	}
+
+	return s.repo.SettlePeriodTx(ctx, infrastructure.SettlePeriodParams{
+		UserID:           userID,
+		BudgetPeriodID:   summary.PeriodID,
+		CategoryID:       input.CategoryID,
+		WorkedDaysTenths: summary.Totals.WorkedDaysTenths,
+		TotalBasePay:     summary.Totals.AccruedBasePay,
+		TotalOvertimePay: summary.Totals.AccruedOvertimePay,
+		SettledAmount:    amount,
+		Description:      desc,
+		OccurredAt:       s.clock.Now(),
+	})
+}

@@ -139,6 +139,13 @@ func (a *App) newRouter() http.Handler {
 				nt.Post("/read-all", a.notifHandler.MarkAllRead)
 				nt.Patch("/{id}/read", a.notifHandler.MarkRead)
 			})
+
+			protected.Route("/work-logs", func(wl chi.Router) {
+				wl.Get("/summary", a.worklogHandler.GetSummary)
+				wl.Put("/{date}", a.worklogHandler.UpsertLog)
+				wl.Delete("/{date}", a.worklogHandler.DeleteLog)
+				wl.Post("/settle", a.worklogHandler.SettlePeriod)
+			})
 		})
 	})
 

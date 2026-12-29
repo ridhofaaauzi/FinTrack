@@ -28,7 +28,8 @@ func (r *Repository) FindByUserID(ctx context.Context, userID uuid.UUID) (domain
 
 	err := r.db.QueryRow(ctx, `
 		SELECT id, user_id, trim(currency_code), timezone, payday_day, next_payday_override,
-		       opening_balance, setup_completed_at, created_at, updated_at
+		       opening_balance, pay_scheme, daily_rate, overtime_hourly_rate, target_work_days,
+		       setup_completed_at, created_at, updated_at
 		FROM financial_profiles
 		WHERE user_id = $1
 	`, userID).Scan(
@@ -39,6 +40,10 @@ func (r *Repository) FindByUserID(ctx context.Context, userID uuid.UUID) (domain
 		&p.PaydayDay,
 		&nextOverride,
 		&p.OpeningBalance,
+		&p.PayScheme,
+		&p.DailyRate,
+		&p.OvertimeHourlyRate,
+		&p.TargetWorkDays,
 		&setupCompleted,
 		&p.CreatedAt,
 		&p.UpdatedAt,
@@ -62,6 +67,10 @@ type UpdateParams struct {
 	PaydayDay          *int16
 	NextPaydayOverride *time.Time
 	OpeningBalance     int64
+	PayScheme          string
+	DailyRate          int64
+	OvertimeHourlyRate int64
+	TargetWorkDays     int16
 	SetupCompletedAt   *time.Time
 }
 
@@ -77,11 +86,16 @@ func (r *Repository) UpdateByUserID(ctx context.Context, params UpdateParams) (d
 		    payday_day = $4,
 		    next_payday_override = $5,
 		    opening_balance = $6,
-		    setup_completed_at = COALESCE(setup_completed_at, $7),
+		    pay_scheme = $7,
+		    daily_rate = $8,
+		    overtime_hourly_rate = $9,
+		    target_work_days = $10,
+		    setup_completed_at = COALESCE(setup_completed_at, $11),
 		    updated_at = now()
 		WHERE user_id = $1
 		RETURNING id, user_id, trim(currency_code), timezone, payday_day, next_payday_override,
-		          opening_balance, setup_completed_at, created_at, updated_at
+		          opening_balance, pay_scheme, daily_rate, overtime_hourly_rate, target_work_days,
+		          setup_completed_at, created_at, updated_at
 	`,
 		params.UserID,
 		params.CurrencyCode,
@@ -89,6 +103,10 @@ func (r *Repository) UpdateByUserID(ctx context.Context, params UpdateParams) (d
 		params.PaydayDay,
 		params.NextPaydayOverride,
 		params.OpeningBalance,
+		params.PayScheme,
+		params.DailyRate,
+		params.OvertimeHourlyRate,
+		params.TargetWorkDays,
 		params.SetupCompletedAt,
 	).Scan(
 		&p.ID,
@@ -98,6 +116,10 @@ func (r *Repository) UpdateByUserID(ctx context.Context, params UpdateParams) (d
 		&p.PaydayDay,
 		&nextOverride,
 		&p.OpeningBalance,
+		&p.PayScheme,
+		&p.DailyRate,
+		&p.OvertimeHourlyRate,
+		&p.TargetWorkDays,
 		&setupCompleted,
 		&p.CreatedAt,
 		&p.UpdatedAt,

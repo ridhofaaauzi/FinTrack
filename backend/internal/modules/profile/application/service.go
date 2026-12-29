@@ -38,6 +38,10 @@ type UpdateProfileInput struct {
 	PaydayDay          *int16
 	NextPaydayOverride *string
 	OpeningBalance     int64
+	PayScheme          string
+	DailyRate          int64
+	OvertimeHourlyRate int64
+	TargetWorkDays     *int16
 }
 
 func (s *Service) UpdateProfile(ctx context.Context, userID uuid.UUID, input UpdateProfileInput) (domain.FinancialProfile, error) {
@@ -60,6 +64,23 @@ func (s *Service) UpdateProfile(ctx context.Context, userID uuid.UUID, input Upd
 		return domain.FinancialProfile{}, err
 	}
 
+	payScheme, err := domain.ValidatePayScheme(input.PayScheme)
+	if err != nil {
+		return domain.FinancialProfile{}, err
+	}
+
+	if input.DailyRate < 0 {
+		return domain.FinancialProfile{}, domain.ErrNegativeDailyRate
+	}
+	if input.OvertimeHourlyRate < 0 {
+		return domain.FinancialProfile{}, domain.ErrNegativeOvertimeRate
+	}
+
+	targetWorkDays, err := domain.ValidateTargetWorkDays(input.TargetWorkDays)
+	if err != nil {
+		return domain.FinancialProfile{}, err
+	}
+
 	loc, _ := time.LoadLocation(tz)
 	todayLocal := s.clock.Now().In(loc)
 	setupDate := time.Date(todayLocal.Year(), todayLocal.Month(), todayLocal.Day(), 0, 0, 0, 0, time.UTC)
@@ -71,6 +92,10 @@ func (s *Service) UpdateProfile(ctx context.Context, userID uuid.UUID, input Upd
 		PaydayDay:          input.PaydayDay,
 		NextPaydayOverride: parsedOverride,
 		OpeningBalance:     input.OpeningBalance,
+		PayScheme:          payScheme,
+		DailyRate:          input.DailyRate,
+		OvertimeHourlyRate: input.OvertimeHourlyRate,
+		TargetWorkDays:     targetWorkDays,
 		SetupCompletedAt:   &setupDate,
 	})
 }

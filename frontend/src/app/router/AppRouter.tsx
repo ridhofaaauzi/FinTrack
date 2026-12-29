@@ -30,6 +30,9 @@ const RecurringPage = lazy(() =>
 const OnboardingPage = lazy(() =>
   import('@/features/financial-profile/OnboardingPage').then((m) => ({ default: m.OnboardingPage })),
 );
+const WorkLogsPage = lazy(() =>
+  import('@/features/worklogs/WorkLogsPage').then((m) => ({ default: m.WorkLogsPage })),
+);
 
 function RouteFallback() {
   return <RouteProgressBar />;
@@ -65,6 +68,7 @@ export function AppRouter() {
             <Route path="/recurring" element={<RecurringPage />} />
             <Route path="/categories" element={<CategoriesPage />} />
             <Route path="/reports" element={<ReportsPage />} />
+            <Route path="/work-logs" element={<WorkLogsPage />} />
             <Route path="/onboarding" element={<OnboardingPage />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />

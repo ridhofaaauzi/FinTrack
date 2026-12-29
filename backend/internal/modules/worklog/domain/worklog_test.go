@@ -1,0 +1,91 @@
+package domain
+
+import "testing"
+
+func TestComputeBasePay(t *testing.T) {
+	tests := []struct {
+		name      string
+		status    string
+		rate      int64
+		want      int64
+		expectErr bool
+	}{
+		{"full day", StatusFull, 220_000, 220_000, false},
+		{"half day", StatusHalf, 220_000, 110_000, false},
+		{"absent", StatusAbsent, 220_000, 0, false},
+		{"invalid status", "sick", 220_000, 0, true},
+		{"negative rate", StatusFull, -1, 0, true},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := ComputeBasePay(tc.status, tc.rate)
+			if tc.expectErr {
+				if err == nil {
+					t.Fatalf("expected error, got nil")
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			if got != tc.want {
+				t.Fatalf("ComputeBasePay(%s, %d) = %d, want %d", tc.status, tc.rate, got, tc.want)
+			}
+		})
+	}
+}
+
+func TestComputeOvertimePay(t *testing.T) {
+	// 90 minutes at 30,000/hr = 45,000
+	got, err := ComputeOvertimePay(90, 30_000, nil)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if got != 45_000 {
+		t.Fatalf("got %d, want 45000", got)
+	}
+
+	// Manual override takes precedence
+	manual := int64(75_000)
+	got, err = ComputeOvertimePay(60, 30_000, &manual)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if got != 75_000 {
+		t.Fatalf("got %d, want 75000", got)
+	}
+
+	// Invalid minutes rejected
+	if _, err := ComputeOvertimePay(1000, 30_000, nil); err == nil {
+		t.Fatalf("expected error for minutes > 960")
+	}
+}
+
+func TestComputeSummary(t *testing.T) {
+	logs := []WorkLog{
+		{AttendanceStatus: StatusFull, BasePayAmount: 220_000, OvertimeMinutes: 120, OvertimeAmount: 70_000},
+		{AttendanceStatus: StatusFull, BasePayAmount: 220_000, OvertimeMinutes: 0, OvertimeAmount: 0},
+		{AttendanceStatus: StatusHalf, BasePayAmount: 110_000, OvertimeMinutes: 60, OvertimeAmount: 35_000},
+		{AttendanceStatus: StatusAbsent, BasePayAmount: 0, OvertimeMinutes: 0, OvertimeAmount: 0},
+	}
+
+	summary := ComputeSummary(logs, 220_000, 22)
+	if summary.WorkedDaysTenths != 25 || summary.WorkedDays != 2.5 {
+		t.Fatalf("WorkedDays = %v (%d tenths), want 2.5 (25)", summary.WorkedDays, summary.WorkedDaysTenths)
+	}
+	if summary.AccruedBasePay != 550_000 {
+		t.Fatalf("AccruedBasePay = %d, want 550000", summary.AccruedBasePay)
+	}
+	if summary.AccruedOvertimePay != 105_000 {
+		t.Fatalf("AccruedOvertimePay = %d, want 105000", summary.AccruedOvertimePay)
+	}
+	if summary.AccruedTotalPay != 655_000 {
+		t.Fatalf("AccruedTotalPay = %d, want 655000", summary.AccruedTotalPay)
+	}
+	// Remaining 19.5 days * 220,000 = 4,290,000 -> projected = 4,945,000
+	wantProjected := int64(655_000 + 4_290_000)
+	if summary.ProjectedTotalPay != wantProjected {
+		t.Fatalf("ProjectedTotalPay = %d, want %d", summary.ProjectedTotalPay, wantProjected)
+	}
+}

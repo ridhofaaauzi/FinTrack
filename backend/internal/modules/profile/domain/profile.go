@@ -13,9 +13,18 @@ var (
 	ErrInvalidCurrency       = errors.New("currency code must be IDR for MVP")
 	ErrInvalidTimezone       = errors.New("invalid IANA timezone")
 	ErrInvalidPaydayDay      = errors.New("payday_day must be between 1 and 31")
-	ErrInvalidPaydayOverride = errors.New("next_payday_override must be a valid YYYY-MM-DD date")
-	ErrPaydayRequired        = errors.New("at least one of payday_day or next_payday_override must be provided")
-	ErrNegativeBalance       = errors.New("opening_balance must be zero or greater")
+	ErrInvalidPaydayOverride  = errors.New("next_payday_override must be a valid YYYY-MM-DD date")
+	ErrPaydayRequired         = errors.New("at least one of payday_day or next_payday_override must be provided")
+	ErrNegativeBalance        = errors.New("opening_balance must be zero or greater")
+	ErrInvalidPayScheme       = errors.New("pay_scheme must be 'monthly' or 'daily'")
+	ErrNegativeDailyRate      = errors.New("daily_rate must be zero or greater")
+	ErrNegativeOvertimeRate   = errors.New("overtime_hourly_rate must be zero or greater")
+	ErrInvalidTargetWorkDays  = errors.New("target_work_days must be between 1 and 31")
+)
+
+const (
+	PaySchemeMonthly = "monthly"
+	PaySchemeDaily   = "daily"
 )
 
 type FinancialProfile struct {
@@ -26,6 +35,10 @@ type FinancialProfile struct {
 	PaydayDay          *int16    `json:"payday_day"`
 	NextPaydayOverride *string   `json:"next_payday_override"`
 	OpeningBalance     int64     `json:"opening_balance"`
+	PayScheme          string    `json:"pay_scheme"`
+	DailyRate          int64     `json:"daily_rate"`
+	OvertimeHourlyRate int64     `json:"overtime_hourly_rate"`
+	TargetWorkDays     int16     `json:"target_work_days"`
 	SetupCompletedAt   *string   `json:"setup_completed_at"`
 	CreatedAt          time.Time `json:"created_at"`
 	UpdatedAt          time.Time `json:"updated_at"`
@@ -82,4 +95,25 @@ func ValidateOpeningBalance(amount int64) error {
 		return ErrNegativeBalance
 	}
 	return nil
+}
+
+func ValidatePayScheme(raw string) (string, error) {
+	s := strings.ToLower(strings.TrimSpace(raw))
+	if s == "" {
+		return PaySchemeMonthly, nil
+	}
+	if s != PaySchemeMonthly && s != PaySchemeDaily {
+		return "", ErrInvalidPayScheme
+	}
+	return s, nil
+}
+
+func ValidateTargetWorkDays(days *int16) (int16, error) {
+	if days == nil || *days == 0 {
+		return 22, nil
+	}
+	if *days < 1 || *days > 31 {
+		return 0, ErrInvalidTargetWorkDays
+	}
+	return *days, nil
 }

@@ -24,6 +24,10 @@ type updateProfileRequest struct {
 	PaydayDay          *int16  `json:"payday_day"`
 	NextPaydayOverride *string `json:"next_payday_override"`
 	OpeningBalance     int64   `json:"opening_balance"`
+	PayScheme          string  `json:"pay_scheme"`
+	DailyRate          int64   `json:"daily_rate"`
+	OvertimeHourlyRate int64   `json:"overtime_hourly_rate"`
+	TargetWorkDays     *int16  `json:"target_work_days"`
 }
 
 func (h *Handler) GetProfile(w http.ResponseWriter, r *http.Request) {
@@ -63,6 +67,10 @@ func (h *Handler) UpdateProfile(w http.ResponseWriter, r *http.Request) {
 		PaydayDay:          req.PaydayDay,
 		NextPaydayOverride: req.NextPaydayOverride,
 		OpeningBalance:     req.OpeningBalance,
+		PayScheme:          req.PayScheme,
+		DailyRate:          req.DailyRate,
+		OvertimeHourlyRate: req.OvertimeHourlyRate,
+		TargetWorkDays:     req.TargetWorkDays,
 	})
 	if err != nil {
 		h.handleError(w, reqID, err)
@@ -79,7 +87,11 @@ func (h *Handler) handleError(w http.ResponseWriter, reqID string, err error) {
 		errors.Is(err, domain.ErrInvalidPaydayDay),
 		errors.Is(err, domain.ErrInvalidPaydayOverride),
 		errors.Is(err, domain.ErrPaydayRequired),
-		errors.Is(err, domain.ErrNegativeBalance):
+		errors.Is(err, domain.ErrNegativeBalance),
+		errors.Is(err, domain.ErrInvalidPayScheme),
+		errors.Is(err, domain.ErrNegativeDailyRate),
+		errors.Is(err, domain.ErrNegativeOvertimeRate),
+		errors.Is(err, domain.ErrInvalidTargetWorkDays):
 		httpx.Error(w, http.StatusBadRequest, "VALIDATION_ERROR", err.Error(), reqID)
 	case errors.Is(err, domain.ErrProfileNotFound):
 		httpx.Error(w, http.StatusNotFound, "NOT_FOUND", err.Error(), reqID)

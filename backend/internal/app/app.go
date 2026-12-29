@@ -36,6 +36,9 @@ import (
 	txApp "fintrack/backend/internal/modules/transaction/application"
 	txHTTP "fintrack/backend/internal/modules/transaction/delivery/http"
 	txInfra "fintrack/backend/internal/modules/transaction/infrastructure"
+	worklogApp "fintrack/backend/internal/modules/worklog/application"
+	worklogHTTP "fintrack/backend/internal/modules/worklog/delivery/http"
+	worklogInfra "fintrack/backend/internal/modules/worklog/infrastructure"
 	"fintrack/backend/internal/platform/clock"
 	"fintrack/backend/internal/platform/database"
 )
@@ -56,6 +59,7 @@ type App struct {
 	savingsHandler     *savingsHTTP.Handler
 	recurringHandler   *recurringHTTP.Handler
 	notifHandler       *notifHTTP.Handler
+	worklogHandler     *worklogHTTP.Handler
 }
 
 func New(ctx context.Context, cfg config.Config, log *slog.Logger) (*App, error) {
@@ -117,6 +121,11 @@ func NewWithPool(cfg config.Config, log *slog.Logger, pool *pgxpool.Pool) *App {
 	notifSvc := notifApp.NewService(notifRepo, clk)
 	notifHandler := notifHTTP.NewHandler(notifSvc)
 
+	// Daily Wage & Work Logs module
+	worklogRepo := worklogInfra.NewRepository(pool)
+	worklogSvc := worklogApp.NewService(worklogRepo, budgetSvc, clk)
+	worklogHandler := worklogHTTP.NewHandler(worklogSvc)
+
 	a := &App{
 		Config:             cfg,
 		Logger:             log,
@@ -132,6 +141,7 @@ func NewWithPool(cfg config.Config, log *slog.Logger, pool *pgxpool.Pool) *App {
 		savingsHandler:     savingsHandler,
 		recurringHandler:   recurringHandler,
 		notifHandler:       notifHandler,
+		worklogHandler:     worklogHandler,
 	}
 	a.Router = a.newRouter()
 
