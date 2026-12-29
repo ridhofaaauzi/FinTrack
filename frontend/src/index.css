@@ -1,12 +1,26 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 :root {
   --ft-bg: #f5fbf8;
+  --ft-card: #ffffff;
+  --ft-surface-muted: #f8fafc;
   --ft-fg: #132a23;
   --ft-muted: #5b736b;
   --ft-border: #dcebe4;
   --ft-accent: #e6f7ef;
   --ft-primary: #059669;
+}
+
+.dark {
+  --ft-bg: #0b1512;
+  --ft-card: #12201c;
+  --ft-surface-muted: #172a24;
+  --ft-fg: #ebf5f0;
+  --ft-muted: #8aa89e;
+  --ft-border: #1f352e;
+  --ft-accent: rgba(16, 185, 129, 0.16);
+  --ft-primary: #10b981;
 }
 
 @theme inline {
@@ -19,6 +33,7 @@
     font-family: var(--font-sans);
     background-color: var(--ft-bg);
     color: var(--ft-fg);
+    transition: background-color 180ms ease, color 180ms ease;
   }
 
   h1,
@@ -27,6 +42,190 @@
   h4 {
     font-family: var(--font-display);
   }
+}
+
+/* Global Dark Mode surface, text, border & form harmony across all pages and modals */
+.dark body,
+.dark .bg-\[\#F5FBF8\],
+.dark .bg-\[\#F5FBF8\]\/60,
+.dark .bg-\[\#F5FBF8\]\/70,
+.dark .bg-\[\#F5FBF8\]\/80 {
+  background-color: var(--ft-bg);
+}
+
+.dark .bg-white,
+.dark .bg-white\/95,
+.dark .bg-white\/90 {
+  background-color: var(--ft-card);
+}
+
+.dark .bg-slate-50,
+.dark .bg-slate-50\/70,
+.dark .bg-slate-50\/80,
+.dark .bg-slate-50\/90,
+.dark .bg-slate-100 {
+  background-color: var(--ft-surface-muted);
+}
+
+.dark .bg-\[\#E6F7EF\],
+.dark .bg-\[\#E6F7EF\]\/45,
+.dark .bg-\[\#E6F7EF\]\/60,
+.dark .bg-\[\#E6F7EF\]\/70,
+.dark .bg-\[\#E6F7EF\]\/80,
+.dark .bg-emerald-50,
+.dark .bg-emerald-50\/70,
+.dark .bg-emerald-100 {
+  background-color: rgba(16, 185, 129, 0.15);
+}
+
+.dark .bg-amber-50,
+.dark .bg-amber-50\/40,
+.dark .bg-amber-50\/80,
+.dark .bg-amber-100 {
+  background-color: rgba(245, 158, 11, 0.14);
+}
+
+.dark .bg-rose-50,
+.dark .bg-rose-100 {
+  background-color: rgba(244, 63, 94, 0.14);
+}
+
+.dark .from-\[\#E6F7EF\],
+.dark .from-\[\#E6F7EF\]\/80 {
+  --tw-gradient-from: rgba(16, 185, 129, 0.16);
+}
+
+.dark .to-white {
+  --tw-gradient-to: var(--ft-card);
+}
+
+/* Borders & Dividers */
+.dark .border-\[\#DCEBE4\],
+.dark .border-\[\#DCEBE4\]\/50,
+.dark .border-\[\#DCEBE4\]\/60,
+.dark .border-\[\#DCEBE4\]\/70,
+.dark .border-\[\#DCEBE4\]\/80,
+.dark .border-slate-100,
+.dark .border-slate-200,
+.dark .border-slate-300 {
+  border-color: var(--ft-border);
+}
+
+.dark .border-emerald-200,
+.dark .border-emerald-200\/80,
+.dark .border-emerald-300 {
+  border-color: rgba(16, 185, 129, 0.32);
+}
+
+.dark .border-amber-200,
+.dark .border-amber-200\/80,
+.dark .border-amber-300 {
+  border-color: rgba(245, 158, 11, 0.35);
+}
+
+.dark .border-rose-200 {
+  border-color: rgba(244, 63, 94, 0.35);
+}
+
+.dark .divide-slate-100 > *,
+.dark .divide-slate-200 > *,
+.dark .divide-\[\#DCEBE4\]\/50 > *,
+.dark .divide-\[\#DCEBE4\]\/60 > * {
+  border-color: var(--ft-border);
+}
+
+.dark .ring-\[\#DCEBE4\],
+.dark .ring-\[\#DCEBE4\]\/70,
+.dark .ring-slate-200 {
+  --tw-ring-color: var(--ft-border);
+}
+
+.dark .ring-emerald-200 {
+  --tw-ring-color: rgba(16, 185, 129, 0.35);
+}
+
+/* Text Contrast */
+.dark .text-\[\#132A23\],
+.dark .text-\[\#132A23\]\/80,
+.dark .text-\[\#132A23\]\/75,
+.dark .text-slate-900,
+.dark .text-slate-800,
+.dark .text-slate-700 {
+  color: var(--ft-fg);
+}
+
+.dark .text-\[\#5B736B\],
+.dark .text-slate-600,
+.dark .text-slate-500 {
+  color: var(--ft-muted);
+}
+
+.dark .text-slate-400 {
+  color: #6b877e;
+}
+
+.dark .text-emerald-700,
+.dark .text-emerald-800,
+.dark .text-emerald-900 {
+  color: #34d399;
+}
+
+.dark .text-rose-600,
+.dark .text-rose-700,
+.dark .text-rose-800 {
+  color: #fb7185;
+}
+
+.dark .text-amber-700,
+.dark .text-amber-800 {
+  color: #fbbf24;
+}
+
+/* Hover States */
+.dark .hover\:bg-slate-50:hover,
+.dark .hover\:bg-slate-50\/70:hover,
+.dark .hover\:bg-slate-50\/90:hover,
+.dark .hover\:bg-slate-100:hover,
+.dark .hover\:bg-\[\#F5FBF8\]:hover,
+.dark .hover\:bg-\[\#F5FBF8\]\/70:hover {
+  background-color: #193029;
+}
+
+.dark .hover\:bg-\[\#E6F7EF\]:hover,
+.dark .hover\:bg-\[\#E6F7EF\]\/60:hover,
+.dark .hover\:bg-\[\#E6F7EF\]\/70:hover,
+.dark .hover\:bg-emerald-100:hover {
+  background-color: rgba(16, 185, 129, 0.22);
+}
+
+.dark .hover\:text-\[\#132A23\]:hover,
+.dark .hover\:text-slate-900:hover,
+.dark .hover\:text-slate-700:hover {
+  color: #ffffff;
+}
+
+/* Form Inputs in Dark Mode */
+.dark input:not([type="checkbox"]):not([type="radio"]),
+.dark select,
+.dark textarea {
+  background-color: #0e1a16;
+  color: var(--ft-fg);
+  border-color: #254037;
+}
+
+.dark input::placeholder,
+.dark textarea::placeholder {
+  color: #5e7a71;
+}
+
+/* Dark Buttons (e.g. bg-slate-900 secondary CTA) */
+.dark .bg-slate-900 {
+  background-color: #1e3a31;
+  color: #ebf5f0;
+}
+
+.dark .hover\:bg-slate-800:hover {
+  background-color: #26493e;
 }
 
 @keyframes fintrack-hop {
@@ -66,6 +265,11 @@
   background: linear-gradient(90deg, #e7f4ee 25%, #f5fbf8 50%, #e7f4ee 75%);
   background-size: 200% 100%;
   animation: fintrack-shimmer 1.6s ease-in-out infinite;
+}
+
+.dark .shimmer {
+  background: linear-gradient(90deg, #162822 25%, #1e352e 50%, #162822 75%);
+  background-size: 200% 100%;
 }
 
 .route-bar {

@@ -11,13 +11,16 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  Moon,
   PiggyBank,
   Repeat,
   Settings,
+  Sun,
   Tag,
   Wallet,
   X,
 } from 'lucide-react';
+import { useTheme } from '@/app/providers/ThemeContext';
 import { useAuth } from '@/features/auth/AuthContext';
 import { usePwaInstall } from '@/hooks/usePwaInstall';
 import { apiRequest } from '@/lib/api-client';
@@ -41,6 +44,7 @@ const baseSecondaryNavItems = [
 
 export function AppLayout() {
   const { user, logout } = useAuth();
+  const { resolvedTheme, toggleTheme } = useTheme();
   const { canInstall, install } = usePwaInstall();
   const location = useLocation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -86,7 +90,18 @@ export function AppLayout() {
               <p className="text-xs text-[#5B736B]">Payday Budgeting</p>
             </div>
           </div>
-          <NotificationBell align="left" />
+          <div className="flex items-center gap-0.5">
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label={resolvedTheme === 'dark' ? 'Aktifkan mode terang' : 'Aktifkan mode gelap'}
+              title={resolvedTheme === 'dark' ? 'Mode Terang' : 'Mode Gelap'}
+              className="rounded-xl p-2 text-[#5B736B] transition hover:bg-[#E6F7EF]/70 hover:text-[#132A23]"
+            >
+              {resolvedTheme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+            </button>
+            <NotificationBell align="left" />
+          </div>
         </div>
 
         <nav className="flex flex-1 flex-col gap-1 overflow-y-auto pr-1" aria-label="Navigasi utama">
@@ -151,6 +166,15 @@ export function AppLayout() {
           </div>
 
           <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label={resolvedTheme === 'dark' ? 'Aktifkan mode terang' : 'Aktifkan mode gelap'}
+              title={resolvedTheme === 'dark' ? 'Mode Terang' : 'Mode Gelap'}
+              className="rounded-xl p-2 text-[#5B736B] transition hover:bg-[#E6F7EF]/70 hover:text-[#132A23]"
+            >
+              {resolvedTheme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+            </button>
             <NotificationBell align="right" />
             <button
               type="button"
