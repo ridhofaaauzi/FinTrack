@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Archive, Plus } from 'lucide-react';
 import { ConfirmDialog } from '@/components/feedback/ConfirmDialog';
+import { CategoriesSkeleton } from '@/components/feedback/PageSkeleton';
 import { useToast } from '@/components/feedback/ToastContext';
 import { apiRequest, ApiError } from '@/lib/api-client';
 import type { Category, CategoryType } from '@/types/api';
@@ -111,7 +112,7 @@ export function CategoriesPage() {
       </form>
 
       {isLoading ? (
-        <p className="py-8 text-center text-sm text-slate-500">Memuat kategori...</p>
+        <CategoriesSkeleton />
       ) : (
         <div className="grid gap-6 md:grid-cols-2">
           {[

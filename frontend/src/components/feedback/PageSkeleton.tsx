@@ -202,7 +202,7 @@ export function ReportsSkeleton() {
   );
 }
 
-/** Mirrors RecurringPage / CategoriesPage: clean 2-column card shells. */
+/** Mirrors RecurringPage: clean 2-column card shells. */
 export function ListSkeleton({ cards = 2 }: { cards?: number }) {
   return (
     <div className="grid gap-4 md:grid-cols-2" aria-busy="true" aria-label="Memuat daftar">
@@ -212,6 +212,60 @@ export function ListSkeleton({ cards = 2 }: { cards?: number }) {
           <Bone className="mt-3 h-5 w-44" />
           <Bone className="mt-2 h-6 w-32" />
           <Bone className="mt-3 h-3 w-48" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Mirrors CategoriesPage: 2 grouped category cards (Pengeluaran & Pemasukan). */
+export function CategoriesSkeleton() {
+  return (
+    <div className="grid gap-6 md:grid-cols-2" aria-busy="true" aria-label="Memuat kategori">
+      {[1, 2].map((group) => (
+        <div key={group} className="rounded-3xl border border-[#DCEBE4]/80 bg-white p-5 shadow-xs">
+          <Bone className="h-4 w-40" />
+          <div className="mt-4 space-y-2.5">
+            {[1, 2, 3, 4].map((row) => (
+              <div
+                key={row}
+                className="flex items-center justify-between rounded-xl border border-[#DCEBE4]/50 px-3.5 py-2.5"
+              >
+                <Bone className="h-4 w-32" />
+                <Bone className="h-5 w-14 rounded-full" />
+              </div>
+            ))}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Mirrors OnboardingPage: financial profile card + account security card. */
+export function ProfileSkeleton() {
+  return (
+    <div className="mx-auto max-w-2xl space-y-6" aria-busy="true" aria-label="Memuat profil dan gajian">
+      <ColdStartNotice />
+      <div className="space-y-2">
+        <Bone className="h-7 w-56" />
+        <Bone className="h-3.5 w-80" />
+      </div>
+
+      {[1, 2].map((card) => (
+        <div key={card} className="space-y-5 rounded-3xl border border-[#DCEBE4]/80 bg-white p-6 shadow-xs">
+          <Bone className="h-5 w-44" />
+          <div className="grid gap-5 sm:grid-cols-2">
+            {[1, 2].map((field) => (
+              <div key={field} className="space-y-2">
+                <Bone className="h-3.5 w-32" />
+                <Bone className="h-10 w-full rounded-xl" />
+              </div>
+            ))}
+          </div>
+          <div className="flex justify-end border-t border-slate-100 pt-4">
+            <Bone className="h-10 w-40 rounded-xl" />
+          </div>
         </div>
       ))}
     </div>
