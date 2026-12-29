@@ -40,7 +40,7 @@ func (r *Repository) SyncLiveAlerts(ctx context.Context, userID uuid.UUID, now t
 			'recurring_due_soon',
 			'recurring_due:' || rt.id::text || ':' || to_char(rt.next_run_date, 'YYYY-MM-DD'),
 			'Jadwal Transaksi Rutin Mendekati Jatuh Tempo',
-			rt.description || ' (Rp' || rt.amount::text || ') dijadwalkan pada ' || to_char(rt.next_run_date, 'YYYY-MM-DD') || '.'
+			rt.description || ' (Rp ' || replace(trim(to_char(rt.amount, '999,999,999,999')), ',', '.') || ') dijadwalkan pada ' || to_char(rt.next_run_date, 'YYYY-MM-DD') || '.'
 		FROM recurring_templates rt
 		WHERE rt.user_id = $1
 		  AND rt.is_active = true
@@ -83,8 +83,8 @@ func (r *Repository) SyncLiveAlerts(ctx context.Context, userID uuid.UUID, now t
 				THEN 'Batas Kategori Terlewati: ' || category_name
 				ELSE 'Batas Kategori Mendekati Limit: ' || category_name
 			END,
-			'Pengeluaran kategori ' || category_name || ' mencapai Rp' || actual_spend::text ||
-				' dari batas Rp' || limit_amount::text || ' (' || ((actual_spend * 100) / limit_amount)::text || '%).'
+			'Pengeluaran kategori ' || category_name || ' mencapai Rp ' || replace(trim(to_char(actual_spend, '999,999,999,999')), ',', '.') ||
+				' dari batas Rp ' || replace(trim(to_char(limit_amount, '999,999,999,999')), ',', '.') || ' (' || ((actual_spend * 100) / limit_amount)::text || '%).'
 		FROM active_cb
 		WHERE limit_amount > 0
 		  AND (actual_spend * 100) >= (limit_amount * warning_threshold_percent)
@@ -102,7 +102,7 @@ func (r *Repository) SyncLiveAlerts(ctx context.Context, userID uuid.UUID, now t
 			'savings_goal_completed',
 			'savings_done:' || sg.id::text,
 			'Target Tabungan Tercapai!',
-			'Selamat! Target "' || sg.name || '" sebesar Rp' || sg.target_amount::text || ' telah tercapai.'
+			'Selamat! Target "' || sg.name || '" sebesar Rp ' || replace(trim(to_char(sg.target_amount, '999,999,999,999')), ',', '.') || ' telah tercapai.'
 		FROM savings_goals sg
 		WHERE sg.user_id = $1
 		  AND sg.status = 'completed'

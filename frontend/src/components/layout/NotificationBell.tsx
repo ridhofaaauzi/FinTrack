@@ -1,12 +1,41 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { AnimatePresence, motion } from 'motion/react';
 import { Bell, Check, CheckCheck } from 'lucide-react';
+import { AnimatedIDR } from '@/components/ui/AnimatedIDR';
 import { apiRequest } from '@/lib/api-client';
 import { queryKeys } from '@/lib/query-keys';
 import type { NotificationListResponse } from '@/types/api';
 
 interface NotificationBellProps {
   align?: 'left' | 'right';
+}
+
+const RP_TOKEN_REGEX = /(Rp\s?[\d.]+)/gi;
+
+/**
+ * Formats any raw Rp amounts inside notification messages (e.g. "Rp650000" or "Rp 650.000")
+ * into properly formatted Indonesian Rupiah with NumberFlow rolling animation.
+ */
+function renderNotificationMessage(message: string): ReactNode {
+  const parts = message.split(RP_TOKEN_REGEX);
+  if (parts.length <= 1) return message;
+
+  return parts.map((part, idx) => {
+    if (/^Rp\s?[\d.]+$/i.test(part)) {
+      const numeric = Number(part.replace(/[^\d]/g, ''));
+      if (Number.isFinite(numeric)) {
+        return (
+          <AnimatedIDR
+            key={idx}
+            value={numeric}
+            className="font-semibold text-[#132A23]"
+          />
+        );
+      }
+    }
+    return <span key={idx}>{part}</span>;
+  });
 }
 
 export function NotificationBell({ align = 'right' }: NotificationBellProps) {
@@ -63,24 +92,34 @@ export function NotificationBell({ align = 'right' }: NotificationBellProps) {
         type="button"
         onClick={() => setOpen((prev) => !prev)}
         aria-label="Notifikasi"
-        className="relative rounded-lg p-2 text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
+        aria-expanded={open}
+        className="relative rounded-xl p-2 text-[#5B736B] transition hover:bg-[#E6F7EF]/70 hover:text-[#132A23]"
       >
-        <Bell className="h-4 w-4" />
+        <Bell className={`h-4 w-4 transition-transform ${open ? 'scale-110 text-emerald-700' : ''}`} />
         {unreadCount > 0 && (
-          <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-bold text-white">
-            {unreadCount > 9 ? '9+' : unreadCount}
+          <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-bold text-white shadow-xs">
+            <span
+              className="absolute inset-0 animate-ping rounded-full bg-rose-400 opacity-50"
+              aria-hidden="true"
+            />
+            <span className="relative">{unreadCount > 9 ? '9+' : unreadCount}</span>
           </span>
         )}
       </button>
 
-      {open && (
-        <div
-          className={`absolute z-40 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-2xl border border-slate-200 bg-white shadow-xl ${
-            align === 'left' ? 'left-0' : 'right-0'
-          }`}
-        >
-          <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
-            <span className="text-sm font-bold text-slate-900">Notifikasi</span>
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            initial={{ opacity: 0, y: -8, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -6, scale: 0.96 }}
+            transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+            className={`absolute z-40 mt-2 w-80 max-w-[calc(100vw-2rem)] origin-top rounded-3xl border border-[#DCEBE4] bg-white shadow-xl shadow-emerald-950/10 ${
+              align === 'left' ? 'left-0 origin-top-left' : 'right-0 origin-top-right'
+            }`}
+          >
+          <div className="flex items-center justify-between border-b border-[#DCEBE4]/70 px-4 py-3">
+            <span className="text-sm font-bold text-[#132A23]">Notifikasi</span>
             {unreadCount > 0 && (
               <button
                 type="button"
@@ -100,18 +139,20 @@ export function NotificationBell({ align = 'right' }: NotificationBellProps) {
                 Belum ada notifikasi saat ini.
               </p>
             ) : (
-              <ul className="divide-y divide-slate-100">
+              <ul className="divide-y divide-[#DCEBE4]/50">
                 {items.map((n) => (
                   <li
                     key={n.id}
-                    className={`px-4 py-3 transition ${
-                      n.is_read ? 'bg-white' : 'bg-emerald-50/40'
+                    className={`px-4 py-3 transition-colors ${
+                      n.is_read ? 'bg-white' : 'bg-[#E6F7EF]/45'
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <p className="text-xs font-semibold text-slate-900">{n.title}</p>
-                        <p className="mt-0.5 text-xs text-slate-600">{n.message}</p>
+                        <p className="text-xs font-semibold text-[#132A23]">{n.title}</p>
+                        <p className="mt-0.5 text-xs leading-relaxed text-[#5B736B]">
+                          {renderNotificationMessage(n.message)}
+                        </p>
                         <p className="mt-1 text-[10px] text-slate-400">
                           {new Date(n.created_at).toLocaleString('id-ID', {
                             dateStyle: 'medium',
@@ -124,7 +165,7 @@ export function NotificationBell({ align = 'right' }: NotificationBellProps) {
                           type="button"
                           onClick={() => markReadMutation.mutate(n.id)}
                           title="Tandai sudah dibaca"
-                          className="shrink-0 rounded-lg p-1 text-emerald-600 hover:bg-emerald-100"
+                          className="shrink-0 rounded-lg p-1 text-emerald-600 transition hover:bg-emerald-100"
                         >
                           <Check className="h-3.5 w-3.5" />
                         </button>
@@ -135,8 +176,9 @@ export function NotificationBell({ align = 'right' }: NotificationBellProps) {
               </ul>
             )}
           </div>
-        </div>
+        </motion.div>
       )}
+      </AnimatePresence>
     </div>
   );
 }

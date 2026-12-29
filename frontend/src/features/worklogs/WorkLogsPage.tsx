@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import {
   Briefcase,
+  CalendarDays,
   CalendarPlus,
   CheckCircle2,
   Clock,
@@ -14,14 +15,45 @@ import {
 } from 'lucide-react';
 import { ConfirmDialog } from '@/components/feedback/ConfirmDialog';
 import { WorkLogsSkeleton } from '@/components/feedback/PageSkeleton';
+import { PageHeader } from '@/components/layout/PageHeader';
 import { useToast } from '@/components/feedback/ToastContext';
 import { CurrencyInput } from '@/components/ui/CurrencyInput';
+import { AnimatedIDR } from '@/components/ui/AnimatedIDR';
 import { apiRequest, ApiError } from '@/lib/api-client';
 import { formatIDR } from '@/lib/money';
 import { queryKeys } from '@/lib/query-keys';
 import type { AttendanceStatus, Category, PeriodWorkSummary, WorkLog } from '@/types/api';
 
 const MONTHS_ID = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+const DAYS_ID = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+
+function listDatesInRange(
+  startISO: string,
+  endISO: string,
+): Array<{ iso: string; day: number; monthShort: string; dayName: string; dow: number }> {
+  const result: Array<{ iso: string; day: number; monthShort: string; dayName: string; dow: number }> = [];
+  const [sy, sm, sd] = startISO.split('-').map(Number);
+  const [ey, em, ed] = endISO.split('-').map(Number);
+  if (!sy || !sm || !sd || !ey || !em || !ed) return result;
+  const cur = new Date(Date.UTC(sy, sm - 1, sd));
+  const end = new Date(Date.UTC(ey, em - 1, ed));
+  while (cur <= end && result.length < 35) {
+    const y = cur.getUTCFullYear();
+    const mIdx = cur.getUTCMonth();
+    const m = String(mIdx + 1).padStart(2, '0');
+    const d = cur.getUTCDate();
+    const dow = cur.getUTCDay();
+    result.push({
+      iso: `${y}-${m}-${String(d).padStart(2, '0')}`,
+      day: d,
+      monthShort: MONTHS_ID[mIdx] ?? '',
+      dayName: DAYS_ID[dow] ?? '',
+      dow,
+    });
+    cur.setUTCDate(cur.getUTCDate() + 1);
+  }
+  return result;
+}
 
 function formatDateID(iso: string): string {
   const parts = iso.split('-');
@@ -102,11 +134,52 @@ export function WorkLogsPage() {
   // Delete confirm state
   const [deletingDate, setDeletingDate] = useState<string | null>(null);
 
+  // Batch check-in modal state
+  const [batchOpen, setBatchOpen] = useState(false);
+  const [batchDates, setBatchDates] = useState<string[]>([]);
+  const [batchStatus, setBatchStatus] = useState<AttendanceStatus>('full');
+
+  const existingDateSet = useMemo(
+    () => new Set((summary?.logs ?? []).map((l) => l.work_date)),
+    [summary],
+  );
+
+  const periodDatesUpToToday = useMemo(() => {
+    if (!summary) return [];
+    const upper = summary.period_end < todayISO ? summary.period_end : todayISO;
+    if (upper < summary.period_start) return [];
+    return listDatesInRange(summary.period_start, upper);
+  }, [summary, todayISO]);
+
   // Settle modal state
   const [settleOpen, setSettleOpen] = useState(false);
-  const [settleAmount, setSettleAmount] = useState('');
+  const [settleBonus, setSettleBonus] = useState('');
+  const [settleDeduction, setSettleDeduction] = useState('');
   const [settleCategoryId, setSettleCategoryId] = useState('');
   const [settleDesc, setSettleDesc] = useState('');
+  const [settleDescEdited, setSettleDescEdited] = useState(false);
+
+  const buildSettleDescription = (
+    s: PeriodWorkSummary,
+    bonusNum: number,
+    deductionNum: number,
+  ): string => {
+    const parts = [
+      s.totals.total_overtime_minutes > 0
+        ? `Gaji ${s.totals.worked_days} hari kerja + lembur ${formatOvertimeDuration(s.totals.total_overtime_minutes)}`
+        : `Gaji ${s.totals.worked_days} hari kerja (${s.period_start} s/d ${s.period_end})`,
+    ];
+    if (bonusNum > 0) parts.push(`+ bonus ${formatIDR(bonusNum)}`);
+    if (deductionNum > 0) parts.push(`- potongan ${formatIDR(deductionNum)}`);
+    return parts.join(' ');
+  };
+
+  const parsedBonus = Math.max(0, Math.floor(Number(settleBonus || '0')));
+  const parsedDeduction = Math.max(0, Math.floor(Number(settleDeduction || '0')));
+  const computedSettleAmount = Math.max(
+    0,
+    (summary?.totals.accrued_total_pay ?? 0) + parsedBonus - parsedDeduction,
+  );
 
   const invalidateWorkQueries = () => {
     void queryClient.invalidateQueries({ queryKey: ['work-logs'] });
@@ -152,6 +225,44 @@ export function WorkLogsPage() {
     },
   });
 
+  const batchMutation = useMutation({
+    mutationFn: () =>
+      apiRequest<{ saved_count: number }>('/work-logs/batch', {
+        method: 'POST',
+        body: JSON.stringify({
+          dates: batchDates,
+          attendance_status: batchStatus,
+          skip_existing: true,
+        }),
+      }),
+    onSuccess: (res) => {
+      setBatchOpen(false);
+      invalidateWorkQueries();
+      toast.success(`${res.saved_count} hari kerja berhasil dicatat sekaligus.`);
+    },
+    onError: (err) => {
+      toast.error(err instanceof ApiError ? err.message : 'Gagal menyimpan banyak tanggal.');
+    },
+  });
+
+  const selectUnloggedByPreset = (maxDow: 5 | 6) => {
+    const picked = periodDatesUpToToday
+      .filter((d) => !existingDateSet.has(d.iso) && d.dow >= 1 && d.dow <= maxDow)
+      .map((d) => d.iso);
+    setBatchDates(picked);
+  };
+
+  const openBatchModal = () => {
+    setBatchStatus('full');
+    selectUnloggedByPreset(5);
+    setBatchOpen(true);
+  };
+
+  const toggleBatchDate = (iso: string) => {
+    if (existingDateSet.has(iso)) return;
+    setBatchDates((prev) => (prev.includes(iso) ? prev.filter((d) => d !== iso) : [...prev, iso]));
+  };
+
   const settleMutation = useMutation({
     mutationFn: () =>
       apiRequest('/work-logs/settle', {
@@ -159,7 +270,7 @@ export function WorkLogsPage() {
         body: JSON.stringify({
           period_id: summary?.period_id,
           category_id: settleCategoryId || null,
-          settled_amount: Math.max(0, Math.floor(Number(settleAmount || '0'))),
+          settled_amount: computedSettleAmount,
           description: settleDesc.trim(),
         }),
       }),
@@ -203,14 +314,12 @@ export function WorkLogsPage() {
 
   const openSettleModal = () => {
     if (!summary) return;
-    setSettleAmount(String(summary.totals.accrued_total_pay));
+    setSettleBonus('');
+    setSettleDeduction('');
+    setSettleDescEdited(false);
     const defaultCat = incomeCategories[0]?.id ?? '';
     setSettleCategoryId(defaultCat);
-    setSettleDesc(
-      summary.totals.total_overtime_minutes > 0
-        ? `Gaji ${summary.totals.worked_days} hari kerja + lembur ${formatOvertimeDuration(summary.totals.total_overtime_minutes)}`
-        : `Gaji ${summary.totals.worked_days} hari kerja (${summary.period_start} s/d ${summary.period_end})`,
-    );
+    setSettleDesc(buildSettleDescription(summary, 0, 0));
     setSettleOpen(true);
   };
 
@@ -299,40 +408,49 @@ export function WorkLogsPage() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-[#132A23]">Hari Kerja & Lembur</h1>
-          <p className="mt-1 text-sm text-[#5B736B]">
+      <PageHeader
+        title="Hari Kerja & Lembur"
+        description={
+          <>
             Periode {formatDateID(summary.period_start)} s/d {formatDateID(summary.period_end)} · Tarif{' '}
             <strong>{formatIDR(summary.daily_rate)}/hari</strong>
             {summary.overtime_hourly_rate > 0 && (
               <> · Lembur <strong>{formatIDR(summary.overtime_hourly_rate)}/jam</strong></>
             )}
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          {!todayLogged && (
+          </>
+        }
+        actions={
+          <>
+            {!todayLogged && (
+              <button
+                type="button"
+                disabled={upsertMutation.isPending}
+                onClick={handleQuickCheckIn}
+                className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-emerald-700 disabled:opacity-60"
+              >
+                <CheckCircle2 className="h-4 w-4" />
+                Catat Masuk Hari Ini
+              </button>
+            )}
             <button
               type="button"
-              disabled={upsertMutation.isPending}
-              onClick={handleQuickCheckIn}
-              className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-emerald-700 disabled:opacity-60"
+              onClick={openBatchModal}
+              className="inline-flex items-center gap-2 rounded-xl border border-emerald-200 bg-[#E6F7EF] px-4 py-2.5 text-sm font-semibold text-emerald-800 transition hover:bg-emerald-100"
             >
-              <CheckCircle2 className="h-4 w-4" />
-              Catat Masuk Hari Ini
+              <CalendarDays className="h-4 w-4" />
+              Isi Banyak Tanggal
             </button>
-          )}
-          <button
-            type="button"
-            onClick={() => openCreateModal(todayISO)}
-            className="inline-flex items-center gap-2 rounded-xl border border-[#DCEBE4] bg-white px-4 py-2.5 text-sm font-semibold text-[#132A23] transition hover:bg-[#F5FBF8]"
-          >
-            <CalendarPlus className="h-4 w-4 text-emerald-600" />
-            {todayLogged ? 'Catat / Edit Tanggal' : 'Tambah Lembur / Tanggal Lain'}
-          </button>
-        </div>
-      </div>
+            <button
+              type="button"
+              onClick={() => openCreateModal(todayISO)}
+              className="inline-flex items-center gap-2 rounded-xl border border-[#DCEBE4] bg-white px-4 py-2.5 text-sm font-semibold text-[#132A23] transition hover:bg-[#F5FBF8]"
+            >
+              <CalendarPlus className="h-4 w-4 text-emerald-600" />
+              {todayLogged ? 'Catat / Edit Tanggal' : 'Tambah Lembur'}
+            </button>
+          </>
+        }
+      />
 
       {/* Summary Cards */}
       <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
@@ -356,7 +474,7 @@ export function WorkLogsPage() {
         <div className="rounded-3xl border border-[#DCEBE4]/80 bg-white p-4 shadow-xs sm:p-5">
           <p className="text-xs font-medium text-[#5B736B]">Gaji Pokok Terkumpul</p>
           <p className="mt-1.5 text-lg font-extrabold text-[#132A23] sm:text-xl">
-            {formatIDR(summary.totals.accrued_base_pay)}
+            <AnimatedIDR value={summary.totals.accrued_base_pay} />
           </p>
           <p className="mt-2 text-[11px] text-slate-500">
             Berdasarkan kehadiran tercatat
@@ -366,7 +484,7 @@ export function WorkLogsPage() {
         <div className="rounded-3xl border border-[#DCEBE4]/80 bg-white p-4 shadow-xs sm:p-5">
           <p className="text-xs font-medium text-[#5B736B]">Total Lembur</p>
           <p className="mt-1.5 text-lg font-extrabold text-amber-700 sm:text-xl">
-            {formatIDR(summary.totals.accrued_overtime_pay)}
+            <AnimatedIDR value={summary.totals.accrued_overtime_pay} />
           </p>
           <p className="mt-2 inline-flex items-center gap-1 text-[11px] text-slate-500">
             <Clock className="h-3 w-3" /> {formatOvertimeDuration(summary.totals.total_overtime_minutes)}
@@ -376,10 +494,11 @@ export function WorkLogsPage() {
         <div className="rounded-3xl border border-emerald-200 bg-gradient-to-br from-[#E6F7EF] to-white p-4 shadow-xs sm:p-5">
           <p className="text-xs font-semibold text-emerald-800">Estimasi Gaji Cair</p>
           <p className="mt-1.5 text-lg font-extrabold text-emerald-900 sm:text-xl">
-            {formatIDR(summary.totals.accrued_total_pay)}
+            <AnimatedIDR value={summary.totals.accrued_total_pay} />
           </p>
           <p className="mt-2 text-[11px] font-medium text-emerald-700">
-            Proyeksi {summary.target_work_days} hr: {formatIDR(summary.totals.projected_total_pay)}
+            Proyeksi {summary.target_work_days} hr:{' '}
+            <AnimatedIDR value={summary.totals.projected_total_pay} />
           </p>
         </div>
       </div>
@@ -482,7 +601,7 @@ export function WorkLogsPage() {
                 <div className="flex items-center gap-3">
                   <div className="text-right">
                     <p className="text-sm font-extrabold text-[#132A23]">
-                      {formatIDR(log.daily_total_amount)}
+                      <AnimatedIDR value={log.daily_total_amount} />
                     </p>
                     <p className="text-[11px] text-slate-400">
                       Pokok {formatIDR(log.base_pay_amount)}
@@ -665,26 +784,73 @@ export function WorkLogsPage() {
               }}
               className="mt-4 space-y-4"
             >
-              <div className="rounded-2xl bg-[#F5FBF8] p-3.5 text-xs text-[#5B736B]">
-                Rekap periode: <strong>{summary.totals.worked_days} hari kerja</strong> (Pokok{' '}
-                {formatIDR(summary.totals.accrued_base_pay)} + Lembur{' '}
-                {formatIDR(summary.totals.accrued_overtime_pay)}).
+              <div className="space-y-1.5 rounded-2xl border border-[#DCEBE4] bg-[#F5FBF8] p-3.5 text-xs">
+                <div className="flex items-center justify-between text-[#5B736B]">
+                  <span>
+                    Gaji Pokok ({summary.totals.worked_days} hr) + Lembur
+                  </span>
+                  <span className="font-semibold text-[#132A23]">
+                    {formatIDR(summary.totals.accrued_total_pay)}
+                  </span>
+                </div>
+                {parsedBonus > 0 && (
+                  <div className="flex items-center justify-between text-emerald-700">
+                    <span>Bonus / Tunjangan</span>
+                    <span className="font-semibold">+{formatIDR(parsedBonus)}</span>
+                  </div>
+                )}
+                {parsedDeduction > 0 && (
+                  <div className="flex items-center justify-between text-rose-600">
+                    <span>Potongan</span>
+                    <span className="font-semibold">-{formatIDR(parsedDeduction)}</span>
+                  </div>
+                )}
+                <div className="flex items-center justify-between border-t border-[#DCEBE4] pt-2 text-sm font-extrabold text-[#132A23]">
+                  <span>Total Gaji Diterima</span>
+                  <span className="text-emerald-700">
+                    <AnimatedIDR value={computedSettleAmount} />
+                  </span>
+                </div>
               </div>
 
-              <div>
-                <label htmlFor="settle-amt" className="block text-xs font-semibold text-slate-700">
-                  Nominal Gaji Diterima (IDR)
-                </label>
-                <CurrencyInput
-                  id="settle-amt"
-                  required
-                  value={settleAmount}
-                  onValueChange={setSettleAmount}
-                  className="mt-1 w-full rounded-xl border border-slate-300 py-2.5 pr-3.5 text-sm focus:border-emerald-500 focus:outline-none"
-                />
-                <p className="mt-1 text-[11px] text-slate-500">
-                  Bisa disesuaikan jika ada potongan BPJS, kasbon, atau bonus tambahan.
-                </p>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label htmlFor="settle-bonus" className="block text-xs font-semibold text-emerald-800">
+                    Bonus / Tunjangan (+)
+                  </label>
+                  <CurrencyInput
+                    id="settle-bonus"
+                    value={settleBonus}
+                    onValueChange={(val) => {
+                      setSettleBonus(val);
+                      if (!settleDescEdited) {
+                        const nextBonus = Math.max(0, Math.floor(Number(val || '0')));
+                        setSettleDesc(buildSettleDescription(summary, nextBonus, parsedDeduction));
+                      }
+                    }}
+                    placeholder="500.000"
+                    className="mt-1 w-full rounded-xl border border-slate-300 py-2.5 pr-3 text-sm focus:border-emerald-500 focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="settle-deduction" className="block text-xs font-semibold text-rose-700">
+                    Potongan BPJS / Lainnya (-)
+                  </label>
+                  <CurrencyInput
+                    id="settle-deduction"
+                    value={settleDeduction}
+                    onValueChange={(val) => {
+                      setSettleDeduction(val);
+                      if (!settleDescEdited) {
+                        const nextDed = Math.max(0, Math.floor(Number(val || '0')));
+                        setSettleDesc(buildSettleDescription(summary, parsedBonus, nextDed));
+                      }
+                    }}
+                    placeholder="150.000"
+                    className="mt-1 w-full rounded-xl border border-slate-300 py-2.5 pr-3 text-sm focus:border-emerald-500 focus:outline-none"
+                  />
+                </div>
               </div>
 
               {incomeCategories.length > 0 && (
@@ -715,7 +881,10 @@ export function WorkLogsPage() {
                   id="settle-desc"
                   type="text"
                   value={settleDesc}
-                  onChange={(e) => setSettleDesc(e.target.value)}
+                  onChange={(e) => {
+                    setSettleDesc(e.target.value);
+                    setSettleDescEdited(true);
+                  }}
                   className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-emerald-500 focus:outline-none"
                 />
               </div>
@@ -730,13 +899,136 @@ export function WorkLogsPage() {
                 </button>
                 <button
                   type="submit"
-                  disabled={settleMutation.isPending}
+                  disabled={settleMutation.isPending || computedSettleAmount <= 0}
                   className="rounded-xl bg-emerald-600 px-5 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
                 >
                   {settleMutation.isPending ? 'Mencatat...' : 'Konfirmasi Gaji Cair'}
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Batch Multi-Date Check-In Modal */}
+      {batchOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-xs">
+          <div className="flex max-h-[90vh] w-full max-w-lg flex-col rounded-3xl bg-white p-6 shadow-xl">
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="text-base font-bold text-[#132A23]">Isi Banyak Tanggal Sekaligus</h2>
+                <p className="mt-0.5 text-xs text-[#5B736B]">
+                  Pilih hari kerja yang sudah terlewat di periode ini. Tanggal yang sudah tercatat tidak akan tertimpa.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setBatchOpen(false)}
+                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            {/* Quick Presets */}
+            <div className="mt-4 flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => selectUnloggedByPreset(5)}
+                className="rounded-xl bg-[#E6F7EF] px-3 py-1.5 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-100"
+              >
+                Sen–Jum s/d Hari Ini
+              </button>
+              <button
+                type="button"
+                onClick={() => selectUnloggedByPreset(6)}
+                className="rounded-xl bg-[#E6F7EF] px-3 py-1.5 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-100"
+              >
+                Sen–Sab s/d Hari Ini
+              </button>
+              <button
+                type="button"
+                onClick={() => setBatchDates([])}
+                className="rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-50"
+              >
+                Bersihkan
+              </button>
+            </div>
+
+            {/* Calendar Grid */}
+            <div className="mt-4 flex-1 overflow-y-auto pr-1">
+              {periodDatesUpToToday.length === 0 ? (
+                <p className="py-6 text-center text-xs text-slate-400">
+                  Belum ada tanggal yang dapat dipilih pada periode ini.
+                </p>
+              ) : (
+                <div className="grid grid-cols-4 gap-2 sm:grid-cols-5">
+                  {periodDatesUpToToday.map((d) => {
+                    const alreadyLogged = existingDateSet.has(d.iso);
+                    const isPicked = batchDates.includes(d.iso);
+                    const isWeekend = d.dow === 0 || d.dow === 6;
+
+                    return (
+                      <button
+                        key={d.iso}
+                        type="button"
+                        disabled={alreadyLogged}
+                        onClick={() => toggleBatchDate(d.iso)}
+                        className={`flex flex-col items-center rounded-2xl border px-2 py-2 text-center transition ${
+                          alreadyLogged
+                            ? 'cursor-not-allowed border-emerald-200 bg-emerald-50/70 text-emerald-700 opacity-75'
+                            : isPicked
+                              ? 'border-emerald-600 bg-emerald-600 text-white shadow-xs'
+                              : isWeekend
+                                ? 'border-slate-200 bg-slate-50/80 text-slate-500 hover:border-emerald-300'
+                                : 'border-slate-200 bg-white text-[#132A23] hover:border-emerald-400 hover:bg-[#F5FBF8]'
+                        }`}
+                      >
+                        <span className={`text-[10px] font-medium ${isPicked ? 'text-emerald-100' : 'opacity-70'}`}>
+                          {d.dayName}
+                        </span>
+                        <span className="text-sm font-extrabold leading-tight">{d.day}</span>
+                        <span className={`text-[10px] ${isPicked ? 'text-emerald-100' : 'opacity-65'}`}>
+                          {alreadyLogged ? '✓ Ada' : d.monthShort}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* Footer Preview & Submit */}
+            <div className="mt-4 space-y-3 border-t border-slate-100 pt-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span className="text-[#5B736B]">
+                  Dipilih: <strong className="text-[#132A23]">{batchDates.length} hari</strong> (Masuk Penuh)
+                </span>
+                <span className="font-bold text-emerald-700">
+                  +{formatIDR(batchDates.length * summary.daily_rate)}
+                </span>
+              </div>
+
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setBatchOpen(false)}
+                  className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50"
+                >
+                  Batal
+                </button>
+                <button
+                  type="button"
+                  disabled={batchMutation.isPending || batchDates.length === 0}
+                  onClick={() => batchMutation.mutate()}
+                  className="rounded-xl bg-emerald-600 px-5 py-2 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-50"
+                >
+                  {batchMutation.isPending
+                    ? 'Menyimpan...'
+                    : `Simpan ${batchDates.length} Hari Sekaligus`}
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       )}

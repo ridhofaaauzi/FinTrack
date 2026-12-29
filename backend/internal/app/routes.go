@@ -142,6 +142,7 @@ func (a *App) newRouter() http.Handler {
 
 			protected.Route("/work-logs", func(wl chi.Router) {
 				wl.Get("/summary", a.worklogHandler.GetSummary)
+				wl.Post("/batch", a.worklogHandler.BatchUpsertLogs)
 				wl.Put("/{date}", a.worklogHandler.UpsertLog)
 				wl.Delete("/{date}", a.worklogHandler.DeleteLog)
 				wl.Post("/settle", a.worklogHandler.SettlePeriod)

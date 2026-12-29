@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { motion, MotionConfig } from 'motion/react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import {
   ArrowLeftRight,
@@ -71,7 +72,8 @@ export function AppLayout() {
   }, [mobileMenuOpen]);
 
   return (
-    <div className="min-h-screen bg-[#F5FBF8] lg:flex lg:h-screen lg:overflow-hidden">
+    <MotionConfig reducedMotion="user">
+      <div className="min-h-screen bg-[#F5FBF8] lg:flex lg:h-screen lg:overflow-hidden">
       {/* Desktop Sidebar — locked to viewport height like DateBite */}
       <aside className="hidden w-64 shrink-0 flex-col border-r border-[#DCEBE4]/80 bg-white p-5 lg:flex lg:h-screen">
         <div className="mb-6 flex shrink-0 items-center justify-between">
@@ -236,9 +238,15 @@ export function AppLayout() {
 
         {/* Main Content */}
         <main className="px-4 py-5 pb-24 sm:px-6 lg:px-8 lg:py-8 lg:pb-10">
-          <div className="mx-auto max-w-6xl">
+          <motion.div
+            key={location.pathname}
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+            className="mx-auto max-w-6xl"
+          >
             <Outlet />
-          </div>
+          </motion.div>
         </main>
       </div>
 
@@ -277,5 +285,6 @@ export function AppLayout() {
         })}
       </nav>
     </div>
+    </MotionConfig>
   );
 }

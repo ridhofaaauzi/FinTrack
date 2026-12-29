@@ -88,6 +88,44 @@ func (h *Handler) UpsertLog(w http.ResponseWriter, r *http.Request) {
 	httpx.JSON(w, http.StatusOK, map[string]any{"work_log": log})
 }
 
+type batchUpsertWorkLogsRequest struct {
+	Dates            []string `json:"dates"`
+	AttendanceStatus string   `json:"attendance_status"`
+	SkipExisting     *bool    `json:"skip_existing"`
+}
+
+func (h *Handler) BatchUpsertLogs(w http.ResponseWriter, r *http.Request) {
+	reqID := middleware.GetRequestID(r.Context())
+	userID, ok := middleware.GetUserID(r.Context())
+	if !ok {
+		httpx.Error(w, http.StatusUnauthorized, "UNAUTHORIZED", "Authentication required.", reqID)
+		return
+	}
+
+	var req batchUpsertWorkLogsRequest
+	if err := httpx.DecodeStrictJSON(r, &req); err != nil {
+		httpx.Error(w, http.StatusBadRequest, "INVALID_JSON", "Malformed request body.", reqID)
+		return
+	}
+
+	skipExisting := true
+	if req.SkipExisting != nil {
+		skipExisting = *req.SkipExisting
+	}
+
+	savedCount, err := h.service.BatchUpsertLogs(r.Context(), userID, application.BatchUpsertInput{
+		Dates:            req.Dates,
+		AttendanceStatus: req.AttendanceStatus,
+		SkipExisting:     skipExisting,
+	})
+	if err != nil {
+		h.handleError(w, reqID, err)
+		return
+	}
+
+	httpx.JSON(w, http.StatusOK, map[string]any{"saved_count": savedCount})
+}
+
 func (h *Handler) DeleteLog(w http.ResponseWriter, r *http.Request) {
 	reqID := middleware.GetRequestID(r.Context())
 	userID, ok := middleware.GetUserID(r.Context())
@@ -168,7 +206,8 @@ func (h *Handler) handleError(w http.ResponseWriter, reqID string, err error) {
 		errors.Is(err, domain.ErrNegativeOvertimeAmount),
 		errors.Is(err, domain.ErrNegativeDailyRate),
 		errors.Is(err, domain.ErrInvalidSettleAmount),
-		errors.Is(err, domain.ErrInvalidIncomeCategory):
+		errors.Is(err, domain.ErrInvalidIncomeCategory),
+		errors.Is(err, domain.ErrInvalidBatchDates):
 		httpx.Error(w, http.StatusBadRequest, "VALIDATION_ERROR", err.Error(), reqID)
 	case errors.Is(err, domain.ErrWorkLogNotFound),
 		errors.Is(err, domain.ErrProfileNotFound),

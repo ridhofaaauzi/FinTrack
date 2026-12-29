@@ -64,7 +64,7 @@ type PeriodRow struct {
 func (r *Repository) FindPeriodByID(ctx context.Context, userID, periodID uuid.UUID) (PeriodRow, error) {
 	var p PeriodRow
 	err := r.db.QueryRow(ctx, `
-		SELECT id, start_date, end_date
+		SELECT id, period_start, period_end
 		FROM budget_periods
 		WHERE id = $1 AND user_id = $2
 	`, periodID, userID).Scan(&p.ID, &p.StartDate, &p.EndDate)
@@ -179,6 +179,66 @@ func (r *Repository) UpsertLog(ctx context.Context, p UpsertLogParams) (domain.W
 	l.WorkDate = wd.Format("2006-01-02")
 	l.DailyTotalAmount = l.BasePayAmount + l.OvertimeAmount
 	return l, nil
+}
+
+type BatchUpsertParams struct {
+	UserID            uuid.UUID
+	WorkDates         []time.Time
+	AttendanceStatus  string
+	DailyRateSnapshot int64
+	BasePayAmount     int64
+	SkipExisting      bool
+}
+
+func (r *Repository) BatchUpsertLogs(ctx context.Context, p BatchUpsertParams) (int, error) {
+	tx, err := r.db.Begin(ctx)
+	if err != nil {
+		return 0, fmt.Errorf("begin batch work logs tx: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	query := `
+		INSERT INTO work_logs (
+			user_id, work_date, attendance_status, daily_rate_snapshot,
+			base_pay_amount, overtime_minutes, overtime_amount
+		)
+		VALUES ($1, $2, $3, $4, $5, 0, 0)
+		ON CONFLICT (user_id, work_date) DO NOTHING
+	`
+	if !p.SkipExisting {
+		query = `
+			INSERT INTO work_logs (
+				user_id, work_date, attendance_status, daily_rate_snapshot,
+				base_pay_amount, overtime_minutes, overtime_amount
+			)
+			VALUES ($1, $2, $3, $4, $5, 0, 0)
+			ON CONFLICT (user_id, work_date) DO UPDATE
+			SET attendance_status   = EXCLUDED.attendance_status,
+			    daily_rate_snapshot = EXCLUDED.daily_rate_snapshot,
+			    base_pay_amount     = EXCLUDED.base_pay_amount,
+			    updated_at          = now()
+		`
+	}
+
+	affected := 0
+	for _, wd := range p.WorkDates {
+		tag, err := tx.Exec(ctx, query,
+			p.UserID,
+			wd,
+			p.AttendanceStatus,
+			p.DailyRateSnapshot,
+			p.BasePayAmount,
+		)
+		if err != nil {
+			return 0, fmt.Errorf("batch upsert work log %s: %w", wd.Format("2006-01-02"), err)
+		}
+		affected += int(tag.RowsAffected())
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return 0, fmt.Errorf("commit batch work logs tx: %w", err)
+	}
+	return affected, nil
 }
 
 func (r *Repository) DeleteLog(ctx context.Context, userID uuid.UUID, workDate time.Time) error {

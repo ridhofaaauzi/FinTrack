@@ -19,6 +19,7 @@ type Repository interface {
 	FindPeriodByID(ctx context.Context, userID, periodID uuid.UUID) (infrastructure.PeriodRow, error)
 	ListLogsByDateRange(ctx context.Context, userID uuid.UUID, startInclusive, endExclusive time.Time) ([]domain.WorkLog, error)
 	UpsertLog(ctx context.Context, p infrastructure.UpsertLogParams) (domain.WorkLog, error)
+	BatchUpsertLogs(ctx context.Context, p infrastructure.BatchUpsertParams) (int, error)
 	DeleteLog(ctx context.Context, userID uuid.UUID, workDate time.Time) error
 	FindSettlementByPeriod(ctx context.Context, userID, periodID uuid.UUID) (*domain.Settlement, error)
 	SettlePeriodTx(ctx context.Context, p infrastructure.SettlePeriodParams) (domain.Settlement, error)
@@ -166,6 +167,56 @@ func (s *Service) UpsertLog(ctx context.Context, userID uuid.UUID, input UpsertL
 		OvertimeMinutes:   input.OvertimeMinutes,
 		OvertimeAmount:    overtimePay,
 		Note:              cleanNote,
+	})
+}
+
+type BatchUpsertInput struct {
+	Dates            []string
+	AttendanceStatus string
+	SkipExisting     bool
+}
+
+func (s *Service) BatchUpsertLogs(ctx context.Context, userID uuid.UUID, input BatchUpsertInput) (int, error) {
+	if len(input.Dates) == 0 || len(input.Dates) > 31 {
+		return 0, domain.ErrInvalidBatchDates
+	}
+
+	status, err := domain.NormalizeAttendanceStatus(input.AttendanceStatus)
+	if err != nil {
+		return 0, err
+	}
+
+	seen := make(map[string]struct{}, len(input.Dates))
+	parsedDates := make([]time.Time, 0, len(input.Dates))
+	for _, raw := range input.Dates {
+		t, normalized, err := domain.ParseWorkDate(raw)
+		if err != nil {
+			return 0, err
+		}
+		if _, dup := seen[normalized]; dup {
+			continue
+		}
+		seen[normalized] = struct{}{}
+		parsedDates = append(parsedDates, t)
+	}
+
+	cfg, err := s.repo.GetProfileWageConfig(ctx, userID)
+	if err != nil {
+		return 0, err
+	}
+
+	basePay, err := domain.ComputeBasePay(status, cfg.DailyRate)
+	if err != nil {
+		return 0, err
+	}
+
+	return s.repo.BatchUpsertLogs(ctx, infrastructure.BatchUpsertParams{
+		UserID:            userID,
+		WorkDates:         parsedDates,
+		AttendanceStatus:  status,
+		DailyRateSnapshot: cfg.DailyRate,
+		BasePayAmount:     basePay,
+		SkipExisting:      input.SkipExisting,
 	})
 }
 

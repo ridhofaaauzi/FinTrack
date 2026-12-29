@@ -130,7 +130,7 @@ export function TransactionsSkeleton() {
 /** Mirrors BudgetPlanPage: income/basis fields + allocation rows. */
 export function BudgetSkeleton() {
   return (
-    <div className="mx-auto max-w-3xl space-y-5" aria-busy="true" aria-label="Memuat rencana budget">
+    <div className="space-y-6" aria-busy="true" aria-label="Memuat rencana budget">
       <ColdStartNotice />
       <div className="space-y-2">
         <Bone className="h-7 w-60" />
@@ -245,7 +245,7 @@ export function CategoriesSkeleton() {
 /** Mirrors OnboardingPage: financial profile card + account security card. */
 export function ProfileSkeleton() {
   return (
-    <div className="mx-auto max-w-2xl space-y-6" aria-busy="true" aria-label="Memuat profil dan gajian">
+    <div className="space-y-6" aria-busy="true" aria-label="Memuat profil dan gajian">
       <ColdStartNotice />
       <div className="space-y-2">
         <Bone className="h-7 w-56" />

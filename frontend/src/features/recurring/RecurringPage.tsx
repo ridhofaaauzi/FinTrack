@@ -13,10 +13,11 @@ import {
 } from 'lucide-react';
 import { ConfirmDialog } from '@/components/feedback/ConfirmDialog';
 import { ListSkeleton } from '@/components/feedback/PageSkeleton';
+import { PageHeader } from '@/components/layout/PageHeader';
 import { useToast } from '@/components/feedback/ToastContext';
 import { CurrencyInput } from '@/components/ui/CurrencyInput';
 import { apiRequest, ApiError } from '@/lib/api-client';
-import { formatIDR } from '@/lib/money';
+import { AnimatedIDR } from '@/components/ui/AnimatedIDR';
 import { queryKeys } from '@/lib/query-keys';
 import type {
   Category,
@@ -229,36 +230,33 @@ export function RecurringPage() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900">Transaksi Rutin</h1>
-          <p className="mt-1 text-sm text-slate-500">
-            Kelola pemasukan rutin (gaji) dan tagihan tetap (kos, listrik, internet) tanpa input
-            berulang, dijaga anti-duplikasi per tanggal jadwal.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {dueCount > 0 && (
+      <PageHeader
+        title="Transaksi Rutin"
+        description="Kelola pemasukan rutin (gaji) dan tagihan tetap (kos, listrik, internet) tanpa input berulang, dijaga anti-duplikasi per tanggal jadwal."
+        actions={
+          <>
+            {dueCount > 0 && (
+              <button
+                type="button"
+                disabled={processDueMutation.isPending}
+                onClick={() => processDueMutation.mutate()}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-amber-600 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-amber-700 disabled:opacity-50"
+              >
+                <RefreshCw className={`h-4 w-4 ${processDueMutation.isPending ? 'animate-spin' : ''}`} />
+                Proses Jatuh Tempo ({dueCount})
+              </button>
+            )}
             <button
               type="button"
-              disabled={processDueMutation.isPending}
-              onClick={() => processDueMutation.mutate()}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-amber-600 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-amber-700 disabled:opacity-50"
+              onClick={openCreateModal}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-emerald-700"
             >
-              <RefreshCw className={`h-4 w-4 ${processDueMutation.isPending ? 'animate-spin' : ''}`} />
-              Proses Jatuh Tempo ({dueCount})
+              <Plus className="h-4 w-4" />
+              Template Baru
             </button>
-          )}
-          <button
-            type="button"
-            onClick={openCreateModal}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-emerald-700"
-          >
-            <Plus className="h-4 w-4" />
-            Template Baru
-          </button>
-        </div>
-      </div>
+          </>
+        }
+      />
 
       {/* Templates List */}
       {isLoading ? (
@@ -338,11 +336,11 @@ export function RecurringPage() {
                   <h3 className="mt-3 text-base font-bold text-slate-900">{tpl.description}</h3>
                   <p
                     className={`mt-1 text-xl font-extrabold ${
-                      isIncome ? 'text-emerald-700' : 'text-slate-900'
+                      isIncome ? 'text-emerald-700' : 'text-[#132A23]'
                     }`}
                   >
                     {isIncome ? '+' : '-'}
-                    {formatIDR(tpl.amount)}
+                    <AnimatedIDR value={tpl.amount} />
                   </p>
 
                   <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">

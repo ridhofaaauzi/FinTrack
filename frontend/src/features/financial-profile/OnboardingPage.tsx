@@ -3,12 +3,13 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { CheckCircle2, KeyRound } from 'lucide-react';
 import { ProfileSkeleton } from '@/components/feedback/PageSkeleton';
+import { PageHeader } from '@/components/layout/PageHeader';
 import { useToast } from '@/components/feedback/ToastContext';
+import { AnimatedIDR } from '@/components/ui/AnimatedIDR';
 import { CurrencyInput } from '@/components/ui/CurrencyInput';
 import { PasswordInput, PasswordStrengthMeter } from '@/components/ui/PasswordInput';
 import { useAuth } from '@/features/auth/AuthContext';
 import { apiRequest, ApiError } from '@/lib/api-client';
-import { formatIDR } from '@/lib/money';
 import type { FinancialProfile, PayScheme, User } from '@/types/api';
 
 const TIMEZONES = ['Asia/Jakarta', 'Asia/Makassar', 'Asia/Jayapura', 'UTC'];
@@ -143,13 +144,11 @@ export function OnboardingPage() {
   }
 
   return (
-    <div className="mx-auto max-w-2xl space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-slate-900">Profil, Gajian & Akun</h1>
-        <p className="mt-1 text-sm text-slate-600">
-          Atur jadwal gajian, saldo awal, zona waktu, serta informasi akun & password Anda.
-        </p>
-      </div>
+    <div className="space-y-6">
+      <PageHeader
+        title="Profil, Gajian & Akun"
+        description="Atur jadwal gajian, skema gaji, saldo awal, zona waktu, serta informasi akun & password Anda."
+      />
 
       {savedMsg && (
         <div className="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
@@ -179,7 +178,7 @@ export function OnboardingPage() {
           e.preventDefault();
           mutation.mutate();
         }}
-        className="space-y-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-xs"
+        className="space-y-5 rounded-3xl border border-[#DCEBE4]/80 bg-white p-6 shadow-xs"
       >
         <h2 className="text-base font-semibold text-slate-900">Pengaturan Gajian & Saldo Awal</h2>
 
@@ -233,7 +232,7 @@ export function OnboardingPage() {
               className="mt-1 w-full rounded-xl border border-slate-300 pr-3.5 py-2.5 text-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
             />
             <p className="mt-1 text-xs text-slate-500">
-              Preview: {formatIDR(Number(openingBalance || 0))}
+              Preview: <AnimatedIDR value={Number(openingBalance || 0)} />
             </p>
           </div>
 
@@ -335,7 +334,7 @@ export function OnboardingPage() {
               <p className="text-xs text-[#5B736B] sm:col-span-3">
                 Estimasi penuh ({targetWorkDays || 22} hari kerja):{' '}
                 <strong className="text-[#132A23]">
-                  {formatIDR(Number(dailyRate || 0) * Number(targetWorkDays || 22))}
+                  <AnimatedIDR value={Number(dailyRate || 0) * Number(targetWorkDays || 22)} />
                 </strong>{' '}
                 (belum termasuk lembur). Setelah disimpan, menu <strong>Hari Kerja & Lembur</strong> akan aktif di navigasi.
               </p>
@@ -365,11 +364,11 @@ export function OnboardingPage() {
           setPasswordError(null);
           accountMutation.mutate();
         }}
-        className="space-y-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-xs"
+        className="space-y-5 rounded-3xl border border-[#DCEBE4]/80 bg-white p-6 shadow-xs"
       >
         <div className="flex items-center gap-2">
           <KeyRound className="h-4 w-4 text-emerald-600" />
-          <h2 className="text-base font-semibold text-slate-900">Akun & Keamanan Password</h2>
+          <h2 className="text-base font-semibold text-[#132A23]">Akun & Keamanan Password</h2>
         </div>
 
         <div className="grid gap-5 sm:grid-cols-2">

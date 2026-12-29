@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Archive, Plus } from 'lucide-react';
 import { ConfirmDialog } from '@/components/feedback/ConfirmDialog';
 import { CategoriesSkeleton } from '@/components/feedback/PageSkeleton';
+import { PageHeader } from '@/components/layout/PageHeader';
 import { useToast } from '@/components/feedback/ToastContext';
 import { apiRequest, ApiError } from '@/lib/api-client';
 import type { Category, CategoryType } from '@/types/api';
@@ -59,19 +60,17 @@ export function CategoriesPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-slate-900">Kategori Transaksi</h1>
-        <p className="mt-1 text-sm text-slate-600">
-          Kelola kategori pemasukan dan pengeluaran kustom. Kategori yang diarsip tetap tersimpan untuk riwayat transaksi lama.
-        </p>
-      </div>
+      <PageHeader
+        title="Kategori Transaksi"
+        description="Kelola kategori pemasukan dan pengeluaran kustom. Kategori yang diarsip tetap tersimpan untuk riwayat transaksi lama."
+      />
 
       <form
         onSubmit={(e) => {
           e.preventDefault();
           if (name.trim()) createMutation.mutate();
         }}
-        className="flex flex-wrap items-end gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs"
+        className="flex flex-wrap items-end gap-3 rounded-3xl border border-[#DCEBE4]/80 bg-white p-5 shadow-xs"
       >
         <div className="min-w-[200px] flex-1">
           <label htmlFor="cat-name" className="block text-xs font-medium text-slate-700">
@@ -119,7 +118,7 @@ export function CategoriesPage() {
             { title: 'Kategori Pengeluaran', items: expenseCategories },
             { title: 'Kategori Pemasukan', items: incomeCategories },
           ].map((group) => (
-            <section key={group.title} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+            <section key={group.title} className="rounded-3xl border border-[#DCEBE4]/80 bg-white p-5 shadow-xs">
               <h2 className="text-base font-semibold text-slate-900">{group.title}</h2>
               <ul className="mt-3 divide-y divide-slate-100">
                 {group.items.map((c) => (
