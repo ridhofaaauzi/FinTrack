@@ -13,6 +13,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
+import { useTheme } from '@/app/providers/ThemeContext';
 import { AnimatedIDR } from '@/components/ui/AnimatedIDR';
 import { formatCompactIDR, formatIDR } from '@/lib/money';
 import type { CategoryBreakdownItem } from '@/types/api';
@@ -74,6 +75,8 @@ function formatFullDateID(isoDate: string): string {
 }
 
 export function CategoryDonutChart({ items }: { items: CategoryBreakdownItem[] }) {
+  const { resolvedTheme } = useTheme();
+  const isDark = resolvedTheme === 'dark';
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
   const [showAll, setShowAll] = useState(false);
 
@@ -149,10 +152,13 @@ export function CategoryDonutChart({ items }: { items: CategoryBreakdownItem[] }
               formatter={(value) => formatIDR(Number(value ?? 0))}
               contentStyle={{
                 borderRadius: '14px',
-                border: '1px solid #DCEBE4',
-                boxShadow: '0 8px 24px rgba(19, 42, 35, 0.08)',
+                border: isDark ? '1px solid #1F352E' : '1px solid #DCEBE4',
+                backgroundColor: isDark ? '#12201C' : '#FFFFFF',
+                color: isDark ? '#EBF5F0' : '#132A23',
+                boxShadow: '0 8px 24px rgba(19, 42, 35, 0.14)',
                 fontSize: '12px',
               }}
+              itemStyle={{ color: isDark ? '#EBF5F0' : '#132A23' }}
             />
           </PieChart>
         </ResponsiveContainer>
@@ -313,6 +319,8 @@ function CashFlowTooltip({ active, payload }: { active?: boolean; payload?: Cust
 }
 
 export function CashFlowBarChart({ points }: { points: TrendPoint[] }) {
+  const { resolvedTheme } = useTheme();
+  const isDark = resolvedTheme === 'dark';
   const [filter, setFilter] = useState<CashFlowFilter>('all');
 
   const chartData = useMemo(
@@ -399,23 +407,27 @@ export function CashFlowBarChart({ points }: { points: TrendPoint[] }) {
       <div className="h-60 w-full">
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={chartData} margin={{ top: 10, right: 8, left: 0, bottom: 2 }} barGap={4}>
-            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E2EFE9" />
+            <CartesianGrid
+              strokeDasharray="3 3"
+              vertical={false}
+              stroke={isDark ? '#1F352E' : '#E2EFE9'}
+            />
             <XAxis
               dataKey="shortDate"
-              tick={{ fontSize: 11, fill: '#5B736B' }}
-              axisLine={{ stroke: '#DCEBE4' }}
+              tick={{ fontSize: 11, fill: isDark ? '#8AA89E' : '#5B736B' }}
+              axisLine={{ stroke: isDark ? '#1F352E' : '#DCEBE4' }}
               tickLine={false}
             />
             <YAxis
               tickFormatter={(v) => formatCompactIDR(Number(v ?? 0))}
-              tick={{ fontSize: 10, fill: '#64748B' }}
+              tick={{ fontSize: 10, fill: isDark ? '#8AA89E' : '#64748B' }}
               axisLine={false}
               tickLine={false}
               width={58}
             />
             <Tooltip
               content={<CashFlowTooltip />}
-              cursor={{ fill: '#E6F7EF', fillOpacity: 0.45 }}
+              cursor={{ fill: isDark ? '#10B981' : '#E6F7EF', fillOpacity: isDark ? 0.14 : 0.45 }}
             />
             {filter === 'expense' && avgExpense > 0 && (
               <ReferenceLine

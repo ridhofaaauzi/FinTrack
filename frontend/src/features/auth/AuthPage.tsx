@@ -3,7 +3,8 @@ import { useSearchParams } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { CheckCircle2, Wallet } from 'lucide-react';
+import { CheckCircle2, Moon, Sun, Wallet } from 'lucide-react';
+import { useTheme } from '@/app/providers/ThemeContext';
 import { ColdStartNotice } from '@/components/feedback/PageSkeleton';
 import { PasswordInput, PasswordStrengthMeter } from '@/components/ui/PasswordInput';
 import { useAuth } from '@/features/auth/AuthContext';
@@ -59,6 +60,7 @@ export function AuthPage() {
   const [serverError, setServerError] = useState<string | null>(null);
   const [infoMessage, setInfoMessage] = useState<string | null>(null);
   const { login, register: registerUser } = useAuth();
+  const { resolvedTheme, toggleTheme } = useTheme();
 
   const loginForm = useForm<LoginForm>({ resolver: zodResolver(loginSchema) });
   const registerForm = useForm<RegisterForm>({ resolver: zodResolver(registerSchema) });
@@ -138,14 +140,25 @@ export function AuthPage() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-[#F5FBF8] px-4 py-12">
       <div className="w-full max-w-md rounded-3xl border border-[#DCEBE4] bg-white p-8 shadow-sm shadow-emerald-950/5">
-        <div className="flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-sm shadow-emerald-600/20">
-            <Wallet className="h-5 w-5" />
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-sm shadow-emerald-600/20">
+              <Wallet className="h-5 w-5" />
+            </div>
+            <div>
+              <h1 className="text-xl font-extrabold text-[#132A23]">FinTrack</h1>
+              <p className="text-xs text-[#5B736B]">Kontrol cash flow &amp; limit harian hingga gajian</p>
+            </div>
           </div>
-          <div>
-            <h1 className="text-xl font-extrabold text-[#132A23]">FinTrack</h1>
-            <p className="text-xs text-[#5B736B]">Kontrol cash flow &amp; limit harian hingga gajian</p>
-          </div>
+          <button
+            type="button"
+            onClick={toggleTheme}
+            aria-label={resolvedTheme === 'dark' ? 'Aktifkan mode terang' : 'Aktifkan mode gelap'}
+            title={resolvedTheme === 'dark' ? 'Mode Terang' : 'Mode Gelap'}
+            className="rounded-xl p-2 text-[#5B736B] transition hover:bg-[#E6F7EF]/70 hover:text-[#132A23]"
+          >
+            {resolvedTheme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+          </button>
         </div>
 
         {(mode === 'login' || mode === 'register') && (
