@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { CheckCircle2, KeyRound } from 'lucide-react';
 import { useToast } from '@/components/feedback/ToastContext';
 import { CurrencyInput } from '@/components/ui/CurrencyInput';
+import { PasswordInput } from '@/components/ui/PasswordInput';
 import { useAuth } from '@/features/auth/AuthContext';
 import { apiRequest, ApiError } from '@/lib/api-client';
 import { formatIDR } from '@/lib/money';
@@ -295,14 +296,13 @@ export function OnboardingPage() {
             <label htmlFor="cur-pass" className="block text-sm font-medium text-slate-700">
               Password Saat Ini
             </label>
-            <input
+            <PasswordInput
               id="cur-pass"
-              type="password"
               autoComplete="current-password"
               value={currentPassword}
               onChange={(e) => setCurrentPassword(e.target.value)}
               placeholder="Isi hanya jika ganti password"
-              className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-emerald-500 focus:outline-none"
+              className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-emerald-500 focus:outline-none"
             />
           </div>
 
@@ -310,15 +310,14 @@ export function OnboardingPage() {
             <label htmlFor="new-pass" className="block text-sm font-medium text-slate-700">
               Password Baru (min. 8 karakter)
             </label>
-            <input
+            <PasswordInput
               id="new-pass"
-              type="password"
               autoComplete="new-password"
               minLength={8}
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
               placeholder="Kosongkan jika tidak diubah"
-              className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-emerald-500 focus:outline-none"
+              className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-emerald-500 focus:outline-none"
             />
           </div>
         </div>
