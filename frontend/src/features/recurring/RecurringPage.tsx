@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import {
   CalendarClock,
   Pause,
@@ -54,6 +55,7 @@ function todayISODate(): string {
 }
 
 export function RecurringPage() {
+  const { t } = useTranslation();
   const queryClient = useQueryClient();
   const toast = useToast();
 
@@ -222,7 +224,7 @@ export function RecurringPage() {
 
   const templates = tplData?.templates ?? [];
   const today = todayISODate();
-  const dueCount = templates.filter((t) => t.is_active && t.next_run_date <= today).length;
+  const dueCount = templates.filter((tpl) => tpl.is_active && tpl.next_run_date <= today).length;
   const filteredCategories = (catData?.categories ?? []).filter(
     (c) => c.category_type === txType && !c.is_archived,
   );
@@ -231,8 +233,8 @@ export function RecurringPage() {
     <div className="space-y-6">
       {/* Header */}
       <PageHeader
-        title="Transaksi Rutin"
-        description="Kelola pemasukan rutin (gaji) dan tagihan tetap (kos, listrik, internet) tanpa input berulang, dijaga anti-duplikasi per tanggal jadwal."
+        title={t('pages.recurringTitle')}
+        description={t('pages.recurringDesc')}
         actions={
           <>
             {dueCount > 0 && (
@@ -243,7 +245,7 @@ export function RecurringPage() {
                 className="inline-flex items-center gap-1.5 rounded-xl bg-amber-600 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-amber-700 disabled:opacity-50"
               >
                 <RefreshCw className={`h-4 w-4 ${processDueMutation.isPending ? 'animate-spin' : ''}`} />
-                Proses Jatuh Tempo ({dueCount})
+                {t('recurring.processDue', { count: dueCount })}
               </button>
             )}
             <button
@@ -252,7 +254,7 @@ export function RecurringPage() {
               className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-emerald-700"
             >
               <Plus className="h-4 w-4" />
-              Template Baru
+              {t('recurring.newTemplate')}
             </button>
           </>
         }
@@ -267,11 +269,10 @@ export function RecurringPage() {
             <Repeat className="h-6 w-6" />
           </div>
           <h2 className="mt-3 text-base font-semibold text-slate-900">
-            Belum ada template transaksi rutin
+            {t('recurring.emptyTitle')}
           </h2>
           <p className="mx-auto mt-1 max-w-md text-sm text-slate-500">
-            Tambahkan jadwal Gaji bulanan, Bayar Kos, Internet, atau langganan rutin agar tinggal
-            1 klik catat saat jatuh tempo.
+            {t('recurring.emptyDesc')}
           </p>
           <button
             type="button"
@@ -279,7 +280,7 @@ export function RecurringPage() {
             className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
           >
             <Plus className="h-4 w-4" />
-            Buat Template Pertama
+            {t('recurring.newTemplate')}
           </button>
         </div>
       ) : (
@@ -308,12 +309,12 @@ export function RecurringPage() {
                             : 'bg-rose-50 text-rose-700'
                         }`}
                       >
-                        {isIncome ? 'Pemasukan' : 'Pengeluaran'}
+                        {isIncome ? t('common.income') : t('common.expense')}
                       </span>
                       <span className="rounded-lg bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">
-                        {FREQ_LABELS[tpl.frequency]}
+                        {t(`recurring.freq.${tpl.frequency}`, { defaultValue: FREQ_LABELS[tpl.frequency] })}
                         {tpl.frequency === 'monthly' && tpl.day_of_month
-                          ? ` (tgl ${tpl.day_of_month})`
+                          ? ` (#${tpl.day_of_month})`
                           : ''}
                       </span>
                       {tpl.category_name && (
@@ -324,11 +325,11 @@ export function RecurringPage() {
                     </div>
                     {!tpl.is_active ? (
                       <span className="rounded-full bg-slate-200 px-2.5 py-0.5 text-[11px] font-semibold text-slate-600">
-                        Dijeda
+                        {t('common.archived')}
                       </span>
                     ) : isDue ? (
                       <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800">
-                        Jatuh Tempo
+                        Due
                       </span>
                     ) : null}
                   </div>
@@ -346,12 +347,12 @@ export function RecurringPage() {
                   <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
                     <span className="inline-flex items-center gap-1">
                       <CalendarClock className="h-3.5 w-3.5" />
-                      Jadwal berikutnya: <strong className="text-slate-700">{tpl.next_run_date}</strong>
+                      {t('recurring.nextSchedule')} <strong className="text-slate-700">{tpl.next_run_date}</strong>
                     </span>
                     {tpl.generated_count > 0 && (
                       <span>
-                        Tercatat {tpl.generated_count}x
-                        {tpl.last_generated_date ? ` (terakhir ${tpl.last_generated_date})` : ''}
+                        {tpl.generated_count}x
+                        {tpl.last_generated_date ? ` (${tpl.last_generated_date})` : ''}
                       </span>
                     )}
                   </div>
@@ -366,7 +367,7 @@ export function RecurringPage() {
                       className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-50"
                     >
                       <Play className="h-3.5 w-3.5" />
-                      Catat Sekarang
+                      {t('recurring.generateNow')}
                     </button>
                   )}
                   <button
@@ -375,7 +376,7 @@ export function RecurringPage() {
                     className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50"
                   >
                     <Pencil className="h-3.5 w-3.5" />
-                    Edit
+                    {t('common.edit')}
                   </button>
                   <button
                     type="button"
@@ -384,18 +385,18 @@ export function RecurringPage() {
                   >
                     {tpl.is_active ? (
                       <>
-                        <Pause className="h-3.5 w-3.5" /> Jeda
+                        <Pause className="h-3.5 w-3.5" /> Pause
                       </>
                     ) : (
                       <>
-                        <Play className="h-3.5 w-3.5" /> Aktifkan
+                        <Play className="h-3.5 w-3.5" /> {t('common.active')}
                       </>
                     )}
                   </button>
                   <button
                     type="button"
                     onClick={() => setDeletingTpl(tpl)}
-                    aria-label="Hapus template"
+                    aria-label={t('common.delete')}
                     className="ml-auto rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
                   >
                     <Trash2 className="h-4 w-4" />

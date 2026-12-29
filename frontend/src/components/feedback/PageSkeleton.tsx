@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Coins, TrendingUp, Wallet } from 'lucide-react';
 
 function Bone({ className = '' }: { className?: string }) {
@@ -6,6 +7,7 @@ function Bone({ className = '' }: { className?: string }) {
 }
 
 export function ColdStartNotice() {
+  const { t } = useTranslation();
   const [slow, setSlow] = useState(false);
 
   useEffect(() => {
@@ -17,7 +19,7 @@ export function ColdStartNotice() {
 
   return (
     <div className="rounded-2xl border border-amber-200/80 bg-amber-50/80 px-4 py-2.5 text-center text-xs text-amber-800">
-      Server sedang bangun dari mode hemat daya. Mohon tunggu sebentar...
+      {t('common.coldStart')}
     </div>
   );
 }
@@ -39,12 +41,13 @@ const hopIcons = [
 
 /** Playful branded splash loader inspired by DateBite's hopping icon pill. */
 export function AppSplashLoader() {
+  const { t } = useTranslation();
   return (
     <div
       className="flex min-h-screen flex-col items-center justify-center gap-4 bg-[#F5FBF8] px-6 text-center"
       role="status"
       aria-live="polite"
-      aria-label="Menyiapkan FinTrack"
+      aria-label={t('common.preparingApp')}
     >
       <div className="flex items-end gap-3.5 rounded-full bg-[#E6F7EF] px-7 py-4 text-emerald-600 shadow-xs ring-1 ring-emerald-500/15">
         {hopIcons.map(({ Icon, delay }, idx) => (
@@ -61,7 +64,7 @@ export function AppSplashLoader() {
 
       <div className="space-y-1">
         <p className="text-base font-extrabold text-[#132A23]">FinTrack</p>
-        <p className="text-xs text-[#5B736B]">Menyiapkan ringkasan keuanganmu...</p>
+        <p className="text-xs text-[#5B736B]">{t('common.preparingApp')}</p>
       </div>
 
       <div className="mt-2 max-w-sm">

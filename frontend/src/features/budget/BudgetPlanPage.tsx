@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { AlertTriangle, Briefcase, CheckCircle2, Plus, Trash2 } from 'lucide-react';
 import { BudgetSkeleton } from '@/components/feedback/PageSkeleton';
@@ -19,6 +20,7 @@ interface AllocationRow {
 }
 
 export function BudgetPlanPage() {
+  const { t } = useTranslation();
   const queryClient = useQueryClient();
 
   const { data, isPending, isFetching, error, refetch } = useQuery({
@@ -146,10 +148,15 @@ export function BudgetPlanPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Rencana Budget Periode Aktif"
+        title={t('pages.budgetTitle')}
         description={
           data
-            ? `Periode ${data.period.start_date} s/d ${data.period.end_date} (${data.metrics.remaining_days} hari menuju gajian ${data.period.next_payday})`
+            ? t('pages.budgetDesc', {
+                start: data.period.start_date,
+                end: data.period.end_date,
+                days: data.metrics.remaining_days,
+                next: data.period.next_payday,
+              })
             : undefined
         }
       />
@@ -180,10 +187,13 @@ export function BudgetPlanPage() {
               <Briefcase className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />
               <div className="text-xs text-[#132A23]">
                 <p className="font-bold">
-                  Mode Gaji Harian ({workSummary.totals.worked_days} / {workSummary.target_work_days} hari masuk)
+                  {t('budget.dailyModeTitle', {
+                    worked: workSummary.totals.worked_days,
+                    target: workSummary.target_work_days,
+                  })}
                 </p>
                 <p className="mt-0.5 text-[#5B736B]">
-                  Terkumpul: <strong>{formatIDR(workSummary.totals.accrued_total_pay)}</strong> · Proyeksi penuh:{' '}
+                  {t('budget.accrued')} <strong>{formatIDR(workSummary.totals.accrued_total_pay)}</strong> · {t('budget.projectedFull')}{' '}
                   <strong>{formatIDR(workSummary.totals.projected_total_pay)}</strong>
                 </p>
               </div>
@@ -194,14 +204,14 @@ export function BudgetPlanPage() {
                 onClick={() => setPlannedIncome(String(workSummary.totals.accrued_total_pay))}
                 className="rounded-xl border border-[#DCEBE4] bg-white px-3 py-1.5 text-xs font-semibold text-[#132A23] transition hover:bg-[#E6F7EF]"
               >
-                Pakai Terkumpul
+                {t('budget.useAccrued')}
               </button>
               <button
                 type="button"
                 onClick={() => setPlannedIncome(String(workSummary.totals.projected_total_pay))}
                 className="rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-700"
               >
-                Pakai Proyeksi
+                {t('budget.useProjected')}
               </button>
             </div>
           </div>
@@ -210,7 +220,7 @@ export function BudgetPlanPage() {
         <div className="grid gap-5 sm:grid-cols-2">
           <div>
             <label htmlFor="planned-income" className="block text-sm font-medium text-slate-700">
-              Rencana Pendapatan Periode Ini (IDR)
+              {t('budget.plannedIncomeLabel')}
             </label>
             <CurrencyInput
               id="planned-income"
@@ -220,13 +230,13 @@ export function BudgetPlanPage() {
               className="mt-1 w-full rounded-xl border border-slate-300 pr-3.5 py-2.5 text-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
             />
             <p className="mt-1 text-xs text-slate-500">
-              Nilai rencana tidak langsung menambah kas aktual sampai transaksi pemasukan dicatat.
+              {t('budget.plannedIncomeHint')}
             </p>
           </div>
 
           <div>
             <label htmlFor="calc-basis" className="block text-sm font-medium text-slate-700">
-              Basis Perhitungan
+              {t('budget.calcBasisLabel')}
             </label>
             <select
               id="calc-basis"
@@ -234,21 +244,21 @@ export function BudgetPlanPage() {
               onChange={(e) => setBasis(e.target.value as 'planned_income' | 'actual_funds')}
               className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
             >
-              <option value="planned_income">Rencana Pendapatan (Gaji Tetap)</option>
-              <option value="actual_funds">Dana Aktual Tersedia (Freelance / Tidak Tetap)</option>
+              <option value="planned_income">{t('budget.basisPlanned')}</option>
+              <option value="actual_funds">{t('budget.basisActual')}</option>
             </select>
           </div>
         </div>
 
         <div>
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-slate-900">Alokasi Terproteksi (Kewajiban Tetap, Tabungan, Lainnya)</h2>
+            <h2 className="text-sm font-semibold text-slate-900">{t('budget.allocationsTitle')}</h2>
             <button
               type="button"
               onClick={() => setRows([...rows, { allocation_type: 'fixed', name: '', amount: '0' }])}
               className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
             >
-              <Plus className="h-3.5 w-3.5" /> Tambah Alokasi
+              <Plus className="h-3.5 w-3.5" /> {t('budget.addAllocation')}
             </button>
           </div>
 
@@ -256,7 +266,7 @@ export function BudgetPlanPage() {
             {rows.map((row, idx) => (
               <div key={idx} className="grid grid-cols-12 gap-2">
                 <select
-                  aria-label="Tipe alokasi"
+                  aria-label="Allocation type"
                   value={row.allocation_type}
                   onChange={(e) => {
                     const next = [...rows];
@@ -265,14 +275,14 @@ export function BudgetPlanPage() {
                   }}
                   className="col-span-4 rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-xs sm:col-span-3"
                 >
-                  <option value="fixed">Tetap (Fixed)</option>
-                  <option value="savings">Tabungan</option>
-                  <option value="other">Lainnya</option>
+                  <option value="fixed">{t('budget.allocationFixed')}</option>
+                  <option value="savings">{t('budget.allocationSavings')}</option>
+                  <option value="other">{t('common.optional')}</option>
                 </select>
                 <input
-                  aria-label="Nama alokasi"
+                  aria-label="Allocation name"
                   type="text"
-                  placeholder="Nama pos alokasi"
+                  placeholder={t('budget.allocationNamePlaceholder')}
                   value={row.name}
                   onChange={(e) => {
                     const next = [...rows];
@@ -283,7 +293,7 @@ export function BudgetPlanPage() {
                 />
                 <div className="col-span-3">
                   <CurrencyInput
-                    aria-label="Nominal alokasi"
+                    aria-label="Allocation amount"
                     value={row.amount}
                     onValueChange={(val) => {
                       const next = [...rows];
@@ -295,7 +305,7 @@ export function BudgetPlanPage() {
                 </div>
                 <button
                   type="button"
-                  aria-label="Hapus alokasi"
+                  aria-label={t('common.delete')}
                   onClick={() => setRows(rows.filter((_, i) => i !== idx))}
                   className="col-span-1 flex items-center justify-center rounded-xl text-slate-400 hover:bg-rose-50 hover:text-rose-600"
                 >
@@ -311,26 +321,26 @@ export function BudgetPlanPage() {
           {exceeds && (
             <div className="mb-3 flex items-center gap-2 text-xs font-semibold text-rose-700">
               <AlertTriangle className="h-4 w-4 shrink-0" />
-              Peringatan: Total alokasi ({formatIDR(protectedTotal)}) melebihi rencana pendapatan ({formatIDR(incomeVal)}). Variable budget diset Rp0.
+              {t('budget.totalProtected')} ({formatIDR(protectedTotal)}) &gt; {formatIDR(incomeVal)}
             </div>
           )}
           <div className="grid gap-3 sm:grid-cols-3">
             <div>
-              <p className="text-xs text-slate-600">Total Terproteksi</p>
+              <p className="text-xs text-slate-600">{t('budget.totalProtected')}</p>
               <p className="text-base font-bold text-[#132A23]">
                 <AnimatedIDR value={protectedTotal} />
               </p>
             </div>
             <div>
-              <p className="text-xs text-slate-600">Estimasi Variable Budget</p>
+              <p className="text-xs text-slate-600">{t('budget.estimatedVariable')}</p>
               <p className="text-base font-bold text-emerald-700">
                 <AnimatedIDR value={previewVariable} />
               </p>
             </div>
             <div>
-              <p className="text-xs text-slate-600">Estimasi Limit Harian Awal</p>
+              <p className="text-xs text-slate-600">{t('budget.estimatedDaily')}</p>
               <p className="text-base font-bold text-[#132A23]">
-                <AnimatedIDR value={previewDaily} /> / hari
+                <AnimatedIDR value={previewDaily} /> {t('common.perDay')}
               </p>
             </div>
           </div>
@@ -342,7 +352,7 @@ export function BudgetPlanPage() {
             disabled={mutation.isPending}
             className="rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-60"
           >
-            {mutation.isPending ? 'Menyimpan...' : 'Simpan & Konfirmasi Plan'}
+            {mutation.isPending ? t('common.saving') : t('budget.savePlan')}
           </button>
         </div>
       </form>

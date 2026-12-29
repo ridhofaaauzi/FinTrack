@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AnimatePresence, motion } from 'motion/react';
+import { useTranslation } from 'react-i18next';
 import { Bell, Check, CheckCheck } from 'lucide-react';
 import { AnimatedIDR } from '@/components/ui/AnimatedIDR';
 import { apiRequest } from '@/lib/api-client';
@@ -39,6 +40,7 @@ function renderNotificationMessage(message: string): ReactNode {
 }
 
 export function NotificationBell({ align = 'right' }: NotificationBellProps) {
+  const { t, i18n } = useTranslation();
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -119,7 +121,7 @@ export function NotificationBell({ align = 'right' }: NotificationBellProps) {
             }`}
           >
           <div className="flex items-center justify-between border-b border-[#DCEBE4]/70 px-4 py-3">
-            <span className="text-sm font-bold text-[#132A23]">Notifikasi</span>
+            <span className="text-sm font-bold text-[#132A23]">{t('notifications.title')}</span>
             {unreadCount > 0 && (
               <button
                 type="button"
@@ -128,7 +130,7 @@ export function NotificationBell({ align = 'right' }: NotificationBellProps) {
                 className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 hover:underline disabled:opacity-50"
               >
                 <CheckCheck className="h-3.5 w-3.5" />
-                Tandai semua dibaca
+                {t('notifications.markAllRead')}
               </button>
             )}
           </div>
@@ -136,7 +138,7 @@ export function NotificationBell({ align = 'right' }: NotificationBellProps) {
           <div className="max-h-80 overflow-y-auto">
             {items.length === 0 ? (
               <p className="px-4 py-8 text-center text-xs text-slate-400">
-                Belum ada notifikasi saat ini.
+                {t('notifications.empty')}
               </p>
             ) : (
               <ul className="divide-y divide-[#DCEBE4]/50">
@@ -154,7 +156,7 @@ export function NotificationBell({ align = 'right' }: NotificationBellProps) {
                           {renderNotificationMessage(n.message)}
                         </p>
                         <p className="mt-1 text-[10px] text-slate-400">
-                          {new Date(n.created_at).toLocaleString('id-ID', {
+                          {new Date(n.created_at).toLocaleString(i18n.language === 'en' ? 'en-US' : 'id-ID', {
                             dateStyle: 'medium',
                             timeStyle: 'short',
                           })}
@@ -164,7 +166,7 @@ export function NotificationBell({ align = 'right' }: NotificationBellProps) {
                         <button
                           type="button"
                           onClick={() => markReadMutation.mutate(n.id)}
-                          title="Tandai sudah dibaca"
+                          title={t('notifications.markRead')}
                           className="shrink-0 rounded-lg p-1 text-emerald-600 transition hover:bg-emerald-100"
                         >
                           <Check className="h-3.5 w-3.5" />

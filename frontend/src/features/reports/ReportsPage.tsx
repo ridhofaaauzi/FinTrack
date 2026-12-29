@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import { Download, Printer } from 'lucide-react';
 import { CashFlowBarChart, CategoryDonutChart } from '@/components/charts/FinanceCharts';
 import { ReportsSkeleton } from '@/components/feedback/PageSkeleton';
@@ -12,6 +13,7 @@ import { queryKeys } from '@/lib/query-keys';
 import type { ReportsOverview } from '@/types/api';
 
 export function ReportsPage() {
+  const { t } = useTranslation();
   const toast = useToast();
   const [mode, setMode] = useState<'payday_period' | 'calendar_month'>('payday_period');
   const [month, setMonth] = useState(() => new Date().toISOString().slice(0, 7));
@@ -413,10 +415,8 @@ export function ReportsPage() {
     <div className="space-y-6">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div>
-          <h1 className="text-2xl font-extrabold text-[#132A23]">Laporan Keuangan</h1>
-          <p className="mt-1 text-sm text-[#5B736B]">
-            Bandingkan ringkasan berdasarkan siklus gajian (payday period) atau bulan kalender.
-          </p>
+          <h1 className="text-2xl font-extrabold text-[#132A23]">{t('reports.title')}</h1>
+          <p className="mt-1 text-sm text-[#5B736B]">{t('reports.subtitle')}</p>
         </div>
 
         <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center">
@@ -430,7 +430,7 @@ export function ReportsPage() {
                   : 'text-[#5B736B] hover:text-[#132A23]'
               }`}
             >
-              Periode Gajian
+              {t('reports.paydayMode')}
             </button>
             <button
               type="button"
@@ -441,14 +441,14 @@ export function ReportsPage() {
                   : 'text-[#5B736B] hover:text-[#132A23]'
               }`}
             >
-              Bulan Kalender
+              {t('reports.calendarMode')}
             </button>
           </div>
 
           {mode === 'calendar_month' && (
             <input
               type="month"
-              aria-label="Pilih bulan kalender"
+              aria-label={t('reports.calendarMode')}
               value={month}
               onChange={(e) => setMonth(e.target.value)}
               className="w-full rounded-2xl border border-[#DCEBE4] bg-white px-3.5 py-2 text-xs font-medium text-[#132A23] sm:w-auto sm:py-1.5"
@@ -463,7 +463,7 @@ export function ReportsPage() {
                 onClick={() => void handleExportReportExcel()}
                 className="inline-flex items-center justify-center gap-1.5 rounded-2xl border border-[#DCEBE4] bg-white px-3.5 py-2 text-xs font-semibold text-[#132A23] transition hover:bg-[#E6F7EF]/60 disabled:opacity-60 sm:py-1.5"
               >
-                <Download className="h-3.5 w-3.5" /> {exportingExcel ? 'Membuat Excel...' : 'Export Excel'}
+                <Download className="h-3.5 w-3.5" /> {exportingExcel ? t('reports.exportingExcel') : t('reports.exportExcel')}
               </button>
               <button
                 type="button"
@@ -471,7 +471,7 @@ export function ReportsPage() {
                 onClick={() => void handleExportReportPDF()}
                 className="inline-flex items-center justify-center gap-1.5 rounded-2xl border border-[#DCEBE4] bg-white px-3.5 py-2 text-xs font-semibold text-[#132A23] transition hover:bg-[#E6F7EF]/60 disabled:opacity-60 sm:py-1.5"
               >
-                <Printer className="h-3.5 w-3.5" /> {exportingPDF ? 'Membuat PDF...' : 'Export PDF'}
+                <Printer className="h-3.5 w-3.5" /> {exportingPDF ? t('reports.exportingPDF') : t('reports.exportPDF')}
               </button>
             </div>
           )}
@@ -482,39 +482,39 @@ export function ReportsPage() {
         <ReportsSkeleton />
       ) : !summary ? (
         <div className="rounded-3xl border border-[#DCEBE4]/80 bg-white p-6 text-sm text-[#5B736B]">
-          Laporan belum tersedia. Pastikan jadwal gajian sudah dikonfigurasi.
+          {t('reports.noDailyData')}
         </div>
       ) : (
         <>
           <div className="flex flex-wrap items-center gap-1.5 text-xs font-medium text-[#5B736B]">
-            <span>Mode aktif:</span>
+            <span>{t('reports.activeMode')}</span>
             <span className="rounded-full bg-[#E6F7EF] px-2.5 py-0.5 font-semibold text-emerald-800">
-              {summary.report_mode === 'payday_period' ? 'Periode Gajian' : 'Bulan Kalender'}
+              {summary.report_mode === 'payday_period' ? t('reports.paydayMode') : t('reports.calendarMode')}
             </span>
             <span>• {summary.start_date} s/d {summary.end_date}</span>
           </div>
 
           <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
             <div className="min-w-0 rounded-3xl border border-[#DCEBE4]/80 bg-white p-4 shadow-xs sm:p-5">
-              <p className="text-[11px] font-medium text-[#5B736B] sm:text-xs">Total Pemasukan</p>
+              <p className="text-[11px] font-medium text-[#5B736B] sm:text-xs">{t('reports.totalIncome')}</p>
               <p className="mt-1 truncate text-base font-extrabold text-emerald-700 sm:text-xl">
                 <AnimatedIDR value={summary.total_income} />
               </p>
             </div>
             <div className="min-w-0 rounded-3xl border border-[#DCEBE4]/80 bg-white p-4 shadow-xs sm:p-5">
-              <p className="text-[11px] font-medium text-[#5B736B] sm:text-xs">Total Pengeluaran</p>
+              <p className="text-[11px] font-medium text-[#5B736B] sm:text-xs">{t('reports.totalExpenses')}</p>
               <p className="mt-1 truncate text-base font-extrabold text-rose-700 sm:text-xl">
                 <AnimatedIDR value={summary.total_expenses} />
               </p>
             </div>
             <div className="min-w-0 rounded-3xl border border-[#DCEBE4]/80 bg-white p-4 shadow-xs sm:p-5">
-              <p className="text-[11px] font-medium text-[#5B736B] sm:text-xs">Pengeluaran Variabel</p>
+              <p className="text-[11px] font-medium text-[#5B736B] sm:text-xs">{t('reports.variableExpenses')}</p>
               <p className="mt-1 truncate text-base font-extrabold text-[#132A23] sm:text-xl">
                 <AnimatedIDR value={summary.variable_expenses} />
               </p>
             </div>
             <div className="min-w-0 rounded-3xl border border-[#DCEBE4]/80 bg-white p-4 shadow-xs sm:p-5">
-              <p className="text-[11px] font-medium text-[#5B736B] sm:text-xs">Arus Kas Bersih</p>
+              <p className="text-[11px] font-medium text-[#5B736B] sm:text-xs">{t('reports.netCashFlow')}</p>
               <p
                 className={`mt-1 truncate text-base font-extrabold sm:text-xl ${
                   summary.net_cash_flow >= 0 ? 'text-emerald-700' : 'text-rose-700'
@@ -527,28 +527,30 @@ export function ReportsPage() {
 
           {/* Full-width Trend Chart so daily bars have full breathing room */}
           <section className="min-w-0 rounded-3xl border border-[#DCEBE4]/80 bg-white p-5 shadow-xs sm:p-6">
-            <h2 className="text-base font-bold text-[#132A23]">Grafik Tren Harian (Masuk vs Keluar)</h2>
+            <h2 className="text-base font-bold text-[#132A23]">{t('reports.dailyTrendChart')}</h2>
             <CashFlowBarChart points={trends?.points ?? []} />
           </section>
 
           {/* Balanced 2-column row: Category Donut + Daily Cash-Flow Table */}
           <div className="grid gap-5 lg:grid-cols-2">
             <section className="min-w-0 rounded-3xl border border-[#DCEBE4]/80 bg-white p-5 shadow-xs sm:p-6">
-              <h2 className="text-base font-bold text-[#132A23]">Pengeluaran per Kategori</h2>
+              <h2 className="text-base font-bold text-[#132A23]">{t('reports.expensesByCategory')}</h2>
               <CategoryDonutChart items={byCategory?.categories ?? []} />
             </section>
 
             <section className="min-w-0 rounded-3xl border border-[#DCEBE4]/80 bg-white p-5 shadow-xs sm:p-6">
               <div className="flex items-center justify-between gap-2">
-                <h2 className="text-base font-bold text-[#132A23]">Rincian Arus Kas Harian</h2>
+                <h2 className="text-base font-bold text-[#132A23]">{t('reports.dailyBreakdown')}</h2>
                 {trends && trends.points.length > 0 && (
-                  <span className="text-xs font-medium text-[#5B736B]">{trends.points.length} hari</span>
+                  <span className="text-xs font-medium text-[#5B736B]">
+                    {t('reports.daysRecorded', { count: trends.points.length })}
+                  </span>
                 )}
               </div>
 
               {!trends || trends.points.length === 0 ? (
                 <div className="mt-4 rounded-2xl border border-dashed border-[#DCEBE4] bg-[#F5FBF8]/60 px-4 py-8 text-center">
-                  <p className="text-sm font-medium text-[#5B736B]">Belum ada rincian harian pada periode ini.</p>
+                  <p className="text-sm font-medium text-[#5B736B]">{t('reports.noDailyData')}</p>
                 </div>
               ) : (
                 <>
@@ -566,15 +568,15 @@ export function ReportsPage() {
                               pt.net_cash_flow >= 0 ? 'text-emerald-700' : 'text-rose-700'
                             }`}
                           >
-                            Net: {formatIDR(pt.net_cash_flow)}
+                            {t('charts.netLabel')}: {formatIDR(pt.net_cash_flow)}
                           </span>
                         </div>
                         <div className="mt-1 flex items-center justify-between text-[11px] text-[#5B736B] tabular-nums">
                           <span>
-                            Masuk: <strong className="text-emerald-700">{formatIDR(pt.total_income)}</strong>
+                            {t('charts.inLabel')}: <strong className="text-emerald-700">{formatIDR(pt.total_income)}</strong>
                           </span>
                           <span>
-                            Keluar: <strong className="text-rose-700">{formatIDR(pt.total_expenses)}</strong>
+                            {t('charts.outLabel')}: <strong className="text-rose-700">{formatIDR(pt.total_expenses)}</strong>
                           </span>
                         </div>
                       </div>
@@ -586,10 +588,10 @@ export function ReportsPage() {
                     <table className="w-full table-fixed text-left text-xs">
                       <thead>
                         <tr className="border-b border-[#DCEBE4]/80 text-[#5B736B]">
-                          <th className="w-[26%] py-2 pr-2 font-medium">Tanggal</th>
-                          <th className="w-[24%] py-2 pr-2 text-right font-medium">Masuk</th>
-                          <th className="w-[24%] py-2 pr-2 text-right font-medium">Keluar</th>
-                          <th className="w-[26%] py-2 text-right font-medium">Net</th>
+                          <th className="w-[26%] py-2 pr-2 font-medium">{t('reports.dateCol')}</th>
+                          <th className="w-[24%] py-2 pr-2 text-right font-medium">{t('reports.inCol')}</th>
+                          <th className="w-[24%] py-2 pr-2 text-right font-medium">{t('reports.outCol')}</th>
+                          <th className="w-[26%] py-2 text-right font-medium">{t('reports.netCol')}</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-[#DCEBE4]/50 tabular-nums">

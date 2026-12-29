@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { motion } from 'motion/react';
+import { useTranslation } from 'react-i18next';
 import {
   Bar,
   BarChart,
@@ -75,6 +76,7 @@ function formatFullDateID(isoDate: string): string {
 }
 
 export function CategoryDonutChart({ items }: { items: CategoryBreakdownItem[] }) {
+  const { t } = useTranslation();
   const { resolvedTheme } = useTheme();
   const isDark = resolvedTheme === 'dark';
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
@@ -90,10 +92,8 @@ export function CategoryDonutChart({ items }: { items: CategoryBreakdownItem[] }
   if (sorted.length === 0 || total <= 0) {
     return (
       <div className="mt-4 rounded-2xl border border-dashed border-[#DCEBE4] bg-[#F5FBF8]/60 px-4 py-8 text-center">
-        <p className="text-sm font-medium text-[#5B736B]">Belum ada pengeluaran untuk ditampilkan.</p>
-        <p className="mt-1 text-xs text-slate-400">
-          Catat transaksi pertama agar porsi kategori terlihat di sini.
-        </p>
+        <p className="text-sm font-medium text-[#5B736B]">{t('charts.noExpenseData')}</p>
+        <p className="mt-1 text-xs text-slate-400">{t('charts.noExpenseHint')}</p>
       </div>
     );
   }
@@ -183,13 +183,13 @@ export function CategoryDonutChart({ items }: { items: CategoryBreakdownItem[] }
           ) : (
             <>
               <span className="text-[10px] font-semibold uppercase tracking-wide text-[#5B736B]">
-                Total Keluar
+                {t('charts.totalOut')}
               </span>
               <span className="mt-0.5 text-sm font-extrabold text-[#132A23]">
                 {formatCompactIDR(total)}
               </span>
               <span className="mt-0.5 text-[10px] font-medium text-slate-400">
-                {slices.length} kategori
+                {t('charts.categoriesCount', { count: slices.length })}
               </span>
             </>
           )}
@@ -262,12 +262,12 @@ export function CategoryDonutChart({ items }: { items: CategoryBreakdownItem[] }
             onClick={() => setShowAll((prev) => !prev)}
             className="w-full rounded-xl py-1.5 text-center text-xs font-semibold text-emerald-700 transition hover:bg-[#E6F7EF]/60"
           >
-            {showAll ? 'Tampilkan lebih ringkas' : `Lihat ${hiddenCount} kategori lainnya`}
+            {showAll ? t('charts.showLess') : t('charts.showMore', { count: hiddenCount })}
           </button>
         )}
 
         <p className="pt-0.5 text-[11px] text-slate-400">
-          Sentuh atau arahkan kursor ke kategori untuk menyorot porsinya.
+          {t('charts.hoverHint')}
         </p>
       </div>
     </div>
@@ -288,6 +288,7 @@ interface CustomTooltipPayload {
 }
 
 function CashFlowTooltip({ active, payload }: { active?: boolean; payload?: CustomTooltipPayload[] }) {
+  const { t } = useTranslation();
   if (!active || !payload || payload.length === 0 || !payload[0]?.payload) return null;
   const pt = payload[0].payload;
   return (
@@ -296,18 +297,18 @@ function CashFlowTooltip({ active, payload }: { active?: boolean; payload?: Cust
       <div className="mt-1.5 space-y-1 tabular-nums">
         <div className="flex items-center justify-between gap-4">
           <span className="inline-flex items-center gap-1.5 text-[#5B736B]">
-            <span className="h-2 w-2 rounded-full bg-emerald-500" /> Masuk
+            <span className="h-2 w-2 rounded-full bg-emerald-500" /> {t('charts.inLabel')}
           </span>
           <span className="font-bold text-emerald-700">{formatIDR(pt.total_income)}</span>
         </div>
         <div className="flex items-center justify-between gap-4">
           <span className="inline-flex items-center gap-1.5 text-[#5B736B]">
-            <span className="h-2 w-2 rounded-full bg-rose-500" /> Keluar
+            <span className="h-2 w-2 rounded-full bg-rose-500" /> {t('charts.outLabel')}
           </span>
           <span className="font-bold text-rose-600">{formatIDR(pt.total_expenses)}</span>
         </div>
         <div className="flex items-center justify-between gap-4 border-t border-slate-100 pt-1">
-          <span className="text-[#5B736B]">Selisih</span>
+          <span className="text-[#5B736B]">{t('charts.netLabel')}</span>
           <span className={`font-extrabold ${pt.net_cash_flow >= 0 ? 'text-emerald-700' : 'text-rose-600'}`}>
             {pt.net_cash_flow >= 0 ? '+' : ''}
             {formatIDR(pt.net_cash_flow)}
@@ -319,6 +320,7 @@ function CashFlowTooltip({ active, payload }: { active?: boolean; payload?: Cust
 }
 
 export function CashFlowBarChart({ points }: { points: TrendPoint[] }) {
+  const { t } = useTranslation();
   const { resolvedTheme } = useTheme();
   const isDark = resolvedTheme === 'dark';
   const [filter, setFilter] = useState<CashFlowFilter>('all');
@@ -335,10 +337,8 @@ export function CashFlowBarChart({ points }: { points: TrendPoint[] }) {
   if (chartData.length === 0) {
     return (
       <div className="mt-4 rounded-2xl border border-dashed border-[#DCEBE4] bg-[#F5FBF8]/60 px-4 py-8 text-center">
-        <p className="text-sm font-medium text-[#5B736B]">Belum ada data tren pada rentang ini.</p>
-        <p className="mt-1 text-xs text-slate-400">
-          Grafik arus kas akan otomatis muncul setelah ada transaksi.
-        </p>
+        <p className="text-sm font-medium text-[#5B736B]">{t('charts.noTrendData')}</p>
+        <p className="mt-1 text-xs text-slate-400">{t('charts.noTrendHint')}</p>
       </div>
     );
   }
@@ -361,9 +361,9 @@ export function CashFlowBarChart({ points }: { points: TrendPoint[] }) {
         <div className="inline-flex rounded-xl bg-[#E6F7EF]/80 p-0.5 text-xs font-semibold">
           {(
             [
-              { id: 'all', label: 'Masuk vs Keluar' },
-              { id: 'expense', label: 'Pengeluaran' },
-              { id: 'income', label: 'Pemasukan' },
+              { id: 'all', label: t('charts.filterAll') },
+              { id: 'expense', label: t('charts.filterExpense') },
+              { id: 'income', label: t('charts.filterIncome') },
             ] as const
           ).map((tab) => {
             const active = filter === tab.id;
@@ -392,12 +392,12 @@ export function CashFlowBarChart({ points }: { points: TrendPoint[] }) {
         <div className="flex items-center gap-3 text-[11px] font-medium text-slate-600">
           {filter !== 'expense' && (
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" /> Pemasukan
+              <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" /> {t('common.income')}
             </span>
           )}
           {filter !== 'income' && (
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 rounded-full bg-rose-500" /> Pengeluaran
+              <span className="h-2.5 w-2.5 rounded-full bg-rose-500" /> {t('common.expense')}
             </span>
           )}
         </div>
@@ -435,7 +435,7 @@ export function CashFlowBarChart({ points }: { points: TrendPoint[] }) {
                 stroke="#f59e0b"
                 strokeDasharray="4 4"
                 label={{
-                  value: `Rata-rata ${formatCompactIDR(avgExpense)}`,
+                  value: t('charts.avgLabel', { amount: formatCompactIDR(avgExpense) }),
                   position: 'insideTopRight',
                   fill: '#b45309',
                   fontSize: 10,
@@ -446,7 +446,7 @@ export function CashFlowBarChart({ points }: { points: TrendPoint[] }) {
             {filter !== 'expense' && (
               <Bar
                 dataKey="total_income"
-                name="Pemasukan"
+                name={t('common.income')}
                 fill="#10b981"
                 radius={[6, 6, 0, 0]}
                 maxBarSize={32}
@@ -457,7 +457,7 @@ export function CashFlowBarChart({ points }: { points: TrendPoint[] }) {
             {filter !== 'income' && (
               <Bar
                 dataKey="total_expenses"
-                name="Pengeluaran"
+                name={t('common.expense')}
                 fill="#f43f5e"
                 radius={[6, 6, 0, 0]}
                 maxBarSize={32}
@@ -472,14 +472,14 @@ export function CashFlowBarChart({ points }: { points: TrendPoint[] }) {
       {/* Quick Insight Footer */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#DCEBE4]/60 pt-3 text-xs text-[#5B736B]">
         <span>
-          Rata-rata keluar/hari:{' '}
+          {t('charts.avgDailyOut')}{' '}
           <strong className="font-bold text-[#132A23]">
             <AnimatedIDR value={avgExpense} />
           </strong>
         </span>
         {peakVal > 0 && (
           <span>
-            {filter === 'income' ? 'Pemasukan tertinggi' : 'Pengeluaran tertinggi'}:{' '}
+            {filter === 'income' ? t('charts.highestIncome') : t('charts.highestExpense')}{' '}
             <strong className="font-bold text-[#132A23]">
               {formatShortDateID(peakPoint.date)} ({formatCompactIDR(peakVal)})
             </strong>
