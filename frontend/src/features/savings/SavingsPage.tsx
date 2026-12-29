@@ -15,8 +15,10 @@ import {
 } from 'lucide-react';
 import { ConfirmDialog } from '@/components/feedback/ConfirmDialog';
 import { SavingsSkeleton } from '@/components/feedback/PageSkeleton';
+import { PageHeader } from '@/components/layout/PageHeader';
 import { useToast } from '@/components/feedback/ToastContext';
 import { CurrencyInput } from '@/components/ui/CurrencyInput';
+import { AnimatedIDR } from '@/components/ui/AnimatedIDR';
 import { apiRequest, ApiError } from '@/lib/api-client';
 import { formatIDR } from '@/lib/money';
 import { queryKeys } from '@/lib/query-keys';
@@ -265,52 +267,53 @@ export function SavingsPage() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900">Tabungan &amp; Target Aset</h1>
-          <p className="mt-1 text-sm text-slate-500">
-            Pantau target tabungan di berbagai instrumen (Reksadana, Emas, Bank, Deposito) tanpa
-            mengurangi limit harian budget Anda.
-          </p>
-        </div>
-        <div className="flex items-center gap-3">
-          <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-slate-600">
-            <input
-              type="checkbox"
-              checked={includeArchived}
-              onChange={(e) => setIncludeArchived(e.target.checked)}
-              className="h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
-            />
-            Tampilkan arsip
-          </label>
-          <button
-            type="button"
-            onClick={() => setShowCreateModal(true)}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700"
-          >
-            <Plus className="h-4 w-4" />
-            Target Baru
-          </button>
-        </div>
-      </div>
+      <PageHeader
+        title="Tabungan & Target Aset"
+        description="Pantau target tabungan di berbagai instrumen (Reksadana, Emas, Bank, Deposito) tanpa mengurangi limit harian budget Anda."
+        actions={
+          <>
+            <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-[#5B736B]">
+              <input
+                type="checkbox"
+                checked={includeArchived}
+                onChange={(e) => setIncludeArchived(e.target.checked)}
+                className="h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+              />
+              Tampilkan arsip
+            </label>
+            <button
+              type="button"
+              onClick={() => setShowCreateModal(true)}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700"
+            >
+              <Plus className="h-4 w-4" />
+              Target Baru
+            </button>
+          </>
+        }
+      />
 
       {/* Overview Summary Cards */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+        <div className="rounded-3xl border border-[#DCEBE4]/80 bg-white p-5 shadow-xs">
           <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
             Total Modal Tersimpan
           </p>
-          <p className="mt-2 text-2xl font-bold text-emerald-700">{formatIDR(totalCollected)}</p>
+          <p className="mt-2 text-2xl font-bold text-emerald-700">
+            <AnimatedIDR value={totalCollected} />
+          </p>
           <p className="mt-1 text-xs text-slate-500">
             Akumulasi setoran bersih (cost-basis) pada target aktif
           </p>
         </div>
 
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+        <div className="rounded-3xl border border-[#DCEBE4]/80 bg-white p-5 shadow-xs">
           <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
             Total Target Aktif
           </p>
-          <p className="mt-2 text-2xl font-bold text-slate-900">{formatIDR(totalTarget)}</p>
+          <p className="mt-2 text-2xl font-bold text-slate-900">
+            <AnimatedIDR value={totalTarget} />
+          </p>
           <div className="mt-2 flex items-center gap-2">
             <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-100">
               <div
@@ -344,7 +347,7 @@ export function SavingsPage() {
                       <span className="text-slate-400">({item.goal_count})</span>
                     </span>
                     <span className="font-semibold text-slate-900">
-                      {formatIDR(item.collected_amount)}
+                      <AnimatedIDR value={item.collected_amount} />
                     </span>
                   </div>
                 );
@@ -362,7 +365,7 @@ export function SavingsPage() {
       {isLoading ? (
         <SavingsSkeleton />
       ) : !overview || overview.goals.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center">
+        <div className="rounded-3xl border border-dashed border-[#DCEBE4] bg-white p-10 text-center">
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600">
             <Landmark className="h-6 w-6" />
           </div>
@@ -396,8 +399,8 @@ export function SavingsPage() {
             return (
               <div
                 key={goal.id}
-                className={`flex flex-col justify-between rounded-2xl border bg-white p-5 shadow-xs transition ${
-                  isArchived ? 'border-slate-200 opacity-75' : 'border-slate-200 hover:border-slate-300'
+                className={`flex flex-col justify-between rounded-3xl border bg-white p-5 shadow-xs transition ${
+                  isArchived ? 'border-[#DCEBE4]/60 opacity-75' : 'border-[#DCEBE4]/80 hover:border-emerald-300'
                 }`}
               >
                 <div>
@@ -430,7 +433,7 @@ export function SavingsPage() {
                   </div>
 
                   {/* Goal title & target date */}
-                  <h3 className="mt-3 text-base font-bold text-slate-900">{goal.name}</h3>
+                  <h3 className="mt-3 text-base font-bold text-[#132A23]">{goal.name}</h3>
                   {goal.target_date && (
                     <p className="mt-0.5 flex items-center gap-1 text-xs text-slate-500">
                       <Calendar className="h-3.5 w-3.5" />
@@ -441,8 +444,8 @@ export function SavingsPage() {
                   {/* Progress numbers & bar */}
                   <div className="mt-4">
                     <div className="flex items-baseline justify-between gap-2">
-                      <span className="text-lg font-bold text-slate-900">
-                        {formatIDR(goal.collected_amount)}
+                      <span className="text-lg font-bold text-[#132A23]">
+                        <AnimatedIDR value={goal.collected_amount} />
                       </span>
                       <span className="text-xs font-medium text-slate-500">
                         dari {formatIDR(goal.target_amount)} ({goal.progress_percent}%)
@@ -450,7 +453,7 @@ export function SavingsPage() {
                     </div>
                     <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
                       <div
-                        className={`h-full rounded-full transition-all ${
+                        className={`h-full rounded-full transition-all duration-500 ${
                           isCompleted ? 'bg-emerald-500' : 'bg-emerald-600'
                         }`}
                         style={{ width: `${goal.progress_percent}%` }}
@@ -461,10 +464,10 @@ export function SavingsPage() {
                   {/* Optional estimated market value */}
                   {goal.current_estimated_value !== null &&
                     goal.current_estimated_value !== undefined && (
-                      <div className="mt-3 flex items-center justify-between rounded-xl bg-slate-50 px-3 py-2 text-xs">
-                        <span className="text-slate-600">Estimasi nilai saat ini</span>
-                        <span className="font-semibold text-slate-900">
-                          {formatIDR(goal.current_estimated_value)}
+                      <div className="mt-3 flex items-center justify-between rounded-xl bg-[#F5FBF8] px-3 py-2 text-xs">
+                        <span className="text-[#5B736B]">Estimasi nilai saat ini</span>
+                        <span className="font-semibold text-[#132A23]">
+                          <AnimatedIDR value={goal.current_estimated_value} />
                           {estimatedDiff !== null && estimatedDiff !== 0 && (
                             <span
                               className={`ml-1.5 font-medium ${

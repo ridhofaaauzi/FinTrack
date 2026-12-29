@@ -15,6 +15,8 @@ import {
 } from 'lucide-react';
 import { CategoryDonutChart } from '@/components/charts/FinanceCharts';
 import { DashboardSkeleton } from '@/components/feedback/PageSkeleton';
+import { PageHeader } from '@/components/layout/PageHeader';
+import { AnimatedIDR } from '@/components/ui/AnimatedIDR';
 import { useAuth } from '@/features/auth/AuthContext';
 import { apiRequest, ApiError } from '@/lib/api-client';
 import { formatIDR } from '@/lib/money';
@@ -135,30 +137,26 @@ export function DashboardPage() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-extrabold text-[#132A23]">
-            Halo{user?.display_name ? `, ${user.display_name.split(' ')[0]}` : ''}!
-          </h1>
-          <p className="mt-0.5 text-sm text-[#5B736B]">
-            Periode gajian {data.period.start_date} s/d {data.period.end_date}
-          </p>
-        </div>
-        <div className="flex items-center gap-2.5">
-          <Link
-            to="/budget"
-            className="rounded-2xl border border-[#DCEBE4] bg-white px-4 py-2 text-sm font-semibold text-[#132A23] shadow-2xs transition hover:bg-[#E6F7EF]/60"
-          >
-            Atur Budget Plan
-          </Link>
-          <Link
-            to="/transactions"
-            className="inline-flex items-center gap-1.5 rounded-2xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white shadow-sm shadow-emerald-600/20 transition hover:bg-emerald-700"
-          >
-            <Plus className="h-4 w-4" /> Catat Transaksi
-          </Link>
-        </div>
-      </div>
+      <PageHeader
+        title={`Halo${user?.display_name ? `, ${user.display_name.split(' ')[0]}` : ''}!`}
+        description={`Periode gajian ${data.period.start_date} s/d ${data.period.end_date}`}
+        actions={
+          <>
+            <Link
+              to="/budget"
+              className="rounded-2xl border border-[#DCEBE4] bg-white px-4 py-2 text-sm font-semibold text-[#132A23] shadow-2xs transition hover:bg-[#E6F7EF]/60"
+            >
+              Atur Budget Plan
+            </Link>
+            <Link
+              to="/transactions"
+              className="inline-flex items-center gap-1.5 rounded-2xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white shadow-sm shadow-emerald-600/20 transition hover:bg-emerald-700"
+            >
+              <Plus className="h-4 w-4" /> Catat Transaksi
+            </Link>
+          </>
+        }
+      />
 
       {/* Hero: Daily Safe Limit & Payday Countdown */}
       <div className="grid gap-4 lg:grid-cols-3">
@@ -170,7 +168,7 @@ export function DashboardPage() {
             <StatusBadge status={data.today.status} />
           </div>
           <p className="mt-3 text-4xl font-extrabold tracking-tight text-slate-900">
-            {formatIDR(data.budget.daily_safe_limit)}
+            <AnimatedIDR value={data.budget.daily_safe_limit} />
             <span className="ml-1.5 text-base font-normal text-slate-500">/ hari</span>
           </p>
           <p className="mt-2 text-xs text-slate-500">
@@ -183,7 +181,7 @@ export function DashboardPage() {
           )}
         </div>
 
-        <div className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
+        <div className="flex flex-col justify-between rounded-3xl border border-[#DCEBE4]/80 bg-white p-6 shadow-xs">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
               Menuju Gajian
@@ -204,29 +202,35 @@ export function DashboardPage() {
 
       {/* Key Metric Cards — clearly separating Actual Cash vs Spendable Plan */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+        <div className="rounded-3xl border border-[#DCEBE4]/80 bg-white p-5 shadow-xs">
           <p className="text-xs font-medium text-slate-500">Saldo Kas Aktual</p>
-          <p className="mt-1.5 text-xl font-bold text-slate-900">{formatIDR(data.cash_position.available_cash)}</p>
+          <p className="mt-1.5 text-xl font-bold text-slate-900">
+            <AnimatedIDR value={data.cash_position.available_cash} />
+          </p>
           <p className="mt-1 text-[11px] text-slate-500">Saldo awal + kas masuk − kas keluar</p>
         </div>
 
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+        <div className="rounded-3xl border border-[#DCEBE4]/80 bg-white p-5 shadow-xs">
           <p className="text-xs font-medium text-slate-500">Sisa Variable Budget</p>
           <p className={`mt-1.5 text-xl font-bold ${data.budget.is_over_budget ? 'text-rose-600' : 'text-emerald-700'}`}>
-            {formatIDR(data.budget.remaining_variable)}
+            <AnimatedIDR value={data.budget.remaining_variable} />
           </p>
           <p className="mt-1 text-[11px] text-slate-500">Dari budget variabel {formatIDR(data.budget.variable)}</p>
         </div>
 
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+        <div className="rounded-3xl border border-[#DCEBE4]/80 bg-white p-5 shadow-xs">
           <p className="text-xs font-medium text-slate-500">Pemasukan Aktual (Periode)</p>
-          <p className="mt-1.5 text-xl font-bold text-slate-900">{formatIDR(data.income.actual)}</p>
+          <p className="mt-1.5 text-xl font-bold text-slate-900">
+            <AnimatedIDR value={data.income.actual} />
+          </p>
           <p className="mt-1 text-[11px] text-slate-500">Rencana pendapatan: {formatIDR(data.income.planned)}</p>
         </div>
 
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+        <div className="rounded-3xl border border-[#DCEBE4]/80 bg-white p-5 shadow-xs">
           <p className="text-xs font-medium text-slate-500">Terpakai (Variabel)</p>
-          <p className="mt-1.5 text-xl font-bold text-slate-900">{formatIDR(data.budget.actual_variable_spend)}</p>
+          <p className="mt-1.5 text-xl font-bold text-slate-900">
+            <AnimatedIDR value={data.budget.actual_variable_spend} />
+          </p>
           <p className="mt-1 text-[11px] text-slate-500">Alokasi tetap: {formatIDR(data.allocations.fixed)}</p>
         </div>
       </div>
@@ -235,7 +239,7 @@ export function DashboardPage() {
       {workSummary && workSummary.pay_scheme === 'daily' && (
         <Link
           to="/work-logs"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-gradient-to-r from-[#E6F7EF]/80 to-white p-5 shadow-xs transition hover:border-emerald-300"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-emerald-200 bg-gradient-to-r from-[#E6F7EF]/80 to-white p-5 shadow-xs transition hover:border-emerald-300"
         >
           <div className="flex items-center gap-3.5">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-xs">
@@ -246,7 +250,7 @@ export function DashboardPage() {
                 Hari Kerja &amp; Lembur ({workSummary.totals.worked_days} / {workSummary.target_work_days} hari)
               </p>
               <p className="mt-0.5 text-lg font-extrabold text-[#132A23]">
-                {formatIDR(workSummary.totals.accrued_total_pay)}
+                <AnimatedIDR value={workSummary.totals.accrued_total_pay} />
                 <span className="ml-2 text-xs font-medium text-[#5B736B]">
                   (Proyeksi {formatIDR(workSummary.totals.projected_total_pay)})
                 </span>

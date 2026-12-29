@@ -4,8 +4,9 @@ import { Download, Printer } from 'lucide-react';
 import { CashFlowBarChart, CategoryDonutChart } from '@/components/charts/FinanceCharts';
 import { ReportsSkeleton } from '@/components/feedback/PageSkeleton';
 import { useToast } from '@/components/feedback/ToastContext';
+import { AnimatedIDR } from '@/components/ui/AnimatedIDR';
 import { apiRequest } from '@/lib/api-client';
-import { downloadCSVRows, formatIDRForCSV, type CSVCell } from '@/lib/csv';
+import { formatIDRForCSV } from '@/lib/csv';
 import { formatIDR } from '@/lib/money';
 import { queryKeys } from '@/lib/query-keys';
 import type { ReportsOverview } from '@/types/api';
@@ -14,6 +15,8 @@ export function ReportsPage() {
   const toast = useToast();
   const [mode, setMode] = useState<'payday_period' | 'calendar_month'>('payday_period');
   const [month, setMonth] = useState(() => new Date().toISOString().slice(0, 7));
+  const [exportingExcel, setExportingExcel] = useState(false);
+  const [exportingPDF, setExportingPDF] = useState(false);
 
   const queryParams = mode === 'calendar_month' ? `mode=calendar_month&month=${month}` : 'mode=payday_period';
 
@@ -27,107 +30,383 @@ export function ReportsPage() {
   const byCategory = data?.expenses_by_category;
   const trends = data?.trends;
 
-  const handleExportReportCSV = () => {
-    if (!summary) return;
-    const modeLabel = summary.report_mode === 'payday_period' ? 'Periode Gajian' : 'Bulan Kalender';
-    const totalCatExpense = byCategory?.total ?? 0;
+  const handleExportReportExcel = async () => {
+    if (!summary || exportingExcel) return;
+    setExportingExcel(true);
+    try {
+      const { default: writeXlsxFile } = await import('write-excel-file/browser');
+      type RowType = import('write-excel-file/browser').Row;
 
-    const csvRows: CSVCell[][] = [
-      ['FINTRACK - LAPORAN KEUANGAN'],
-      ['Mode Laporan', modeLabel],
-      ['Rentang Tanggal', `${summary.start_date} s/d ${summary.end_date}`],
-      ['Diekspor pada', new Date().toLocaleString('id-ID')],
-      [],
-      ['1. RINGKASAN ARUS KAS', 'Nominal (Format Rp)', 'Nominal (Angka)'],
-      ['Total Pemasukan', formatIDRForCSV(summary.total_income), summary.total_income],
-      ['Total Pengeluaran', formatIDRForCSV(summary.total_expenses), summary.total_expenses],
-      ['Pengeluaran Variabel', formatIDRForCSV(summary.variable_expenses), summary.variable_expenses],
-      ['Arus Kas Bersih (Net)', formatIDRForCSV(summary.net_cash_flow), summary.net_cash_flow],
-      ['Jumlah Transaksi', `${summary.transaction_count} transaksi`, summary.transaction_count],
-      [],
-      ['2. PENGELUARAN PER KATEGORI', 'Jumlah Transaksi', 'Porsi (%)', 'Total (Format Rp)', 'Total (Angka)'],
-      ...(byCategory?.categories ?? []).map((cat): CSVCell[] => {
-        const pct = totalCatExpense > 0 ? Math.round((cat.total_amount / totalCatExpense) * 100) : 0;
-        return [cat.category_name, cat.transaction_count, `${pct}%`, formatIDRForCSV(cat.total_amount), cat.total_amount];
-      }),
-      [],
-      ['3. TREN HARIAN', 'Pemasukan (Rp)', 'Pengeluaran (Rp)', 'Net (Rp)', 'Pemasukan (Angka)', 'Pengeluaran (Angka)', 'Net (Angka)'],
-      ...(trends?.points ?? []).map((pt): CSVCell[] => [
-        pt.date,
-        formatIDRForCSV(pt.total_income),
-        formatIDRForCSV(pt.total_expenses),
-        formatIDRForCSV(pt.net_cash_flow),
-        pt.total_income,
-        pt.total_expenses,
-        pt.net_cash_flow,
-      ]),
-    ];
+      const modeLabel = summary.report_mode === 'payday_period' ? 'Periode Gajian' : 'Bulan Kalender';
+      const points = trends?.points ?? [];
+      const categories = byCategory?.categories ?? [];
+      const totalCatExpense = byCategory?.total ?? 0;
+      const totalCatCount = categories.reduce((sum, c) => sum + c.transaction_count, 0);
+      const totalDailyIncome = points.reduce((sum, pt) => sum + pt.total_income, 0);
+      const totalDailyExpense = points.reduce((sum, pt) => sum + pt.total_expenses, 0);
+      const totalDailyNet = points.reduce((sum, pt) => sum + pt.net_cash_flow, 0);
 
-    downloadCSVRows(`fintrack-laporan-${summary.report_mode}-${summary.start_date}_${summary.end_date}.csv`, csvRows);
-    toast.success('Laporan lengkap berhasil diekspor ke CSV.');
+      const IDR_FORMAT = '"Rp "#,##0;-"Rp "#,##0;"Rp "0';
+      const BORDER = { borderColor: '#DCEBE4', borderStyle: 'thin' as const };
+      const HEADER_STYLE = {
+        fontWeight: 'bold' as const,
+        textColor: '#FFFFFF',
+        backgroundColor: '#059669',
+        alignVertical: 'center' as const,
+        height: 22,
+        ...BORDER,
+      };
+      const SECTION_STYLE = {
+        fontWeight: 'bold' as const,
+        textColor: '#132A23',
+        backgroundColor: '#E6F7EF',
+        alignVertical: 'center' as const,
+        height: 20,
+        columnSpan: 4,
+      };
+      const TOTAL_STYLE = {
+        fontWeight: 'bold' as const,
+        textColor: '#132A23',
+        backgroundColor: '#E6F7EF',
+        ...BORDER,
+      };
+
+      const rows: RowType[] = [
+        [
+          {
+            value: 'FINTRACK — LAPORAN KEUANGAN',
+            type: String,
+            fontWeight: 'bold',
+            fontSize: 14,
+            textColor: '#FFFFFF',
+            backgroundColor: '#059669',
+            alignVertical: 'center',
+            height: 28,
+            columnSpan: 4,
+          },
+        ],
+        [
+          { value: 'Mode Laporan', type: String, fontWeight: 'bold', textColor: '#5B736B' },
+          { value: modeLabel, type: String, textColor: '#132A23', columnSpan: 3 },
+        ],
+        [
+          { value: 'Rentang Tanggal', type: String, fontWeight: 'bold', textColor: '#5B736B' },
+          { value: `${summary.start_date} s/d ${summary.end_date}`, type: String, textColor: '#132A23', columnSpan: 3 },
+        ],
+        [
+          { value: 'Diekspor pada', type: String, fontWeight: 'bold', textColor: '#5B736B' },
+          { value: new Date().toLocaleString('id-ID'), type: String, textColor: '#132A23', columnSpan: 3 },
+        ],
+        [],
+        // 1. Ringkasan Arus Kas
+        [{ value: '1. RINGKASAN ARUS KAS', type: String, ...SECTION_STYLE }],
+        [
+          { value: 'Keterangan', type: String, align: 'left', ...HEADER_STYLE },
+          { value: 'Nominal', type: String, align: 'right', ...HEADER_STYLE },
+          { value: '', type: String, ...HEADER_STYLE },
+          { value: '', type: String, ...HEADER_STYLE },
+        ],
+        [
+          { value: 'Total Uang Masuk', type: String, textColor: '#132A23', ...BORDER },
+          { value: summary.total_income, type: Number, format: IDR_FORMAT, align: 'right', fontWeight: 'bold', textColor: '#047857', ...BORDER },
+          { value: '', type: String, ...BORDER },
+          { value: '', type: String, ...BORDER },
+        ],
+        [
+          { value: 'Total Uang Keluar', type: String, textColor: '#132A23', backgroundColor: '#F5FBF8', ...BORDER },
+          { value: summary.total_expenses, type: Number, format: IDR_FORMAT, align: 'right', fontWeight: 'bold', textColor: '#BE123C', backgroundColor: '#F5FBF8', ...BORDER },
+          { value: '', type: String, backgroundColor: '#F5FBF8', ...BORDER },
+          { value: '', type: String, backgroundColor: '#F5FBF8', ...BORDER },
+        ],
+        [
+          { value: 'Pengeluaran Variabel', type: String, textColor: '#132A23', ...BORDER },
+          { value: summary.variable_expenses, type: Number, format: IDR_FORMAT, align: 'right', fontWeight: 'bold', textColor: '#132A23', ...BORDER },
+          { value: '', type: String, ...BORDER },
+          { value: '', type: String, ...BORDER },
+        ],
+        [
+          { value: 'Selisih (Arus Kas Bersih)', type: String, fontWeight: 'bold', textColor: '#132A23', backgroundColor: '#E6F7EF', ...BORDER },
+          {
+            value: summary.net_cash_flow,
+            type: Number,
+            format: IDR_FORMAT,
+            align: 'right',
+            fontWeight: 'bold',
+            textColor: summary.net_cash_flow >= 0 ? '#047857' : '#BE123C',
+            backgroundColor: '#E6F7EF',
+            ...BORDER,
+          },
+          { value: '', type: String, backgroundColor: '#E6F7EF', ...BORDER },
+          { value: '', type: String, backgroundColor: '#E6F7EF', ...BORDER },
+        ],
+        [
+          { value: 'Jumlah Transaksi', type: String, textColor: '#132A23', ...BORDER },
+          { value: `${summary.transaction_count} transaksi`, type: String, align: 'right', textColor: '#132A23', ...BORDER },
+          { value: '', type: String, ...BORDER },
+          { value: '', type: String, ...BORDER },
+        ],
+        [],
+        // 2. Rincian Arus Kas Harian
+        [{ value: '2. RINCIAN ARUS KAS HARIAN', type: String, ...SECTION_STYLE }],
+        [
+          { value: 'Tanggal', type: String, align: 'left', ...HEADER_STYLE },
+          { value: 'Uang Masuk', type: String, align: 'right', ...HEADER_STYLE },
+          { value: 'Uang Keluar', type: String, align: 'right', ...HEADER_STYLE },
+          { value: 'Selisih (Net)', type: String, align: 'right', ...HEADER_STYLE },
+        ],
+        ...points.map((pt, idx): RowType => {
+          const bg = idx % 2 === 1 ? '#F5FBF8' : '#FFFFFF';
+          return [
+            { value: pt.date, type: String, textColor: '#132A23', backgroundColor: bg, ...BORDER },
+            { value: pt.total_income, type: Number, format: IDR_FORMAT, align: 'right', textColor: '#047857', backgroundColor: bg, ...BORDER },
+            { value: pt.total_expenses, type: Number, format: IDR_FORMAT, align: 'right', textColor: '#BE123C', backgroundColor: bg, ...BORDER },
+            {
+              value: pt.net_cash_flow,
+              type: Number,
+              format: IDR_FORMAT,
+              align: 'right',
+              fontWeight: 'bold',
+              textColor: pt.net_cash_flow >= 0 ? '#047857' : '#BE123C',
+              backgroundColor: bg,
+              ...BORDER,
+            },
+          ];
+        }),
+        [
+          { value: 'TOTAL', type: String, align: 'left', ...TOTAL_STYLE },
+          { value: totalDailyIncome, type: Number, format: IDR_FORMAT, align: 'right', ...TOTAL_STYLE, textColor: '#047857' },
+          { value: totalDailyExpense, type: Number, format: IDR_FORMAT, align: 'right', ...TOTAL_STYLE, textColor: '#BE123C' },
+          {
+            value: totalDailyNet,
+            type: Number,
+            format: IDR_FORMAT,
+            align: 'right',
+            ...TOTAL_STYLE,
+            textColor: totalDailyNet >= 0 ? '#047857' : '#BE123C',
+          },
+        ],
+        [],
+        // 3. Pengeluaran per Kategori
+        [{ value: '3. PENGELUARAN PER KATEGORI', type: String, ...SECTION_STYLE }],
+        [
+          { value: 'Kategori', type: String, align: 'left', ...HEADER_STYLE },
+          { value: 'Jumlah Transaksi', type: String, align: 'center', ...HEADER_STYLE },
+          { value: 'Porsi (%)', type: String, align: 'right', ...HEADER_STYLE },
+          { value: 'Total', type: String, align: 'right', ...HEADER_STYLE },
+        ],
+        ...categories.map((cat, idx): RowType => {
+          const bg = idx % 2 === 1 ? '#F5FBF8' : '#FFFFFF';
+          const pct = totalCatExpense > 0 ? Math.round((cat.total_amount / totalCatExpense) * 100) : 0;
+          return [
+            { value: cat.category_name, type: String, textColor: '#132A23', backgroundColor: bg, ...BORDER },
+            { value: cat.transaction_count, type: Number, align: 'center', textColor: '#132A23', backgroundColor: bg, ...BORDER },
+            { value: `${pct}%`, type: String, align: 'right', textColor: '#5B736B', backgroundColor: bg, ...BORDER },
+            { value: cat.total_amount, type: Number, format: IDR_FORMAT, align: 'right', fontWeight: 'bold', textColor: '#132A23', backgroundColor: bg, ...BORDER },
+          ];
+        }),
+        [
+          { value: 'TOTAL', type: String, align: 'left', ...TOTAL_STYLE },
+          { value: totalCatCount, type: Number, align: 'center', ...TOTAL_STYLE },
+          { value: totalCatExpense > 0 ? '100%' : '0%', type: String, align: 'right', ...TOTAL_STYLE },
+          { value: totalCatExpense, type: Number, format: IDR_FORMAT, align: 'right', ...TOTAL_STYLE },
+        ],
+      ];
+
+      // Auto-calculate generous column widths based on actual content lengths
+      const colWidths = [28, 22, 22, 22];
+      for (const row of rows) {
+        row.forEach((cell, cIdx) => {
+          if (!cell || typeof cell !== 'object' || cell instanceof Date || cIdx >= colWidths.length) return;
+          if (cell.columnSpan && cell.columnSpan > 1) return;
+          const textLen =
+            cell.type === Number && cell.format
+              ? formatIDRForCSV(Number(cell.value ?? 0)).length + 4
+              : String(cell.value ?? '').length + 4;
+          if (textLen > colWidths[cIdx]) {
+            colWidths[cIdx] = Math.min(42, textLen);
+          }
+        });
+      }
+
+      await writeXlsxFile(
+        rows,
+        {
+          columns: colWidths.map((width) => ({ width })),
+          sheet: 'Laporan Keuangan',
+        },
+        {
+          fontFamily: 'Calibri',
+          fontSize: 11,
+        },
+      ).toFile(`fintrack-laporan-${summary.report_mode}-${summary.start_date}_${summary.end_date}.xlsx`);
+
+      toast.success('Laporan Excel (.xlsx) berwarna berhasil diunduh.');
+    } catch {
+      toast.error('Gagal membuat file Excel. Coba lagi.');
+    } finally {
+      setExportingExcel(false);
+    }
   };
 
-  const escapeHtml = (s: string) =>
-    s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const handleExportReportPDF = async () => {
+    if (!summary || exportingPDF) return;
+    setExportingPDF(true);
+    try {
+      const [{ jsPDF }, { default: autoTable }] = await Promise.all([
+        import('jspdf'),
+        import('jspdf-autotable'),
+      ]);
 
-  const handleExportReportPDF = () => {
-    if (!summary) return;
-    const modeLabel = summary.report_mode === 'payday_period' ? 'Periode Gajian' : 'Bulan Kalender';
-    const totalCatExpense = byCategory?.total ?? 0;
-    const catRowsHtml = (byCategory?.categories ?? [])
-      .map((cat) => {
-        const pct = totalCatExpense > 0 ? Math.round((cat.total_amount / totalCatExpense) * 100) : 0;
-        return `<tr><td>${escapeHtml(cat.category_name)}</td><td style="text-align:center">${cat.transaction_count}</td><td style="text-align:right">${pct}%</td><td style="text-align:right">${escapeHtml(formatIDR(cat.total_amount))}</td></tr>`;
-      })
-      .join('');
+      const modeLabel = summary.report_mode === 'payday_period' ? 'Periode Gajian' : 'Bulan Kalender';
+      const points = trends?.points ?? [];
+      const categories = byCategory?.categories ?? [];
+      const totalCatExpense = byCategory?.total ?? 0;
+      const totalCatCount = categories.reduce((sum, c) => sum + c.transaction_count, 0);
+      const totalDailyIncome = points.reduce((sum, pt) => sum + pt.total_income, 0);
+      const totalDailyExpense = points.reduce((sum, pt) => sum + pt.total_expenses, 0);
+      const totalDailyNet = points.reduce((sum, pt) => sum + pt.net_cash_flow, 0);
 
-    const html = `<!doctype html>
-<html lang="id">
-<head>
-<meta charset="utf-8" />
-<title>FinTrack Laporan ${escapeHtml(summary.start_date)} - ${escapeHtml(summary.end_date)}</title>
-<style>
-  body { font-family: system-ui, -apple-system, sans-serif; color: #0f172a; margin: 28px; font-size: 13px; }
-  h1 { margin: 0; font-size: 20px; color: #047857; }
-  .meta { color: #475569; margin: 4px 0 20px; font-size: 12px; }
-  .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 24px; }
-  .card { border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px; }
-  .card-label { font-size: 11px; color: #64748b; text-transform: uppercase; }
-  .card-val { font-size: 16px; font-weight: 700; margin-top: 4px; }
-  h2 { font-size: 15px; margin: 20px 0 10px; border-bottom: 1px solid #e2e8f0; padding-bottom: 6px; }
-  table { width: 100%; border-collapse: collapse; }
-  th, td { padding: 8px 10px; border-bottom: 1px solid #e2e8f0; text-align: left; }
-  th { background: #f8fafc; font-size: 11px; text-transform: uppercase; color: #475569; }
-  @media print { body { margin: 12px; } }
-</style>
-</head>
-<body>
-  <h1>FinTrack — Laporan Keuangan</h1>
-  <p class="meta">Mode: ${escapeHtml(modeLabel)} | Periode: ${escapeHtml(summary.start_date)} s/d ${escapeHtml(summary.end_date)} | Dicetak: ${escapeHtml(new Date().toLocaleString('id-ID'))}</p>
-  <div class="grid">
-    <div class="card"><div class="card-label">Total Pemasukan</div><div class="card-val">${escapeHtml(formatIDR(summary.total_income))}</div></div>
-    <div class="card"><div class="card-label">Total Pengeluaran</div><div class="card-val">${escapeHtml(formatIDR(summary.total_expenses))}</div></div>
-    <div class="card"><div class="card-label">Pengeluaran Variabel</div><div class="card-val">${escapeHtml(formatIDR(summary.variable_expenses))}</div></div>
-    <div class="card"><div class="card-label">Arus Kas Bersih</div><div class="card-val">${escapeHtml(formatIDR(summary.net_cash_flow))}</div></div>
-  </div>
-  <h2>Pengeluaran per Kategori (${summary.transaction_count} transaksi)</h2>
-  <table>
-    <thead><tr><th>Kategori</th><th style="text-align:center">Transaksi</th><th style="text-align:right">Porsi</th><th style="text-align:right">Total</th></tr></thead>
-    <tbody>${catRowsHtml || '<tr><td colspan="4" style="text-align:center;color:#64748b">Belum ada pengeluaran pada periode ini.</td></tr>'}</tbody>
-  </table>
-</body>
-</html>`;
+      const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+      const pageWidth = doc.internal.pageSize.getWidth();
 
-    const win = window.open('', '_blank', 'width=900,height=700');
-    if (!win) {
-      toast.error('Pop-up diblokir browser. Izinkan pop-up untuk mencetak PDF.');
-      return;
+      // Header Banner
+      doc.setFillColor(5, 150, 105);
+      doc.rect(0, 0, pageWidth, 28, 'F');
+      doc.setTextColor(255, 255, 255);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(16);
+      doc.text('FinTrack — Laporan Keuangan', 14, 13);
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(9.5);
+      doc.text(
+        `Mode: ${modeLabel}  |  Periode: ${summary.start_date} s/d ${summary.end_date}  |  Dicetak: ${new Date().toLocaleString('id-ID')}`,
+        14,
+        21,
+      );
+
+      // 1. Ringkasan Arus Kas
+      doc.setTextColor(19, 42, 35);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(11);
+      doc.text('1. Ringkasan Arus Kas', 14, 38);
+
+      autoTable(doc, {
+        startY: 41,
+        theme: 'grid',
+        head: [[{ content: 'Keterangan', styles: { halign: 'left' } }, { content: 'Nominal', styles: { halign: 'right' } }]],
+        body: [
+          ['Total Uang Masuk', formatIDRForCSV(summary.total_income)],
+          ['Total Uang Keluar', formatIDRForCSV(summary.total_expenses)],
+          ['Pengeluaran Variabel', formatIDRForCSV(summary.variable_expenses)],
+          ['Selisih (Arus Kas Bersih)', formatIDRForCSV(summary.net_cash_flow)],
+          ['Jumlah Transaksi', `${summary.transaction_count} transaksi`],
+        ],
+        headStyles: { fillColor: [230, 247, 239], textColor: [19, 42, 35], fontStyle: 'bold' },
+        styles: { fontSize: 9.5, cellPadding: 3 },
+        columnStyles: { 1: { halign: 'right', fontStyle: 'bold' } },
+      });
+
+      const afterSummaryY = (doc as unknown as { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY ?? 85;
+
+      // 2. Rincian Arus Kas Harian
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(11);
+      doc.text('2. Rincian Arus Kas Harian', 14, afterSummaryY + 10);
+
+      autoTable(doc, {
+        startY: afterSummaryY + 13,
+        theme: 'striped',
+        head: [
+          [
+            { content: 'Tanggal', styles: { halign: 'left' } },
+            { content: 'Uang Masuk', styles: { halign: 'right' } },
+            { content: 'Uang Keluar', styles: { halign: 'right' } },
+            { content: 'Selisih (Net)', styles: { halign: 'right' } },
+          ],
+        ],
+        body:
+          points.length > 0
+            ? points.map((pt) => [
+                pt.date,
+                formatIDRForCSV(pt.total_income),
+                formatIDRForCSV(pt.total_expenses),
+                formatIDRForCSV(pt.net_cash_flow),
+              ])
+            : [['Belum ada transaksi harian pada periode ini', '-', '-', '-']],
+        foot:
+          points.length > 0
+            ? [
+                [
+                  { content: 'TOTAL', styles: { halign: 'left' } },
+                  { content: formatIDRForCSV(totalDailyIncome), styles: { halign: 'right' } },
+                  { content: formatIDRForCSV(totalDailyExpense), styles: { halign: 'right' } },
+                  { content: formatIDRForCSV(totalDailyNet), styles: { halign: 'right' } },
+                ],
+              ]
+            : undefined,
+        headStyles: { fillColor: [5, 150, 105], textColor: [255, 255, 255], fontStyle: 'bold' },
+        footStyles: { fillColor: [230, 247, 239], textColor: [19, 42, 35], fontStyle: 'bold' },
+        styles: { fontSize: 9, cellPadding: 2.8 },
+        columnStyles: {
+          1: { halign: 'right' },
+          2: { halign: 'right' },
+          3: { halign: 'right', fontStyle: 'bold' },
+        },
+      });
+
+      const afterDailyY = (doc as unknown as { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY ?? 140;
+
+      // 3. Pengeluaran per Kategori
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(11);
+      doc.text('3. Pengeluaran per Kategori', 14, afterDailyY + 10);
+
+      autoTable(doc, {
+        startY: afterDailyY + 13,
+        theme: 'striped',
+        head: [
+          [
+            { content: 'Kategori', styles: { halign: 'left' } },
+            { content: 'Transaksi', styles: { halign: 'center' } },
+            { content: 'Porsi (%)', styles: { halign: 'right' } },
+            { content: 'Total', styles: { halign: 'right' } },
+          ],
+        ],
+        body:
+          categories.length > 0
+            ? categories.map((cat) => {
+                const pct = totalCatExpense > 0 ? Math.round((cat.total_amount / totalCatExpense) * 100) : 0;
+                return [cat.category_name, String(cat.transaction_count), `${pct}%`, formatIDRForCSV(cat.total_amount)];
+              })
+            : [['Belum ada pengeluaran pada periode ini', '-', '-', '-']],
+        foot:
+          categories.length > 0
+            ? [
+                [
+                  { content: 'TOTAL', styles: { halign: 'left' } },
+                  { content: String(totalCatCount), styles: { halign: 'center' } },
+                  { content: '100%', styles: { halign: 'right' } },
+                  { content: formatIDRForCSV(totalCatExpense), styles: { halign: 'right' } },
+                ],
+              ]
+            : undefined,
+        headStyles: { fillColor: [5, 150, 105], textColor: [255, 255, 255], fontStyle: 'bold' },
+        footStyles: { fillColor: [230, 247, 239], textColor: [19, 42, 35], fontStyle: 'bold' },
+        styles: { fontSize: 9, cellPadding: 2.8 },
+        columnStyles: {
+          1: { halign: 'center' },
+          2: { halign: 'right' },
+          3: { halign: 'right', fontStyle: 'bold' },
+        },
+      });
+
+      doc.save(`fintrack-laporan-${summary.report_mode}-${summary.start_date}_${summary.end_date}.pdf`);
+      toast.success('Laporan PDF berhasil diunduh.');
+    } catch {
+      toast.error('Gagal membuat file PDF. Coba lagi.');
+    } finally {
+      setExportingPDF(false);
     }
-    win.document.open();
-    win.document.write(html);
-    win.document.close();
-    win.focus();
-    setTimeout(() => win.print(), 250);
   };
 
   return (
@@ -180,17 +459,19 @@ export function ReportsPage() {
             <div className="grid grid-cols-2 gap-2 sm:flex">
               <button
                 type="button"
-                onClick={handleExportReportCSV}
-                className="inline-flex items-center justify-center gap-1.5 rounded-2xl border border-[#DCEBE4] bg-white px-3.5 py-2 text-xs font-semibold text-[#132A23] transition hover:bg-[#E6F7EF]/60 sm:py-1.5"
+                disabled={exportingExcel}
+                onClick={() => void handleExportReportExcel()}
+                className="inline-flex items-center justify-center gap-1.5 rounded-2xl border border-[#DCEBE4] bg-white px-3.5 py-2 text-xs font-semibold text-[#132A23] transition hover:bg-[#E6F7EF]/60 disabled:opacity-60 sm:py-1.5"
               >
-                <Download className="h-3.5 w-3.5" /> Export CSV
+                <Download className="h-3.5 w-3.5" /> {exportingExcel ? 'Membuat Excel...' : 'Export Excel'}
               </button>
               <button
                 type="button"
-                onClick={handleExportReportPDF}
-                className="inline-flex items-center justify-center gap-1.5 rounded-2xl border border-[#DCEBE4] bg-white px-3.5 py-2 text-xs font-semibold text-[#132A23] transition hover:bg-[#E6F7EF]/60 sm:py-1.5"
+                disabled={exportingPDF}
+                onClick={() => void handleExportReportPDF()}
+                className="inline-flex items-center justify-center gap-1.5 rounded-2xl border border-[#DCEBE4] bg-white px-3.5 py-2 text-xs font-semibold text-[#132A23] transition hover:bg-[#E6F7EF]/60 disabled:opacity-60 sm:py-1.5"
               >
-                <Printer className="h-3.5 w-3.5" /> Export PDF
+                <Printer className="h-3.5 w-3.5" /> {exportingPDF ? 'Membuat PDF...' : 'Export PDF'}
               </button>
             </div>
           )}
@@ -217,19 +498,19 @@ export function ReportsPage() {
             <div className="min-w-0 rounded-3xl border border-[#DCEBE4]/80 bg-white p-4 shadow-xs sm:p-5">
               <p className="text-[11px] font-medium text-[#5B736B] sm:text-xs">Total Pemasukan</p>
               <p className="mt-1 truncate text-base font-extrabold text-emerald-700 sm:text-xl">
-                {formatIDR(summary.total_income)}
+                <AnimatedIDR value={summary.total_income} />
               </p>
             </div>
             <div className="min-w-0 rounded-3xl border border-[#DCEBE4]/80 bg-white p-4 shadow-xs sm:p-5">
               <p className="text-[11px] font-medium text-[#5B736B] sm:text-xs">Total Pengeluaran</p>
               <p className="mt-1 truncate text-base font-extrabold text-rose-700 sm:text-xl">
-                {formatIDR(summary.total_expenses)}
+                <AnimatedIDR value={summary.total_expenses} />
               </p>
             </div>
             <div className="min-w-0 rounded-3xl border border-[#DCEBE4]/80 bg-white p-4 shadow-xs sm:p-5">
               <p className="text-[11px] font-medium text-[#5B736B] sm:text-xs">Pengeluaran Variabel</p>
               <p className="mt-1 truncate text-base font-extrabold text-[#132A23] sm:text-xl">
-                {formatIDR(summary.variable_expenses)}
+                <AnimatedIDR value={summary.variable_expenses} />
               </p>
             </div>
             <div className="min-w-0 rounded-3xl border border-[#DCEBE4]/80 bg-white p-4 shadow-xs sm:p-5">
@@ -239,11 +520,18 @@ export function ReportsPage() {
                   summary.net_cash_flow >= 0 ? 'text-emerald-700' : 'text-rose-700'
                 }`}
               >
-                {formatIDR(summary.net_cash_flow)}
+                <AnimatedIDR value={summary.net_cash_flow} />
               </p>
             </div>
           </div>
 
+          {/* Full-width Trend Chart so daily bars have full breathing room */}
+          <section className="min-w-0 rounded-3xl border border-[#DCEBE4]/80 bg-white p-5 shadow-xs sm:p-6">
+            <h2 className="text-base font-bold text-[#132A23]">Grafik Tren Harian (Masuk vs Keluar)</h2>
+            <CashFlowBarChart points={trends?.points ?? []} />
+          </section>
+
+          {/* Balanced 2-column row: Category Donut + Daily Cash-Flow Table */}
           <div className="grid gap-5 lg:grid-cols-2">
             <section className="min-w-0 rounded-3xl border border-[#DCEBE4]/80 bg-white p-5 shadow-xs sm:p-6">
               <h2 className="text-base font-bold text-[#132A23]">Pengeluaran per Kategori</h2>
@@ -251,11 +539,20 @@ export function ReportsPage() {
             </section>
 
             <section className="min-w-0 rounded-3xl border border-[#DCEBE4]/80 bg-white p-5 shadow-xs sm:p-6">
-              <h2 className="text-base font-bold text-[#132A23]">Grafik Tren Harian (Masuk vs Keluar)</h2>
-              <CashFlowBarChart points={trends?.points ?? []} />
-              {trends && trends.points.length > 0 && (
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-base font-bold text-[#132A23]">Rincian Arus Kas Harian</h2>
+                {trends && trends.points.length > 0 && (
+                  <span className="text-xs font-medium text-[#5B736B]">{trends.points.length} hari</span>
+                )}
+              </div>
+
+              {!trends || trends.points.length === 0 ? (
+                <div className="mt-4 rounded-2xl border border-dashed border-[#DCEBE4] bg-[#F5FBF8]/60 px-4 py-8 text-center">
+                  <p className="text-sm font-medium text-[#5B736B]">Belum ada rincian harian pada periode ini.</p>
+                </div>
+              ) : (
                 <>
-                  {/* Mobile stacked list (prevents horizontal overflow) */}
+                  {/* Mobile stacked list */}
                   <div className="mt-4 max-h-64 space-y-2 overflow-y-auto sm:hidden">
                     {trends.points.map((pt) => (
                       <div
@@ -265,45 +562,53 @@ export function ReportsPage() {
                         <div className="flex items-center justify-between gap-2">
                           <span className="font-semibold text-[#132A23]">{pt.date}</span>
                           <span
-                            className={`font-bold ${
+                            className={`font-bold tabular-nums ${
                               pt.net_cash_flow >= 0 ? 'text-emerald-700' : 'text-rose-700'
                             }`}
                           >
                             Net: {formatIDR(pt.net_cash_flow)}
                           </span>
                         </div>
-                        <div className="mt-1 flex items-center justify-between text-[11px] text-[#5B736B]">
+                        <div className="mt-1 flex items-center justify-between text-[11px] text-[#5B736B] tabular-nums">
                           <span>
-                            Masuk:{' '}
-                            <strong className="text-emerald-700">{formatIDR(pt.total_income)}</strong>
+                            Masuk: <strong className="text-emerald-700">{formatIDR(pt.total_income)}</strong>
                           </span>
                           <span>
-                            Keluar:{' '}
-                            <strong className="text-rose-700">{formatIDR(pt.total_expenses)}</strong>
+                            Keluar: <strong className="text-rose-700">{formatIDR(pt.total_expenses)}</strong>
                           </span>
                         </div>
                       </div>
                     ))}
                   </div>
 
-                  {/* Desktop table */}
-                  <div className="mt-4 hidden max-h-48 overflow-y-auto overflow-x-auto sm:block">
-                    <table className="w-full text-left text-xs">
+                  {/* Desktop table (overflow-x-hidden prevents NumberFlow/scrollbar artifacts) */}
+                  <div className="mt-4 hidden max-h-64 overflow-y-auto overflow-x-hidden sm:block">
+                    <table className="w-full table-fixed text-left text-xs">
                       <thead>
-                        <tr className="border-b border-[#DCEBE4]/70 text-[#5B736B]">
-                          <th className="py-2 pr-3 font-medium">Tanggal</th>
-                          <th className="py-2 pr-3 text-right font-medium">Masuk</th>
-                          <th className="py-2 pr-3 text-right font-medium">Keluar</th>
-                          <th className="py-2 text-right font-medium">Net</th>
+                        <tr className="border-b border-[#DCEBE4]/80 text-[#5B736B]">
+                          <th className="w-[26%] py-2 pr-2 font-medium">Tanggal</th>
+                          <th className="w-[24%] py-2 pr-2 text-right font-medium">Masuk</th>
+                          <th className="w-[24%] py-2 pr-2 text-right font-medium">Keluar</th>
+                          <th className="w-[26%] py-2 text-right font-medium">Net</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-[#DCEBE4]/50">
+                      <tbody className="divide-y divide-[#DCEBE4]/50 tabular-nums">
                         {trends.points.map((pt) => (
-                          <tr key={pt.date}>
-                            <td className="py-2 pr-3 font-medium text-[#132A23]">{pt.date}</td>
-                            <td className="py-2 pr-3 text-right text-emerald-700">{formatIDR(pt.total_income)}</td>
-                            <td className="py-2 pr-3 text-right text-rose-700">{formatIDR(pt.total_expenses)}</td>
-                            <td className="py-2 text-right font-semibold text-[#132A23]">{formatIDR(pt.net_cash_flow)}</td>
+                          <tr key={pt.date} className="hover:bg-[#F5FBF8]/70">
+                            <td className="truncate py-2.5 pr-2 font-medium text-[#132A23]">{pt.date}</td>
+                            <td className="truncate py-2.5 pr-2 text-right text-emerald-700">
+                              {formatIDR(pt.total_income)}
+                            </td>
+                            <td className="truncate py-2.5 pr-2 text-right text-rose-700">
+                              {formatIDR(pt.total_expenses)}
+                            </td>
+                            <td
+                              className={`truncate py-2.5 text-right font-semibold ${
+                                pt.net_cash_flow >= 0 ? 'text-emerald-700' : 'text-rose-700'
+                              }`}
+                            >
+                              {formatIDR(pt.net_cash_flow)}
+                            </td>
                           </tr>
                         ))}
                       </tbody>

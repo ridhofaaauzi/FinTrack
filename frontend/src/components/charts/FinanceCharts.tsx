@@ -1,4 +1,19 @@
 import { useMemo, useState } from 'react';
+import { motion } from 'motion/react';
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Cell,
+  Pie,
+  PieChart,
+  ReferenceLine,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
+import { AnimatedIDR } from '@/components/ui/AnimatedIDR';
 import { formatCompactIDR, formatIDR } from '@/lib/money';
 import type { CategoryBreakdownItem } from '@/types/api';
 
@@ -58,24 +73,6 @@ function formatFullDateID(isoDate: string): string {
   return isoDate;
 }
 
-function computeNiceMax(rawMax: number): number {
-  if (rawMax <= 0) return 100_000;
-  const magnitude = Math.pow(10, Math.floor(Math.log10(rawMax)));
-  const normalized = rawMax / magnitude;
-  let nice: number;
-  if (normalized <= 1.2) nice = 1.2;
-  else if (normalized <= 1.5) nice = 1.5;
-  else if (normalized <= 2) nice = 2;
-  else if (normalized <= 2.5) nice = 2.5;
-  else if (normalized <= 3) nice = 3;
-  else if (normalized <= 4) nice = 4;
-  else if (normalized <= 5) nice = 5;
-  else if (normalized <= 6) nice = 6;
-  else if (normalized <= 8) nice = 8;
-  else nice = 10;
-  return Math.ceil(nice * magnitude);
-}
-
 export function CategoryDonutChart({ items }: { items: CategoryBreakdownItem[] }) {
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
   const [showAll, setShowAll] = useState(false);
@@ -91,30 +88,20 @@ export function CategoryDonutChart({ items }: { items: CategoryBreakdownItem[] }
     return (
       <div className="mt-4 rounded-2xl border border-dashed border-[#DCEBE4] bg-[#F5FBF8]/60 px-4 py-8 text-center">
         <p className="text-sm font-medium text-[#5B736B]">Belum ada pengeluaran untuk ditampilkan.</p>
-        <p className="mt-1 text-xs text-slate-400">Catat transaksi pertama agar porsi kategori terlihat di sini.</p>
+        <p className="mt-1 text-xs text-slate-400">
+          Catat transaksi pertama agar porsi kategori terlihat di sini.
+        </p>
       </div>
     );
   }
 
-  const radius = 64;
-  const strokeWidth = 22;
-  const circumference = 2 * Math.PI * radius;
-  const gapPx = sorted.length > 1 ? 2.5 : 0;
-
-  let cumulativePercent = 0;
   const slices = sorted.map((item, idx) => {
     const fraction = item.total_amount / total;
-    const rawDash = fraction * circumference;
-    const dashLength = Math.max(1.5, rawDash - gapPx);
-    const dashOffset = -cumulativePercent * circumference;
-    cumulativePercent += fraction;
     return {
       ...item,
       color: PALETTE[idx % PALETTE.length],
       percent: Math.round(fraction * 100),
       exactPercent: fraction * 100,
-      dashArray: `${dashLength} ${circumference - dashLength}`,
-      dashOffset,
     };
   });
 
@@ -124,41 +111,54 @@ export function CategoryDonutChart({ items }: { items: CategoryBreakdownItem[] }
 
   return (
     <div className="mt-5 flex flex-col items-center gap-6 sm:flex-row sm:items-start">
-      {/* Interactive Donut */}
-      <div className="relative h-44 w-44 shrink-0">
-        <svg
-          viewBox="0 0 180 180"
-          className="h-full w-full -rotate-90"
-          role="img"
-          aria-label="Grafik pengeluaran per kategori"
-        >
-          <circle cx="90" cy="90" r={radius} fill="none" stroke="#ECF5F1" strokeWidth={strokeWidth} />
-          {slices.map((s, idx) => {
-            const isActive = activeIndex === idx;
-            const isDimmed = activeIndex !== null && !isActive;
-            return (
-              <circle
-                key={s.category_id ?? `${s.category_name}-${idx}`}
-                cx="90"
-                cy="90"
-                r={radius}
-                fill="none"
-                stroke={s.color}
-                strokeWidth={isActive ? strokeWidth + 4 : strokeWidth}
-                strokeDasharray={s.dashArray}
-                strokeDashoffset={s.dashOffset}
-                className="cursor-pointer transition-all duration-200"
-                style={{ opacity: isDimmed ? 0.28 : 1 }}
-                onMouseEnter={() => setActiveIndex(idx)}
-                onMouseLeave={() => setActiveIndex(null)}
-                onClick={() => setActiveIndex((prev) => (prev === idx ? null : idx))}
-              />
-            );
-          })}
-        </svg>
+      {/* Interactive Recharts Donut */}
+      <div className="relative h-48 w-48 shrink-0">
+        <ResponsiveContainer width="100%" height="100%">
+          <PieChart>
+            <Pie
+              data={slices}
+              dataKey="total_amount"
+              nameKey="category_name"
+              cx="50%"
+              cy="50%"
+              innerRadius={58}
+              outerRadius={82}
+              paddingAngle={slices.length > 1 ? 3 : 0}
+              cornerRadius={6}
+              stroke="none"
+              isAnimationActive
+              animationDuration={700}
+              animationEasing="ease-out"
+              onMouseEnter={(_, idx) => setActiveIndex(idx)}
+              onMouseLeave={() => setActiveIndex(null)}
+              onClick={(_, idx) => setActiveIndex((prev) => (prev === idx ? null : idx))}
+            >
+              {slices.map((s, idx) => {
+                const isDimmed = activeIndex !== null && activeIndex !== idx;
+                return (
+                  <Cell
+                    key={s.category_id ?? `${s.category_name}-${idx}`}
+                    fill={s.color}
+                    fillOpacity={isDimmed ? 0.28 : 1}
+                    className="cursor-pointer transition-opacity duration-200 outline-none"
+                  />
+                );
+              })}
+            </Pie>
+            <Tooltip
+              formatter={(value) => formatIDR(Number(value ?? 0))}
+              contentStyle={{
+                borderRadius: '14px',
+                border: '1px solid #DCEBE4',
+                boxShadow: '0 8px 24px rgba(19, 42, 35, 0.08)',
+                fontSize: '12px',
+              }}
+            />
+          </PieChart>
+        </ResponsiveContainer>
 
         {/* Dynamic Center Summary */}
-        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-5 text-center">
+        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-6 text-center">
           {activeSlice ? (
             <>
               <span className="max-w-full truncate text-[10px] font-semibold uppercase tracking-wide text-[#5B736B]">
@@ -221,7 +221,9 @@ export function CategoryDonutChart({ items }: { items: CategoryBreakdownItem[] }
                   </span>
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
-                  <span className="font-bold text-[#132A23]">{formatIDR(s.total_amount)}</span>
+                  <span className="font-bold text-[#132A23]">
+                    <AnimatedIDR value={s.total_amount} />
+                  </span>
                   <span
                     className="w-9 rounded-md py-0.5 text-center text-[11px] font-bold"
                     style={{
@@ -234,14 +236,14 @@ export function CategoryDonutChart({ items }: { items: CategoryBreakdownItem[] }
                 </div>
               </div>
 
-              {/* Proportion bar */}
+              {/* Animated Motion Proportion Bar */}
               <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
-                <div
-                  className="h-full rounded-full transition-all duration-300"
-                  style={{
-                    width: `${Math.max(3, Math.min(100, s.exactPercent))}%`,
-                    backgroundColor: s.color,
-                  }}
+                <motion.div
+                  className="h-full rounded-full"
+                  style={{ backgroundColor: s.color }}
+                  initial={{ width: 0 }}
+                  animate={{ width: `${Math.max(3, Math.min(100, s.exactPercent))}%` }}
+                  transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1], delay: idx * 0.04 }}
                 />
               </div>
             </button>
@@ -275,61 +277,78 @@ interface TrendPoint {
 
 type CashFlowFilter = 'all' | 'expense' | 'income';
 
+interface CustomTooltipPayload {
+  payload?: TrendPoint & { shortDate: string };
+}
+
+function CashFlowTooltip({ active, payload }: { active?: boolean; payload?: CustomTooltipPayload[] }) {
+  if (!active || !payload || payload.length === 0 || !payload[0]?.payload) return null;
+  const pt = payload[0].payload;
+  return (
+    <div className="rounded-2xl border border-[#DCEBE4] bg-white/95 p-3 text-xs shadow-lg shadow-emerald-950/10 backdrop-blur">
+      <p className="font-bold text-[#132A23]">{formatFullDateID(pt.date)}</p>
+      <div className="mt-1.5 space-y-1 tabular-nums">
+        <div className="flex items-center justify-between gap-4">
+          <span className="inline-flex items-center gap-1.5 text-[#5B736B]">
+            <span className="h-2 w-2 rounded-full bg-emerald-500" /> Masuk
+          </span>
+          <span className="font-bold text-emerald-700">{formatIDR(pt.total_income)}</span>
+        </div>
+        <div className="flex items-center justify-between gap-4">
+          <span className="inline-flex items-center gap-1.5 text-[#5B736B]">
+            <span className="h-2 w-2 rounded-full bg-rose-500" /> Keluar
+          </span>
+          <span className="font-bold text-rose-600">{formatIDR(pt.total_expenses)}</span>
+        </div>
+        <div className="flex items-center justify-between gap-4 border-t border-slate-100 pt-1">
+          <span className="text-[#5B736B]">Selisih</span>
+          <span className={`font-extrabold ${pt.net_cash_flow >= 0 ? 'text-emerald-700' : 'text-rose-600'}`}>
+            {pt.net_cash_flow >= 0 ? '+' : ''}
+            {formatIDR(pt.net_cash_flow)}
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function CashFlowBarChart({ points }: { points: TrendPoint[] }) {
   const [filter, setFilter] = useState<CashFlowFilter>('all');
-  const [selectedDate, setSelectedDate] = useState<string | null>(null);
 
-  const visible = useMemo(() => points.slice(-14), [points]);
+  const chartData = useMemo(
+    () =>
+      points.slice(-14).map((pt) => ({
+        ...pt,
+        shortDate: formatShortDateID(pt.date),
+      })),
+    [points],
+  );
 
-  const defaultSelected = useMemo(() => {
-    for (let i = visible.length - 1; i >= 0; i -= 1) {
-      if (visible[i].total_expenses > 0 || visible[i].total_income > 0) {
-        return visible[i].date;
-      }
-    }
-    return visible[visible.length - 1]?.date ?? null;
-  }, [visible]);
-
-  if (visible.length === 0) {
+  if (chartData.length === 0) {
     return (
       <div className="mt-4 rounded-2xl border border-dashed border-[#DCEBE4] bg-[#F5FBF8]/60 px-4 py-8 text-center">
         <p className="text-sm font-medium text-[#5B736B]">Belum ada data tren pada rentang ini.</p>
-        <p className="mt-1 text-xs text-slate-400">Grafik arus kas akan otomatis muncul setelah ada transaksi.</p>
+        <p className="mt-1 text-xs text-slate-400">
+          Grafik arus kas akan otomatis muncul setelah ada transaksi.
+        </p>
       </div>
     );
   }
 
-  const activeDate = selectedDate && visible.some((p) => p.date === selectedDate)
-    ? selectedDate
-    : defaultSelected;
-  const activePoint = visible.find((p) => p.date === activeDate) ?? visible[visible.length - 1];
-
-  const seriesValues = visible.flatMap((p) => {
-    if (filter === 'expense') return [p.total_expenses];
-    if (filter === 'income') return [p.total_income];
-    return [p.total_income, p.total_expenses];
-  });
-
-  const rawMax = Math.max(0, ...seriesValues);
-  const chartMax = computeNiceMax(rawMax);
-  const midVal = Math.round(chartMax / 2);
-
-  // Average & peak insights for the active filter
   const avgExpense = Math.round(
-    visible.reduce((acc, p) => acc + p.total_expenses, 0) / visible.length,
+    chartData.reduce((acc, p) => acc + p.total_expenses, 0) / chartData.length,
   );
-  const avgExpensePct = chartMax > 0 ? Math.min(100, Math.round((avgExpense / chartMax) * 100)) : 0;
 
-  const peakPoint = visible.reduce((best, cur) => {
+  const peakPoint = chartData.reduce((best, cur) => {
     const curVal = filter === 'income' ? cur.total_income : cur.total_expenses;
     const bestVal = filter === 'income' ? best.total_income : best.total_expenses;
     return curVal > bestVal ? cur : best;
-  }, visible[0]);
+  }, chartData[0]);
   const peakVal = filter === 'income' ? peakPoint.total_income : peakPoint.total_expenses;
 
   return (
-    <div className="mt-4 space-y-3.5">
-      {/* Filter Pills + Legend */}
+    <div className="mt-4 space-y-4">
+      {/* Animated Filter Pills + Legend */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="inline-flex rounded-xl bg-[#E6F7EF]/80 p-0.5 text-xs font-semibold">
           {(
@@ -338,161 +357,118 @@ export function CashFlowBarChart({ points }: { points: TrendPoint[] }) {
               { id: 'expense', label: 'Pengeluaran' },
               { id: 'income', label: 'Pemasukan' },
             ] as const
-          ).map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setFilter(tab.id)}
-              className={`rounded-lg px-2.5 py-1 transition ${
-                filter === tab.id
-                  ? 'bg-white text-[#132A23] shadow-2xs'
-                  : 'text-[#5B736B] hover:text-[#132A23]'
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
+          ).map((tab) => {
+            const active = filter === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setFilter(tab.id)}
+                className={`relative rounded-lg px-3 py-1.5 transition-colors ${
+                  active ? 'text-[#132A23]' : 'text-[#5B736B] hover:text-[#132A23]'
+                }`}
+              >
+                {active && (
+                  <motion.span
+                    layoutId="cashflow-filter-pill"
+                    transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                    className="absolute inset-0 rounded-lg bg-white shadow-2xs"
+                  />
+                )}
+                <span className="relative z-10">{tab.label}</span>
+              </button>
+            );
+          })}
         </div>
 
         <div className="flex items-center gap-3 text-[11px] font-medium text-slate-600">
           {filter !== 'expense' && (
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" /> Masuk
+              <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" /> Pemasukan
             </span>
           )}
           {filter !== 'income' && (
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 rounded-full bg-rose-500" /> Keluar
+              <span className="h-2.5 w-2.5 rounded-full bg-rose-500" /> Pengeluaran
             </span>
           )}
         </div>
       </div>
 
-      {/* Interactive Selected-Day Detail Card (works on mobile tap & desktop hover) */}
-      <div className="rounded-2xl border border-[#DCEBE4] bg-[#F5FBF8] px-3.5 py-2.5">
-        <div className="flex flex-wrap items-center justify-between gap-1">
-          <span className="text-xs font-bold text-[#132A23]">
-            {formatFullDateID(activePoint.date)}
-          </span>
-          <span
-            className={`text-xs font-bold ${
-              activePoint.net_cash_flow >= 0 ? 'text-emerald-700' : 'text-rose-600'
-            }`}
-          >
-            Selisih: {activePoint.net_cash_flow >= 0 ? '+' : ''}
-            {formatIDR(activePoint.net_cash_flow)}
-          </span>
-        </div>
-        <div className="mt-1.5 grid grid-cols-2 gap-2 text-xs">
-          <div className="rounded-xl bg-white/90 px-2.5 py-1.5 ring-1 ring-[#DCEBE4]/70">
-            <span className="block text-[10px] font-medium text-slate-500">Pemasukan</span>
-            <span className="font-bold text-emerald-700">{formatIDR(activePoint.total_income)}</span>
-          </div>
-          <div className="rounded-xl bg-white/90 px-2.5 py-1.5 ring-1 ring-[#DCEBE4]/70">
-            <span className="block text-[10px] font-medium text-slate-500">Pengeluaran</span>
-            <span className="font-bold text-rose-600">{formatIDR(activePoint.total_expenses)}</span>
-          </div>
-        </div>
-      </div>
-
-      {/* Chart Area with Y-Axis + Gridlines */}
-      <div className="flex items-stretch gap-2">
-        {/* Y-Axis Ticks */}
-        <div className="flex h-44 w-14 shrink-0 flex-col justify-between pb-6 pt-1 text-right text-[10px] font-medium text-slate-400">
-          <span>{formatCompactIDR(chartMax)}</span>
-          <span>{formatCompactIDR(midVal)}</span>
-          <span>Rp 0</span>
-        </div>
-
-        {/* Scrollable Bars Area */}
-        <div className="relative min-w-0 flex-1 overflow-x-auto pb-1">
-          <div className="relative min-w-[340px]">
-            {/* Horizontal dashed gridlines */}
-            <div className="pointer-events-none absolute inset-x-0 top-1 bottom-6 flex flex-col justify-between">
-              <div className="border-t border-dashed border-slate-200/90" />
-              <div className="border-t border-dashed border-slate-200/90" />
-              <div className="border-t border-slate-200" />
-            </div>
-
-            {/* Daily average reference line in Expense-only mode */}
+      {/* Recharts BarChart */}
+      <div className="h-60 w-full">
+        <ResponsiveContainer width="100%" height="100%">
+          <BarChart data={chartData} margin={{ top: 10, right: 8, left: 0, bottom: 2 }} barGap={4}>
+            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E2EFE9" />
+            <XAxis
+              dataKey="shortDate"
+              tick={{ fontSize: 11, fill: '#5B736B' }}
+              axisLine={{ stroke: '#DCEBE4' }}
+              tickLine={false}
+            />
+            <YAxis
+              tickFormatter={(v) => formatCompactIDR(Number(v ?? 0))}
+              tick={{ fontSize: 10, fill: '#64748B' }}
+              axisLine={false}
+              tickLine={false}
+              width={58}
+            />
+            <Tooltip
+              content={<CashFlowTooltip />}
+              cursor={{ fill: '#E6F7EF', fillOpacity: 0.45 }}
+            />
             {filter === 'expense' && avgExpense > 0 && (
-              <div
-                className="pointer-events-none absolute inset-x-0 z-10 border-t border-dashed border-amber-500/80"
-                style={{ bottom: `calc(1.5rem + ${(avgExpensePct / 100) * 9.25}rem)` }}
-              >
-                <span className="absolute -top-4 right-1 rounded bg-amber-50 px-1.5 py-0.5 text-[9px] font-bold text-amber-700 ring-1 ring-amber-200/80">
-                  Rata-rata {formatCompactIDR(avgExpense)}
-                </span>
-              </div>
+              <ReferenceLine
+                y={avgExpense}
+                stroke="#f59e0b"
+                strokeDasharray="4 4"
+                label={{
+                  value: `Rata-rata ${formatCompactIDR(avgExpense)}`,
+                  position: 'insideTopRight',
+                  fill: '#b45309',
+                  fontSize: 10,
+                  fontWeight: 700,
+                }}
+              />
             )}
-
-            {/* Bars */}
-            <div className="relative z-10 flex h-44 items-end gap-1 pt-1">
-              {visible.map((pt) => {
-                const incH =
-                  pt.total_income > 0
-                    ? Math.max(5, Math.round((pt.total_income / chartMax) * 100))
-                    : 0;
-                const expH =
-                  pt.total_expenses > 0
-                    ? Math.max(5, Math.round((pt.total_expenses / chartMax) * 100))
-                    : 0;
-                const isSelected = pt.date === activePoint.date;
-
-                return (
-                  <button
-                    key={pt.date}
-                    type="button"
-                    onMouseEnter={() => setSelectedDate(pt.date)}
-                    onClick={() => setSelectedDate(pt.date)}
-                    aria-label={`${formatFullDateID(pt.date)}: Masuk ${formatIDR(pt.total_income)}, Keluar ${formatIDR(pt.total_expenses)}`}
-                    className={`group flex flex-1 flex-col items-center rounded-xl px-0.5 pt-1 transition ${
-                      isSelected ? 'bg-[#E6F7EF]/70 ring-1 ring-emerald-500/20' : 'hover:bg-slate-50'
-                    }`}
-                  >
-                    <div className="flex h-[148px] w-full items-end justify-center gap-1 pb-0.5">
-                      {filter !== 'expense' && (
-                        <div
-                          className={`rounded-t-md bg-gradient-to-t from-emerald-600 to-emerald-400 transition-all duration-300 ${
-                            filter === 'all' ? 'w-2.5 sm:w-3' : 'w-4 sm:w-5'
-                          } ${isSelected ? 'opacity-100 shadow-xs' : 'opacity-80 group-hover:opacity-100'}`}
-                          style={{ height: `${incH}%` }}
-                        />
-                      )}
-                      {filter !== 'income' && (
-                        <div
-                          className={`rounded-t-md bg-gradient-to-t from-rose-600 to-rose-400 transition-all duration-300 ${
-                            filter === 'all' ? 'w-2.5 sm:w-3' : 'w-4 sm:w-5'
-                          } ${isSelected ? 'opacity-100 shadow-xs' : 'opacity-80 group-hover:opacity-100'}`}
-                          style={{ height: `${expH}%` }}
-                        />
-                      )}
-                    </div>
-                    <span
-                      className={`mt-1 whitespace-nowrap text-[10px] ${
-                        isSelected ? 'font-bold text-[#132A23]' : 'font-medium text-slate-500'
-                      }`}
-                    >
-                      {formatShortDateID(pt.date)}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        </div>
+            {filter !== 'expense' && (
+              <Bar
+                dataKey="total_income"
+                name="Pemasukan"
+                fill="#10b981"
+                radius={[6, 6, 0, 0]}
+                maxBarSize={32}
+                isAnimationActive
+                animationDuration={650}
+              />
+            )}
+            {filter !== 'income' && (
+              <Bar
+                dataKey="total_expenses"
+                name="Pengeluaran"
+                fill="#f43f5e"
+                radius={[6, 6, 0, 0]}
+                maxBarSize={32}
+                isAnimationActive
+                animationDuration={650}
+              />
+            )}
+          </BarChart>
+        </ResponsiveContainer>
       </div>
 
       {/* Quick Insight Footer */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2.5 text-[11px] text-slate-500">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#DCEBE4]/60 pt-3 text-xs text-[#5B736B]">
         <span>
           Rata-rata keluar/hari:{' '}
-          <strong className="font-semibold text-[#132A23]">{formatIDR(avgExpense)}</strong>
+          <strong className="font-bold text-[#132A23]">
+            <AnimatedIDR value={avgExpense} />
+          </strong>
         </span>
         {peakVal > 0 && (
           <span>
             {filter === 'income' ? 'Pemasukan tertinggi' : 'Pengeluaran tertinggi'}:{' '}
-            <strong className="font-semibold text-[#132A23]">
+            <strong className="font-bold text-[#132A23]">
               {formatShortDateID(peakPoint.date)} ({formatCompactIDR(peakVal)})
             </strong>
           </span>

@@ -3,6 +3,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { AlertTriangle, Briefcase, CheckCircle2, Plus, Trash2 } from 'lucide-react';
 import { BudgetSkeleton } from '@/components/feedback/PageSkeleton';
+import { PageHeader } from '@/components/layout/PageHeader';
+import { AnimatedIDR } from '@/components/ui/AnimatedIDR';
 import { CurrencyInput } from '@/components/ui/CurrencyInput';
 import { apiRequest, ApiError } from '@/lib/api-client';
 import { formatIDR } from '@/lib/money';
@@ -142,17 +144,15 @@ export function BudgetPlanPage() {
   const previewDaily = remainingDays > 0 ? Math.floor(previewVariable / remainingDays) : 0;
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900">Rencana Budget Periode Aktif</h1>
-          {data && (
-            <p className="mt-1 text-sm text-slate-600">
-              Periode {data.period.start_date} s/d {data.period.end_date} ({data.metrics.remaining_days} hari menuju gajian {data.period.next_payday})
-            </p>
-          )}
-        </div>
-      </div>
+    <div className="space-y-6">
+      <PageHeader
+        title="Rencana Budget Periode Aktif"
+        description={
+          data
+            ? `Periode ${data.period.start_date} s/d ${data.period.end_date} (${data.metrics.remaining_days} hari menuju gajian ${data.period.next_payday})`
+            : undefined
+        }
+      />
 
       {statusMsg && (
         <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
@@ -172,7 +172,7 @@ export function BudgetPlanPage() {
           e.preventDefault();
           mutation.mutate();
         }}
-        className="space-y-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-xs"
+        className="space-y-6 rounded-3xl border border-[#DCEBE4]/80 bg-white p-6 shadow-xs"
       >
         {workSummary && workSummary.pay_scheme === 'daily' && (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#DCEBE4] bg-[#F5FBF8] px-4 py-3">
@@ -317,15 +317,21 @@ export function BudgetPlanPage() {
           <div className="grid gap-3 sm:grid-cols-3">
             <div>
               <p className="text-xs text-slate-600">Total Terproteksi</p>
-              <p className="text-base font-bold text-slate-900">{formatIDR(protectedTotal)}</p>
+              <p className="text-base font-bold text-[#132A23]">
+                <AnimatedIDR value={protectedTotal} />
+              </p>
             </div>
             <div>
               <p className="text-xs text-slate-600">Estimasi Variable Budget</p>
-              <p className="text-base font-bold text-emerald-700">{formatIDR(previewVariable)}</p>
+              <p className="text-base font-bold text-emerald-700">
+                <AnimatedIDR value={previewVariable} />
+              </p>
             </div>
             <div>
               <p className="text-xs text-slate-600">Estimasi Limit Harian Awal</p>
-              <p className="text-base font-bold text-slate-900">{formatIDR(previewDaily)} / hari</p>
+              <p className="text-base font-bold text-[#132A23]">
+                <AnimatedIDR value={previewDaily} /> / hari
+              </p>
             </div>
           </div>
         </div>

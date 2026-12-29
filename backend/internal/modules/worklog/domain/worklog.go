@@ -26,6 +26,7 @@ var (
 	ErrPeriodAlreadySettled    = errors.New("this pay period has already been settled")
 	ErrInvalidSettleAmount     = errors.New("settled_amount must be greater than zero")
 	ErrInvalidIncomeCategory   = errors.New("category_id must reference an active income category")
+	ErrInvalidBatchDates       = errors.New("dates must contain between 1 and 31 valid YYYY-MM-DD entries")
 )
 
 type WorkLog struct {

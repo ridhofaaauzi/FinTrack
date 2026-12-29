@@ -12,14 +12,20 @@
   },
   "dependencies": {
     "@hookform/resolvers": "^5.0.1",
+    "@number-flow/react": "^0.6.2",
     "@tanstack/react-query": "^5.72.2",
     "clsx": "^2.1.1",
+    "jspdf": "^4.2.1",
+    "jspdf-autotable": "^5.0.9",
     "lucide-react": "^0.487.0",
+    "motion": "^15.0.3",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "react-hook-form": "^7.55.0",
     "react-router-dom": "^7.5.0",
+    "recharts": "^3.11.3",
     "tailwind-merge": "^3.2.0",
+    "write-excel-file": "^4.1.24",
     "zod": "^4.6.7"
   },
   "devDependencies": {

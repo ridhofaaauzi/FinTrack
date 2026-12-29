@@ -3,7 +3,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Download, History, Pencil, Plus, RotateCcw, SlidersHorizontal, Trash2, Upload, X } from 'lucide-react';
 import { ConfirmDialog } from '@/components/feedback/ConfirmDialog';
 import { TransactionsSkeleton } from '@/components/feedback/PageSkeleton';
+import { PageHeader } from '@/components/layout/PageHeader';
 import { useToast } from '@/components/feedback/ToastContext';
+import { AnimatedIDR } from '@/components/ui/AnimatedIDR';
 import { CurrencyInput } from '@/components/ui/CurrencyInput';
 import { apiRequest, ApiError } from '@/lib/api-client';
 import { downloadCSVRows, formatIDRForCSV, type CSVCell } from '@/lib/csv';
@@ -302,12 +304,10 @@ export function TransactionsPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-slate-900">Transaksi</h1>
-        <p className="mt-1 text-sm text-slate-600">
-          Catat, edit, dan filter pemasukan maupun pengeluaran Anda. Perubahan otomatis memperbarui sisa budget dan limit harian.
-        </p>
-      </div>
+      <PageHeader
+        title="Transaksi"
+        description="Catat, edit, dan filter pemasukan maupun pengeluaran Anda. Perubahan otomatis memperbarui sisa budget dan limit harian."
+      />
 
       {/* Quick Entry Form */}
       <form
@@ -315,7 +315,7 @@ export function TransactionsPage() {
           e.preventDefault();
           createMutation.mutate();
         }}
-        className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs"
+        className="rounded-3xl border border-[#DCEBE4]/80 bg-white p-6 shadow-xs"
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-base font-semibold text-slate-900">Catat Transaksi Baru</h2>
@@ -457,7 +457,7 @@ export function TransactionsPage() {
       </form>
 
       {/* Filter Bar & List */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-6">
+      <div className="rounded-3xl border border-[#DCEBE4]/80 bg-white p-4 shadow-xs sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-2.5">
           <h2 className="text-base font-semibold text-slate-900">Riwayat Transaksi</h2>
           <div className="flex flex-wrap items-center gap-2">
@@ -627,11 +627,11 @@ export function TransactionsPage() {
                     </div>
                     <span
                       className={`shrink-0 text-sm font-bold ${
-                        tx.transaction_type === 'income' ? 'text-emerald-700' : 'text-slate-900'
+                        tx.transaction_type === 'income' ? 'text-emerald-700' : 'text-[#132A23]'
                       }`}
                     >
                       {tx.transaction_type === 'income' ? '+' : '-'}
-                      {formatIDR(tx.amount)}
+                      <AnimatedIDR value={tx.amount} />
                     </span>
                   </div>
                   <div className="mt-2.5 flex justify-end gap-2 border-t border-slate-200/60 pt-2">
@@ -686,11 +686,11 @@ export function TransactionsPage() {
                       </td>
                       <td
                         className={`whitespace-nowrap py-3 pr-4 text-right font-semibold ${
-                          tx.transaction_type === 'income' ? 'text-emerald-700' : 'text-slate-900'
+                          tx.transaction_type === 'income' ? 'text-emerald-700' : 'text-[#132A23]'
                         }`}
                       >
                         {tx.transaction_type === 'income' ? '+' : '-'}
-                        {formatIDR(tx.amount)}
+                        <AnimatedIDR value={tx.amount} />
                       </td>
                       <td className="whitespace-nowrap py-3 text-right">
                         <button
