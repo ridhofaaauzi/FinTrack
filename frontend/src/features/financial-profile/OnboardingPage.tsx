@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { CheckCircle2, KeyRound } from 'lucide-react';
+import { ProfileSkeleton } from '@/components/feedback/PageSkeleton';
 import { useToast } from '@/components/feedback/ToastContext';
 import { CurrencyInput } from '@/components/ui/CurrencyInput';
 import { PasswordInput, PasswordStrengthMeter } from '@/components/ui/PasswordInput';
@@ -122,7 +123,7 @@ export function OnboardingPage() {
   });
 
   if (isLoading) {
-    return <div className="py-12 text-center text-sm text-slate-500">Memuat profil finansial...</div>;
+    return <ProfileSkeleton />;
   }
 
   return (
