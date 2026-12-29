@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import {
   ArrowLeftRight,
   BarChart3,
+  Briefcase,
   Download,
   Landmark,
   LayoutDashboard,
@@ -17,6 +19,9 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/features/auth/AuthContext';
 import { usePwaInstall } from '@/hooks/usePwaInstall';
+import { apiRequest } from '@/lib/api-client';
+import { queryKeys } from '@/lib/query-keys';
+import type { FinancialProfile } from '@/types/api';
 import { NotificationBell } from './NotificationBell';
 
 const primaryNavItems = [
@@ -27,19 +32,30 @@ const primaryNavItems = [
   { to: '/reports', label: 'Laporan', mobileLabel: 'Laporan', icon: BarChart3 },
 ];
 
-const secondaryNavItems = [
+const baseSecondaryNavItems = [
   { to: '/recurring', label: 'Transaksi Rutin', icon: Repeat },
   { to: '/categories', label: 'Kategori', icon: Tag },
   { to: '/onboarding', label: 'Profil & Gajian', icon: Settings },
 ];
-
-const allNavItems = [...primaryNavItems, ...secondaryNavItems];
 
 export function AppLayout() {
   const { user, logout } = useAuth();
   const { canInstall, install } = usePwaInstall();
   const location = useLocation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  const { data: profileData } = useQuery({
+    queryKey: queryKeys.financialProfile,
+    queryFn: () => apiRequest<{ financial_profile: FinancialProfile }>('/financial-profile'),
+    staleTime: 60_000,
+    retry: false,
+  });
+
+  const isDailyWage = profileData?.financial_profile.pay_scheme === 'daily';
+  const secondaryNavItems = isDailyWage
+    ? [{ to: '/work-logs', label: 'Hari Kerja & Lembur', icon: Briefcase }, ...baseSecondaryNavItems]
+    : baseSecondaryNavItems;
+  const allNavItems = [...primaryNavItems, ...secondaryNavItems];
 
   useEffect(() => {
     setMobileMenuOpen(false);

@@ -9,7 +9,7 @@ import { PasswordInput, PasswordStrengthMeter } from '@/components/ui/PasswordIn
 import { useAuth } from '@/features/auth/AuthContext';
 import { apiRequest, ApiError } from '@/lib/api-client';
 import { formatIDR } from '@/lib/money';
-import type { FinancialProfile, User } from '@/types/api';
+import type { FinancialProfile, PayScheme, User } from '@/types/api';
 
 const TIMEZONES = ['Asia/Jakarta', 'Asia/Makassar', 'Asia/Jayapura', 'UTC'];
 
@@ -29,6 +29,10 @@ export function OnboardingPage() {
   const [nextPaydayOverride, setNextPaydayOverride] = useState<string>('');
   const [openingBalance, setOpeningBalance] = useState<string>('0');
   const [timezone, setTimezone] = useState<string>('Asia/Jakarta');
+  const [payScheme, setPayScheme] = useState<PayScheme>('monthly');
+  const [dailyRate, setDailyRate] = useState<string>('220000');
+  const [overtimeHourlyRate, setOvertimeHourlyRate] = useState<string>('0');
+  const [targetWorkDays, setTargetWorkDays] = useState<string>('22');
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -54,6 +58,10 @@ export function OnboardingPage() {
       setNextPaydayOverride(p.next_payday_override ?? '');
       setOpeningBalance(String(p.opening_balance ?? 0));
       setTimezone(p.timezone || 'Asia/Jakarta');
+      setPayScheme(p.pay_scheme ?? 'monthly');
+      setDailyRate(String(p.daily_rate ?? 0));
+      setOvertimeHourlyRate(String(p.overtime_hourly_rate ?? 0));
+      setTargetWorkDays(String(p.target_work_days ?? 22));
     }
   }, [data]);
 
@@ -61,6 +69,9 @@ export function OnboardingPage() {
     mutationFn: () => {
       const parsedDay = paydayDay.trim() ? Number(paydayDay) : null;
       const parsedBalance = Math.max(0, Math.floor(Number(openingBalance || '0')));
+      const parsedDailyRate = Math.max(0, Math.floor(Number(dailyRate || '0')));
+      const parsedOvertimeRate = Math.max(0, Math.floor(Number(overtimeHourlyRate || '0')));
+      const parsedTargetDays = Math.min(31, Math.max(1, Math.floor(Number(targetWorkDays || '22'))));
       return apiRequest<{ financial_profile: FinancialProfile }>('/financial-profile', {
         method: 'PUT',
         body: JSON.stringify({
@@ -69,6 +80,10 @@ export function OnboardingPage() {
           payday_day: parsedDay,
           next_payday_override: nextPaydayOverride.trim() || null,
           opening_balance: parsedBalance,
+          pay_scheme: payScheme,
+          daily_rate: parsedDailyRate,
+          overtime_hourly_rate: parsedOvertimeRate,
+          target_work_days: parsedTargetDays,
         }),
       });
     },
@@ -77,6 +92,7 @@ export function OnboardingPage() {
       setSavedMsg('Profil finansial & jadwal gajian berhasil disimpan.');
       toast.success('Profil finansial & jadwal gajian disimpan.');
       void queryClient.invalidateQueries({ queryKey: ['financial-profile'] });
+      void queryClient.invalidateQueries({ queryKey: ['work-logs'] });
       queryClient.removeQueries({ queryKey: ['dashboard'] });
       queryClient.removeQueries({ queryKey: ['budget-current'] });
       queryClient.removeQueries({ queryKey: ['reports'] });
@@ -238,6 +254,93 @@ export function OnboardingPage() {
               ))}
             </select>
           </div>
+        </div>
+
+        {/* Skema Gaji (Bulanan Tetap vs Harian + Lembur) */}
+        <div className="space-y-4 border-t border-slate-100 pt-5">
+          <div>
+            <span className="block text-sm font-semibold text-slate-900">Skema Perhitungan Gaji</span>
+            <p className="mt-0.5 text-xs text-slate-500">
+              Pilih <strong>Harian + Lembur</strong> jika gaji Anda dihitung berdasarkan jumlah hari masuk kerja.
+            </p>
+            <div className="mt-2.5 grid grid-cols-2 gap-2 rounded-2xl bg-[#E6F7EF]/70 p-1">
+              <button
+                type="button"
+                onClick={() => setPayScheme('monthly')}
+                className={`rounded-xl py-2 text-xs font-semibold transition sm:text-sm ${
+                  payScheme === 'monthly'
+                    ? 'bg-white text-[#132A23] shadow-xs'
+                    : 'text-[#5B736B] hover:text-[#132A23]'
+                }`}
+              >
+                Gaji Bulanan Tetap
+              </button>
+              <button
+                type="button"
+                onClick={() => setPayScheme('daily')}
+                className={`rounded-xl py-2 text-xs font-semibold transition sm:text-sm ${
+                  payScheme === 'daily'
+                    ? 'bg-white text-[#132A23] shadow-xs'
+                    : 'text-[#5B736B] hover:text-[#132A23]'
+                }`}
+              >
+                Gaji Harian + Lembur
+              </button>
+            </div>
+          </div>
+
+          {payScheme === 'daily' && (
+            <div className="grid gap-4 rounded-2xl border border-[#DCEBE4] bg-[#F5FBF8]/70 p-4 sm:grid-cols-3">
+              <div>
+                <label htmlFor="daily-rate" className="block text-xs font-semibold text-slate-700">
+                  Tarif per Hari Masuk
+                </label>
+                <CurrencyInput
+                  id="daily-rate"
+                  value={dailyRate}
+                  onValueChange={setDailyRate}
+                  placeholder="220.000"
+                  className="mt-1 w-full rounded-xl border border-slate-300 bg-white py-2 pr-3 text-sm focus:border-emerald-500 focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label htmlFor="target-work-days" className="block text-xs font-semibold text-slate-700">
+                  Target Hari Kerja / Bulan
+                </label>
+                <input
+                  id="target-work-days"
+                  type="number"
+                  min={1}
+                  max={31}
+                  value={targetWorkDays}
+                  onChange={(e) => setTargetWorkDays(e.target.value)}
+                  className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label htmlFor="overtime-rate" className="block text-xs font-semibold text-slate-700">
+                  Tarif Lembur / Jam (Opsional)
+                </label>
+                <CurrencyInput
+                  id="overtime-rate"
+                  value={overtimeHourlyRate}
+                  onValueChange={setOvertimeHourlyRate}
+                  placeholder="35.000"
+                  className="mt-1 w-full rounded-xl border border-slate-300 bg-white py-2 pr-3 text-sm focus:border-emerald-500 focus:outline-none"
+                />
+              </div>
+
+              <p className="text-xs text-[#5B736B] sm:col-span-3">
+                Estimasi penuh ({targetWorkDays || 22} hari kerja):{' '}
+                <strong className="text-[#132A23]">
+                  {formatIDR(Number(dailyRate || 0) * Number(targetWorkDays || 22))}
+                </strong>{' '}
+                (belum termasuk lembur). Setelah disimpan, menu <strong>Hari Kerja & Lembur</strong> akan aktif di navigasi.
+              </p>
+            </div>
+          )}
         </div>
 
         <div className="flex items-center justify-end gap-3 border-t border-slate-100 pt-4">

@@ -18,4 +18,5 @@ export const queryKeys = {
   recurringTemplates: ['recurring-templates'] as const,
   notifications: ['notifications'] as const,
   transactionAuditLogs: ['transaction-audit-logs'] as const,
+  workLogsSummary: (periodId?: string) => ['work-logs', 'summary', periodId ?? 'current'] as const,
 };

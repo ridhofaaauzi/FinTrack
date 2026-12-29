@@ -4,6 +4,7 @@ import {
   AlertTriangle,
   ArrowDownRight,
   ArrowUpRight,
+  Briefcase,
   CalendarClock,
   CheckCircle2,
   Landmark,
@@ -21,6 +22,7 @@ import { queryKeys } from '@/lib/query-keys';
 import type {
   CategoryBudgetsSummary,
   DashboardResponse,
+  PeriodWorkSummary,
   RecurringTemplate,
   SavingsOverview,
 } from '@/types/api';
@@ -73,6 +75,16 @@ export function DashboardPage() {
     queryKey: queryKeys.recurringTemplates,
     queryFn: () => apiRequest<{ templates: RecurringTemplate[] }>('/recurring-templates'),
     enabled: Boolean(data),
+  });
+
+  const { data: workSummary } = useQuery({
+    queryKey: queryKeys.workLogsSummary(activePeriodId),
+    queryFn: () =>
+      apiRequest<PeriodWorkSummary>(
+        activePeriodId ? `/work-logs/summary?period_id=${activePeriodId}` : '/work-logs/summary',
+      ),
+    enabled: Boolean(activePeriodId),
+    retry: false,
   });
 
   if (isPending || (isFetching && !data)) {
@@ -218,6 +230,34 @@ export function DashboardPage() {
           <p className="mt-1 text-[11px] text-slate-500">Alokasi tetap: {formatIDR(data.allocations.fixed)}</p>
         </div>
       </div>
+
+      {/* Daily Wage & Overtime Quick Card (opt-in for pay_scheme === 'daily') */}
+      {workSummary && workSummary.pay_scheme === 'daily' && (
+        <Link
+          to="/work-logs"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-gradient-to-r from-[#E6F7EF]/80 to-white p-5 shadow-xs transition hover:border-emerald-300"
+        >
+          <div className="flex items-center gap-3.5">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-xs">
+              <Briefcase className="h-5 w-5" />
+            </div>
+            <div>
+              <p className="text-xs font-semibold text-emerald-800">
+                Hari Kerja &amp; Lembur ({workSummary.totals.worked_days} / {workSummary.target_work_days} hari)
+              </p>
+              <p className="mt-0.5 text-lg font-extrabold text-[#132A23]">
+                {formatIDR(workSummary.totals.accrued_total_pay)}
+                <span className="ml-2 text-xs font-medium text-[#5B736B]">
+                  (Proyeksi {formatIDR(workSummary.totals.projected_total_pay)})
+                </span>
+              </p>
+            </div>
+          </div>
+          <span className="rounded-xl bg-white px-3.5 py-2 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-200">
+            Catat Kehadiran →
+          </span>
+        </Link>
+      )}
 
       {/* Savings & Recurring Quick Summary */}
       <div className="grid gap-4 sm:grid-cols-2">

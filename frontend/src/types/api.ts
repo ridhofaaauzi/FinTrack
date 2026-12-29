@@ -13,6 +13,8 @@ export interface AuthResponse {
   expires_at: string;
 }
 
+export type PayScheme = 'monthly' | 'daily';
+
 export interface FinancialProfile {
   id: string;
   user_id: string;
@@ -21,9 +23,70 @@ export interface FinancialProfile {
   payday_day: number | null;
   next_payday_override: string | null;
   opening_balance: number;
+  pay_scheme: PayScheme;
+  daily_rate: number;
+  overtime_hourly_rate: number;
+  target_work_days: number;
   setup_completed_at: string | null;
   created_at: string;
   updated_at: string;
+}
+
+export type AttendanceStatus = 'full' | 'half' | 'absent';
+
+export interface WorkLog {
+  id: string;
+  user_id: string;
+  work_date: string;
+  attendance_status: AttendanceStatus;
+  daily_rate_snapshot: number;
+  base_pay_amount: number;
+  overtime_minutes: number;
+  overtime_amount: number;
+  daily_total_amount: number;
+  note?: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface WorkSettlement {
+  id: string;
+  user_id: string;
+  budget_period_id: string;
+  transaction_id?: string | null;
+  worked_days_tenths: number;
+  worked_days: number;
+  total_base_pay: number;
+  total_overtime_pay: number;
+  settled_amount: number;
+  settled_at: string;
+}
+
+export interface WorkSummaryTotals {
+  worked_days_tenths: number;
+  worked_days: number;
+  full_days_count: number;
+  half_days_count: number;
+  absent_days_count: number;
+  total_overtime_minutes: number;
+  accrued_base_pay: number;
+  accrued_overtime_pay: number;
+  accrued_total_pay: number;
+  projected_total_pay: number;
+}
+
+export interface PeriodWorkSummary {
+  period_id: string;
+  period_start: string;
+  period_end: string;
+  pay_scheme: PayScheme;
+  daily_rate: number;
+  overtime_hourly_rate: number;
+  target_work_days: number;
+  currency: string;
+  totals: WorkSummaryTotals;
+  settlement: WorkSettlement | null;
+  logs: WorkLog[];
 }
 
 export type CategoryType = 'income' | 'expense';

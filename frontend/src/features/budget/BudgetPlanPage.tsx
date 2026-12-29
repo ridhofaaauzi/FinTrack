@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { AlertTriangle, CheckCircle2, Plus, Trash2 } from 'lucide-react';
+import { AlertTriangle, Briefcase, CheckCircle2, Plus, Trash2 } from 'lucide-react';
 import { BudgetSkeleton } from '@/components/feedback/PageSkeleton';
 import { CurrencyInput } from '@/components/ui/CurrencyInput';
 import { apiRequest, ApiError } from '@/lib/api-client';
 import { formatIDR } from '@/lib/money';
-import type { AllocationType, PeriodDetail } from '@/types/api';
+import { queryKeys } from '@/lib/query-keys';
+import type { AllocationType, PeriodDetail, PeriodWorkSummary } from '@/types/api';
 import { CategoryBudgetsSection } from './CategoryBudgetsSection';
 
 interface AllocationRow {
@@ -21,6 +22,16 @@ export function BudgetPlanPage() {
   const { data, isPending, isFetching, error, refetch } = useQuery({
     queryKey: ['budget-current'],
     queryFn: () => apiRequest<PeriodDetail>('/budget-periods/current'),
+    retry: false,
+  });
+
+  const { data: workSummary } = useQuery({
+    queryKey: queryKeys.workLogsSummary(data?.period.id),
+    queryFn: () =>
+      apiRequest<PeriodWorkSummary>(
+        data?.period.id ? `/work-logs/summary?period_id=${data.period.id}` : '/work-logs/summary',
+      ),
+    enabled: Boolean(data?.period.id),
     retry: false,
   });
 
@@ -163,6 +174,39 @@ export function BudgetPlanPage() {
         }}
         className="space-y-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-xs"
       >
+        {workSummary && workSummary.pay_scheme === 'daily' && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#DCEBE4] bg-[#F5FBF8] px-4 py-3">
+            <div className="flex items-start gap-2.5">
+              <Briefcase className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />
+              <div className="text-xs text-[#132A23]">
+                <p className="font-bold">
+                  Mode Gaji Harian ({workSummary.totals.worked_days} / {workSummary.target_work_days} hari masuk)
+                </p>
+                <p className="mt-0.5 text-[#5B736B]">
+                  Terkumpul: <strong>{formatIDR(workSummary.totals.accrued_total_pay)}</strong> · Proyeksi penuh:{' '}
+                  <strong>{formatIDR(workSummary.totals.projected_total_pay)}</strong>
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setPlannedIncome(String(workSummary.totals.accrued_total_pay))}
+                className="rounded-xl border border-[#DCEBE4] bg-white px-3 py-1.5 text-xs font-semibold text-[#132A23] transition hover:bg-[#E6F7EF]"
+              >
+                Pakai Terkumpul
+              </button>
+              <button
+                type="button"
+                onClick={() => setPlannedIncome(String(workSummary.totals.projected_total_pay))}
+                className="rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-700"
+              >
+                Pakai Proyeksi
+              </button>
+            </div>
+          </div>
+        )}
+
         <div className="grid gap-5 sm:grid-cols-2">
           <div>
             <label htmlFor="planned-income" className="block text-sm font-medium text-slate-700">

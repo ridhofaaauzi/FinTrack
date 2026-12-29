@@ -271,3 +271,42 @@ export function ProfileSkeleton() {
     </div>
   );
 }
+
+/** Mirrors WorkLogsPage: summary cards + attendance list. */
+export function WorkLogsSkeleton() {
+  return (
+    <div className="space-y-6" aria-busy="true" aria-label="Memuat hari kerja dan lembur">
+      <ColdStartNotice />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="space-y-2">
+          <Bone className="h-7 w-52" />
+          <Bone className="h-3.5 w-72" />
+        </div>
+        <Bone className="h-10 w-44 rounded-2xl" />
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {[1, 2, 3, 4].map((i) => (
+          <div key={i} className="rounded-3xl border border-[#DCEBE4]/80 bg-white p-5 shadow-xs">
+            <Bone className="h-3 w-28" />
+            <Bone className="mt-2.5 h-6 w-32" />
+            <Bone className="mt-2 h-2.5 w-24" />
+          </div>
+        ))}
+      </div>
+      <div className="rounded-3xl border border-[#DCEBE4]/80 bg-white p-5 shadow-xs">
+        <Bone className="h-4 w-44" />
+        <div className="mt-4 divide-y divide-[#DCEBE4]/60">
+          {[1, 2, 3, 4].map((row) => (
+            <div key={row} className="flex items-center justify-between py-3">
+              <div className="space-y-1.5">
+                <Bone className="h-4 w-36" />
+                <Bone className="h-3 w-24" />
+              </div>
+              <Bone className="h-4 w-24" />
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
