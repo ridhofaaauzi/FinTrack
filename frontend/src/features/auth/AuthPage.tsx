@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -8,6 +9,7 @@ import { useTheme } from '@/app/providers/ThemeContext';
 import { ColdStartNotice } from '@/components/feedback/PageSkeleton';
 import { PasswordInput, PasswordStrengthMeter } from '@/components/ui/PasswordInput';
 import { useAuth } from '@/features/auth/AuthContext';
+import { setAppLanguage } from '@/i18n';
 import { apiRequest, ApiError } from '@/lib/api-client';
 
 const loginSchema = z.object({
@@ -48,6 +50,7 @@ type ForgotForm = z.infer<typeof forgotSchema>;
 type ResetForm = z.infer<typeof resetSchema>;
 
 export function AuthPage() {
+  const { t, i18n } = useTranslation();
   const [searchParams, setSearchParams] = useSearchParams();
   const initialMode =
     searchParams.get('mode') === 'reset'
@@ -61,6 +64,7 @@ export function AuthPage() {
   const [infoMessage, setInfoMessage] = useState<string | null>(null);
   const { login, register: registerUser } = useAuth();
   const { resolvedTheme, toggleTheme } = useTheme();
+  const currentLang = i18n.language === 'en' ? 'en' : 'id';
 
   const loginForm = useForm<LoginForm>({ resolver: zodResolver(loginSchema) });
   const registerForm = useForm<RegisterForm>({ resolver: zodResolver(registerSchema) });
@@ -147,18 +151,29 @@ export function AuthPage() {
             </div>
             <div>
               <h1 className="text-xl font-extrabold text-[#132A23]">FinTrack</h1>
-              <p className="text-xs text-[#5B736B]">Kontrol cash flow &amp; limit harian hingga gajian</p>
+              <p className="text-xs text-[#5B736B]">{t('auth.subtitle')}</p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={toggleTheme}
-            aria-label={resolvedTheme === 'dark' ? 'Aktifkan mode terang' : 'Aktifkan mode gelap'}
-            title={resolvedTheme === 'dark' ? 'Mode Terang' : 'Mode Gelap'}
-            className="rounded-xl p-2 text-[#5B736B] transition hover:bg-[#E6F7EF]/70 hover:text-[#132A23]"
-          >
-            {resolvedTheme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-          </button>
+          <div className="flex items-center gap-0.5">
+            <button
+              type="button"
+              onClick={() => setAppLanguage(currentLang === 'id' ? 'en' : 'id')}
+              aria-label={t('common.switchLanguage')}
+              title={t('common.switchLanguage')}
+              className="rounded-xl px-2 py-1.5 text-[11px] font-bold uppercase tracking-wide text-[#5B736B] transition hover:bg-[#E6F7EF]/70 hover:text-[#132A23]"
+            >
+              {currentLang.toUpperCase()}
+            </button>
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label={resolvedTheme === 'dark' ? t('common.switchToLight') : t('common.switchToDark')}
+              title={resolvedTheme === 'dark' ? t('common.lightMode') : t('common.darkMode')}
+              className="rounded-xl p-2 text-[#5B736B] transition hover:bg-[#E6F7EF]/70 hover:text-[#132A23]"
+            >
+              {resolvedTheme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+            </button>
+          </div>
         </div>
 
         {(mode === 'login' || mode === 'register') && (
@@ -170,7 +185,7 @@ export function AuthPage() {
                 mode === 'login' ? 'bg-white text-[#132A23] shadow-xs' : 'text-[#5B736B] hover:text-[#132A23]'
               }`}
             >
-              Masuk
+              {t('auth.login')}
             </button>
             <button
               type="button"
@@ -179,7 +194,7 @@ export function AuthPage() {
                 mode === 'register' ? 'bg-white text-[#132A23] shadow-xs' : 'text-[#5B736B] hover:text-[#132A23]'
               }`}
             >
-              Daftar
+              {t('auth.register')}
             </button>
           </div>
         )}
@@ -207,7 +222,7 @@ export function AuthPage() {
           <form onSubmit={loginForm.handleSubmit(onLogin)} className="mt-6 space-y-4">
             <div>
               <label htmlFor="login-email" className="block text-sm font-medium text-slate-700">
-                Email
+                {t('auth.email')}
               </label>
               <input
                 id="login-email"
@@ -215,7 +230,7 @@ export function AuthPage() {
                 autoComplete="email"
                 {...loginForm.register('email')}
                 className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
-                placeholder="nama@email.com"
+                placeholder={t('auth.placeholders.email')}
               />
               {loginForm.formState.errors.email && (
                 <p className="mt-1 text-xs text-rose-600">{loginForm.formState.errors.email.message}</p>
@@ -225,21 +240,21 @@ export function AuthPage() {
             <div>
               <div className="flex items-center justify-between">
                 <label htmlFor="login-password" className="block text-sm font-medium text-slate-700">
-                  Password
+                  {t('auth.password')}
                 </label>
                 <button
                   type="button"
                   onClick={() => switchMode('forgot')}
                   className="text-xs font-medium text-emerald-700 hover:underline"
                 >
-                  Lupa password?
+                  {t('auth.forgotPassword')}
                 </button>
               </div>
               <PasswordInput
                 id="login-password"
                 autoComplete="current-password"
                 {...loginForm.register('password')}
-                placeholder="Masukkan password Anda"
+                placeholder={t('auth.placeholders.password')}
                 className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
               />
               {loginForm.formState.errors.password && (
@@ -252,7 +267,7 @@ export function AuthPage() {
               disabled={loginForm.formState.isSubmitting}
               className="w-full rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-60"
             >
-              {loginForm.formState.isSubmitting ? 'Memproses...' : 'Masuk'}
+              {loginForm.formState.isSubmitting ? t('common.processing') : t('auth.loginBtn')}
             </button>
           </form>
         )}
@@ -261,7 +276,7 @@ export function AuthPage() {
           <form onSubmit={registerForm.handleSubmit(onRegister)} className="mt-6 space-y-4">
             <div>
               <label htmlFor="reg-name" className="block text-sm font-medium text-slate-700">
-                Nama Lengkap
+                {t('auth.fullName')}
               </label>
               <input
                 id="reg-name"
@@ -269,7 +284,7 @@ export function AuthPage() {
                 autoComplete="name"
                 {...registerForm.register('displayName')}
                 className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
-                placeholder="Masukkan nama lengkap Anda"
+                placeholder={t('auth.placeholders.fullName')}
               />
               {registerForm.formState.errors.displayName && (
                 <p className="mt-1 text-xs text-rose-600">{registerForm.formState.errors.displayName.message}</p>
@@ -278,7 +293,7 @@ export function AuthPage() {
 
             <div>
               <label htmlFor="reg-email" className="block text-sm font-medium text-slate-700">
-                Email
+                {t('auth.email')}
               </label>
               <input
                 id="reg-email"
@@ -286,7 +301,7 @@ export function AuthPage() {
                 autoComplete="email"
                 {...registerForm.register('email')}
                 className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
-                placeholder="nama@email.com"
+                placeholder={t('auth.placeholders.email')}
               />
               {registerForm.formState.errors.email && (
                 <p className="mt-1 text-xs text-rose-600">{registerForm.formState.errors.email.message}</p>
@@ -295,13 +310,13 @@ export function AuthPage() {
 
             <div>
               <label htmlFor="reg-password" className="block text-sm font-medium text-slate-700">
-                Password (min. 8 karakter)
+                {t('auth.passwordMin')}
               </label>
               <PasswordInput
                 id="reg-password"
                 autoComplete="new-password"
                 {...registerForm.register('password')}
-                placeholder="Minimal 8 karakter (huruf & angka)"
+                placeholder={t('auth.placeholders.newPassword')}
                 className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
               />
               <PasswordStrengthMeter password={registerForm.watch('password') ?? ''} />
@@ -312,13 +327,13 @@ export function AuthPage() {
 
             <div>
               <label htmlFor="reg-confirm-password" className="block text-sm font-medium text-slate-700">
-                Konfirmasi Password
+                {t('auth.confirmPassword')}
               </label>
               <PasswordInput
                 id="reg-confirm-password"
                 autoComplete="new-password"
                 {...registerForm.register('confirmPassword')}
-                placeholder="Ulangi password Anda"
+                placeholder={t('auth.placeholders.confirmPassword')}
                 className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
               />
               {registerForm.formState.errors.confirmPassword && (
@@ -333,7 +348,7 @@ export function AuthPage() {
               disabled={registerForm.formState.isSubmitting}
               className="w-full rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-60"
             >
-              {registerForm.formState.isSubmitting ? 'Mendaftarkan...' : 'Buat Akun'}
+              {registerForm.formState.isSubmitting ? t('auth.registering') : t('auth.registerBtn')}
             </button>
           </form>
         )}
@@ -341,14 +356,14 @@ export function AuthPage() {
         {mode === 'forgot' && (
           <form onSubmit={forgotForm.handleSubmit(onForgot)} className="mt-6 space-y-4">
             <div>
-              <h2 className="text-base font-bold text-slate-900">Lupa Password</h2>
+              <h2 className="text-base font-bold text-slate-900">{t('auth.forgotTitle')}</h2>
               <p className="mt-1 text-xs text-slate-500">
-                Masukkan email akun Anda untuk menerima tautan reset password (berlaku 30 menit).
+                {t('auth.forgotDesc')}
               </p>
             </div>
             <div>
               <label htmlFor="forgot-email" className="block text-sm font-medium text-slate-700">
-                Email
+                {t('auth.email')}
               </label>
               <input
                 id="forgot-email"
@@ -356,7 +371,7 @@ export function AuthPage() {
                 autoComplete="email"
                 {...forgotForm.register('email')}
                 className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
-                placeholder="Masukkan email terdaftar Anda"
+                placeholder={t('auth.placeholders.forgotEmail')}
               />
               {forgotForm.formState.errors.email && (
                 <p className="mt-1 text-xs text-rose-600">{forgotForm.formState.errors.email.message}</p>
@@ -367,7 +382,7 @@ export function AuthPage() {
               disabled={forgotForm.formState.isSubmitting}
               className="w-full rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-60"
             >
-              {forgotForm.formState.isSubmitting ? 'Mengirim...' : 'Kirim Tautan Reset'}
+              {forgotForm.formState.isSubmitting ? t('auth.sending') : t('auth.sendResetBtn')}
             </button>
             <div className="flex items-center justify-between text-xs">
               <button
@@ -375,14 +390,14 @@ export function AuthPage() {
                 onClick={() => switchMode('login')}
                 className="font-medium text-slate-600 hover:text-slate-900"
               >
-                ← Kembali ke Masuk
+                {t('auth.backToLogin')}
               </button>
               <button
                 type="button"
                 onClick={() => switchMode('reset')}
                 className="font-medium text-emerald-700 hover:underline"
               >
-                Sudah punya token?
+                {t('auth.haveToken')}
               </button>
             </div>
           </form>
@@ -391,20 +406,20 @@ export function AuthPage() {
         {mode === 'reset' && (
           <form onSubmit={resetForm.handleSubmit(onReset)} className="mt-6 space-y-4">
             <div>
-              <h2 className="text-base font-bold text-slate-900">Atur Ulang Password</h2>
+              <h2 className="text-base font-bold text-slate-900">{t('auth.resetTitle')}</h2>
               <p className="mt-1 text-xs text-slate-500">
-                Masukkan token reset dari email dan password baru Anda.
+                {t('auth.resetDesc')}
               </p>
             </div>
             <div>
               <label htmlFor="reset-token" className="block text-sm font-medium text-slate-700">
-                Token Reset
+                {t('auth.resetToken')}
               </label>
               <input
                 id="reset-token"
                 type="text"
                 {...resetForm.register('token')}
-                placeholder="Tempel token reset dari email Anda"
+                placeholder={t('auth.placeholders.resetToken')}
                 className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
               />
               {resetForm.formState.errors.token && (
@@ -413,13 +428,13 @@ export function AuthPage() {
             </div>
             <div>
               <label htmlFor="reset-new-password" className="block text-sm font-medium text-slate-700">
-                Password Baru (min. 8 karakter)
+                {t('auth.newPassword')}
               </label>
               <PasswordInput
                 id="reset-new-password"
                 autoComplete="new-password"
                 {...resetForm.register('newPassword')}
-                placeholder="Buat password baru (min. 8 karakter)"
+                placeholder={t('auth.placeholders.resetNewPassword')}
                 className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
               />
               <PasswordStrengthMeter password={resetForm.watch('newPassword') ?? ''} />
@@ -429,13 +444,13 @@ export function AuthPage() {
             </div>
             <div>
               <label htmlFor="reset-confirm-password" className="block text-sm font-medium text-slate-700">
-                Konfirmasi Password Baru
+                {t('auth.confirmNewPassword')}
               </label>
               <PasswordInput
                 id="reset-confirm-password"
                 autoComplete="new-password"
                 {...resetForm.register('confirmNewPassword')}
-                placeholder="Ulangi password baru Anda"
+                placeholder={t('auth.placeholders.resetConfirmPassword')}
                 className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
               />
               {resetForm.formState.errors.confirmNewPassword && (
@@ -449,14 +464,14 @@ export function AuthPage() {
               disabled={resetForm.formState.isSubmitting}
               className="w-full rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-60"
             >
-              {resetForm.formState.isSubmitting ? 'Memperbarui...' : 'Simpan Password Baru'}
+              {resetForm.formState.isSubmitting ? t('auth.updating') : t('auth.saveNewPassword')}
             </button>
             <button
               type="button"
               onClick={() => switchMode('login')}
               className="block w-full text-center text-xs font-medium text-slate-600 hover:text-slate-900"
             >
-              ← Kembali ke Masuk
+              {t('auth.backToLogin')}
             </button>
           </form>
         )}

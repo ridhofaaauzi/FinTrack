@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import { Download, History, Pencil, Plus, RotateCcw, SlidersHorizontal, Trash2, Upload, X } from 'lucide-react';
 import { ConfirmDialog } from '@/components/feedback/ConfirmDialog';
 import { TransactionsSkeleton } from '@/components/feedback/PageSkeleton';
@@ -8,7 +9,7 @@ import { useToast } from '@/components/feedback/ToastContext';
 import { AnimatedIDR } from '@/components/ui/AnimatedIDR';
 import { CurrencyInput } from '@/components/ui/CurrencyInput';
 import { apiRequest, ApiError } from '@/lib/api-client';
-import { downloadCSVRows, formatIDRForCSV, type CSVCell } from '@/lib/csv';
+import { formatIDRForCSV } from '@/lib/csv';
 import { formatIDR } from '@/lib/money';
 import type { Category, CategoryType, PaymentMethod, Transaction, TransactionListResult } from '@/types/api';
 import { AuditLogModal } from './AuditLogModal';
@@ -32,6 +33,8 @@ const SORT_OPTIONS = [
 ];
 
 export function TransactionsPage() {
+  const { t, i18n } = useTranslation();
+  const dateLocale = i18n.language === 'en' ? 'en-US' : 'id-ID';
   const queryClient = useQueryClient();
   const toast = useToast();
 
@@ -222,16 +225,10 @@ export function TransactionsPage() {
         return;
       }
 
-      const paymentLabelMap: Record<string, string> = {
-        qris: 'QRIS',
-        'e-wallet': 'E-Wallet',
-        cash: 'Tunai (Cash)',
-        debit: 'Kartu Debit',
-        transfer: 'Transfer Bank',
-        credit: 'Kartu Kredit',
-        other: 'Lainnya',
-      };
+      const { default: writeXlsxFile } = await import('write-excel-file/browser');
+      type RowType = import('write-excel-file/browser').Row;
 
+      const isEn = i18n.language === 'en';
       const totalIncome = allItems
         .filter((tx) => tx.transaction_type === 'income')
         .reduce((sum, tx) => sum + tx.amount, 0);
@@ -242,50 +239,214 @@ export function TransactionsPage() {
 
       const today = new Date().toISOString().slice(0, 10);
       const activeFilterSummary = [
-        filterType ? `Tipe: ${filterType === 'income' ? 'Pemasukan' : 'Pengeluaran'}` : 'Tipe: Semua',
-        filterPaymentMethod ? `Metode: ${paymentLabelMap[filterPaymentMethod] ?? filterPaymentMethod}` : null,
-        filterFrom || filterTo ? `Rentang: ${filterFrom || '...'} s/d ${filterTo || '...'}` : null,
+        filterType
+          ? `${isEn ? 'Type' : 'Tipe'}: ${filterType === 'income' ? t('common.income') : t('common.expense')}`
+          : `${isEn ? 'Type' : 'Tipe'}: ${t('common.all')}`,
+        filterPaymentMethod
+          ? `${t('transactions.colMethod')}: ${t(`transactions.methods.${filterPaymentMethod}`, { defaultValue: filterPaymentMethod })}`
+          : null,
+        filterFrom || filterTo ? `${isEn ? 'Range' : 'Rentang'}: ${filterFrom || '...'} - ${filterTo || '...'}` : null,
       ]
         .filter(Boolean)
         .join(' | ');
 
-      const csvRows: CSVCell[][] = [
-        ['FINTRACK - REKAP TRANSAKSI KEUANGAN'],
-        ['Diekspor pada', new Date().toLocaleString('id-ID')],
-        ['Filter Aktif', activeFilterSummary],
-        ['Jumlah Transaksi', allItems.length],
-        [],
-        ['RINGKASAN', 'Nominal (Format Rp)', 'Nominal (Angka)'],
-        ['Total Pemasukan', formatIDR(totalIncome), totalIncome],
-        ['Total Pengeluaran', formatIDR(totalExpense), totalExpense],
-        ['Arus Kas Bersih (Net)', formatIDR(netFlow), netFlow],
-        [],
+      const IDR_FORMAT = '"Rp "#,##0;-"Rp "#,##0;"Rp "0';
+      const BORDER = { borderColor: '#DCEBE4', borderStyle: 'thin' as const };
+      const HEADER_STYLE = {
+        fontWeight: 'bold' as const,
+        textColor: '#FFFFFF',
+        backgroundColor: '#059669',
+        alignVertical: 'center' as const,
+        height: 22,
+        ...BORDER,
+      };
+      const SECTION_STYLE = {
+        fontWeight: 'bold' as const,
+        textColor: '#132A23',
+        backgroundColor: '#E6F7EF',
+        alignVertical: 'center' as const,
+        height: 20,
+        columnSpan: 7,
+      };
+      const TOTAL_STYLE = {
+        fontWeight: 'bold' as const,
+        textColor: '#132A23',
+        backgroundColor: '#E6F7EF',
+        ...BORDER,
+      };
+
+      const rows: RowType[] = [
         [
-          'No',
-          'Tanggal',
-          'Tipe',
-          'Kategori',
-          'Catatan',
-          'Metode Bayar',
-          'Masuk Variable Budget',
-          'Nominal (Format Rp)',
-          'Nominal (Angka)',
+          {
+            value: isEn ? 'FINTRACK — TRANSACTIONS REPORT' : 'FINTRACK — REKAP TRANSAKSI KEUANGAN',
+            type: String,
+            fontWeight: 'bold',
+            fontSize: 14,
+            textColor: '#FFFFFF',
+            backgroundColor: '#059669',
+            alignVertical: 'center',
+            height: 28,
+            columnSpan: 7,
+          },
         ],
-        ...allItems.map((tx, idx): CSVCell[] => [
-          idx + 1,
-          new Date(tx.occurred_at).toLocaleDateString('id-ID'),
-          tx.transaction_type === 'income' ? 'Pemasukan' : 'Pengeluaran',
-          tx.category_name ?? 'Tanpa Kategori',
-          tx.description ?? '-',
-          tx.payment_method ? (paymentLabelMap[tx.payment_method] ?? tx.payment_method) : '-',
-          tx.transaction_type === 'income' ? '-' : tx.counts_toward_variable_budget ? 'Ya' : 'Tidak',
-          formatIDRForCSV(tx.transaction_type === 'income' ? tx.amount : -tx.amount),
-          tx.transaction_type === 'income' ? tx.amount : -tx.amount,
-        ]),
+        [
+          { value: isEn ? 'Exported at' : 'Diekspor pada', type: String, fontWeight: 'bold', textColor: '#5B736B', columnSpan: 2 },
+          null,
+          { value: new Date().toLocaleString(dateLocale), type: String, textColor: '#132A23', columnSpan: 5 },
+        ],
+        [
+          { value: isEn ? 'Active Filters' : 'Filter Aktif', type: String, fontWeight: 'bold', textColor: '#5B736B', columnSpan: 2 },
+          null,
+          { value: activeFilterSummary, type: String, textColor: '#132A23', columnSpan: 5 },
+        ],
+        [
+          { value: isEn ? 'Total Transactions' : 'Jumlah Transaksi', type: String, fontWeight: 'bold', textColor: '#5B736B', columnSpan: 2 },
+          null,
+          { value: allItems.length, type: Number, align: 'left', textColor: '#132A23', columnSpan: 5 },
+        ],
+        [],
+        // 1. Summary Section
+        [{ value: isEn ? '1. CASH FLOW SUMMARY' : '1. RINGKASAN ARUS KAS', type: String, ...SECTION_STYLE }],
+        [
+          { value: isEn ? 'Metric' : 'Keterangan', type: String, align: 'left', ...HEADER_STYLE, columnSpan: 4 },
+          null,
+          null,
+          null,
+          { value: isEn ? 'Amount' : 'Nominal', type: String, align: 'right', ...HEADER_STYLE, columnSpan: 3 },
+        ],
+        [
+          { value: isEn ? 'Total Income' : 'Total Pemasukan', type: String, textColor: '#132A23', ...BORDER, columnSpan: 4 },
+          null,
+          null,
+          null,
+          { value: totalIncome, type: Number, format: IDR_FORMAT, align: 'right', fontWeight: 'bold', textColor: '#047857', ...BORDER, columnSpan: 3 },
+        ],
+        [
+          { value: isEn ? 'Total Expenses' : 'Total Pengeluaran', type: String, textColor: '#132A23', backgroundColor: '#F5FBF8', ...BORDER, columnSpan: 4 },
+          null,
+          null,
+          null,
+          { value: totalExpense, type: Number, format: IDR_FORMAT, align: 'right', fontWeight: 'bold', textColor: '#BE123C', backgroundColor: '#F5FBF8', ...BORDER, columnSpan: 3 },
+        ],
+        [
+          { value: isEn ? 'Net Cash Flow' : 'Selisih (Arus Kas Bersih)', type: String, fontWeight: 'bold', textColor: '#132A23', backgroundColor: '#E6F7EF', ...BORDER, columnSpan: 4 },
+          null,
+          null,
+          null,
+          {
+            value: netFlow,
+            type: Number,
+            format: IDR_FORMAT,
+            align: 'right',
+            fontWeight: 'bold',
+            textColor: netFlow >= 0 ? '#047857' : '#BE123C',
+            backgroundColor: '#E6F7EF',
+            ...BORDER,
+            columnSpan: 3,
+          },
+        ],
+        [],
+        // 2. Transaction Details
+        [{ value: isEn ? '2. TRANSACTION DETAILS' : '2. RINCIAN TRANSAKSI', type: String, ...SECTION_STYLE }],
+        [
+          { value: 'No', type: String, align: 'center', ...HEADER_STYLE },
+          { value: t('common.date'), type: String, align: 'left', ...HEADER_STYLE },
+          { value: isEn ? 'Type' : 'Tipe', type: String, align: 'center', ...HEADER_STYLE },
+          { value: t('common.category'), type: String, align: 'left', ...HEADER_STYLE },
+          { value: t('common.note'), type: String, align: 'left', ...HEADER_STYLE },
+          { value: t('transactions.colMethod'), type: String, align: 'left', ...HEADER_STYLE },
+          { value: t('transactions.colAmount'), type: String, align: 'right', ...HEADER_STYLE },
+        ],
+        ...allItems.map((tx, idx): RowType => {
+          const bg = idx % 2 === 1 ? '#F5FBF8' : '#FFFFFF';
+          const isInc = tx.transaction_type === 'income';
+          const signedAmount = isInc ? tx.amount : -tx.amount;
+          return [
+            { value: idx + 1, type: Number, align: 'center', textColor: '#5B736B', backgroundColor: bg, ...BORDER },
+            { value: new Date(tx.occurred_at).toLocaleDateString(dateLocale), type: String, textColor: '#132A23', backgroundColor: bg, ...BORDER },
+            {
+              value: isInc ? t('common.income') : t('common.expense'),
+              type: String,
+              align: 'center',
+              fontWeight: 'bold',
+              textColor: isInc ? '#047857' : '#BE123C',
+              backgroundColor: bg,
+              ...BORDER,
+            },
+            { value: tx.category_name ?? t('common.noCategory'), type: String, textColor: '#132A23', backgroundColor: bg, ...BORDER },
+            { value: tx.description ?? '-', type: String, textColor: '#132A23', backgroundColor: bg, ...BORDER },
+            {
+              value: tx.payment_method
+                ? t(`transactions.methods.${tx.payment_method}`, { defaultValue: tx.payment_method })
+                : '-',
+              type: String,
+              textColor: '#5B736B',
+              backgroundColor: bg,
+              ...BORDER,
+            },
+            {
+              value: signedAmount,
+              type: Number,
+              format: IDR_FORMAT,
+              align: 'right',
+              fontWeight: 'bold',
+              textColor: isInc ? '#047857' : '#BE123C',
+              backgroundColor: bg,
+              ...BORDER,
+            },
+          ];
+        }),
+        [
+          { value: 'TOTAL', type: String, align: 'left', ...TOTAL_STYLE, columnSpan: 6 },
+          null,
+          null,
+          null,
+          null,
+          null,
+          {
+            value: netFlow,
+            type: Number,
+            format: IDR_FORMAT,
+            align: 'right',
+            ...TOTAL_STYLE,
+            textColor: netFlow >= 0 ? '#047857' : '#BE123C',
+          },
+        ],
       ];
 
-      downloadCSVRows(`fintrack-transaksi-${today}.csv`, csvRows);
-      toast.success(`${allItems.length} transaksi berhasil diekspor ke CSV.`);
+      // Auto-calculate generous column widths based on actual content lengths
+      const colWidths = [7, 15, 15, 20, 30, 18, 22];
+      for (const row of rows) {
+        row.forEach((cell, cIdx) => {
+          if (!cell || typeof cell !== 'object' || cell instanceof Date || cIdx >= colWidths.length) return;
+          if (cell.columnSpan && cell.columnSpan > 1) return;
+          const textLen =
+            cell.type === Number && cell.format
+              ? formatIDRForCSV(Number(cell.value ?? 0)).length + 4
+              : String(cell.value ?? '').length + 4;
+          if (textLen > colWidths[cIdx]) {
+            colWidths[cIdx] = Math.min(44, textLen);
+          }
+        });
+      }
+
+      await writeXlsxFile(
+        rows,
+        {
+          columns: colWidths.map((width) => ({ width })),
+          sheet: isEn ? 'Transactions' : 'Rekap Transaksi',
+        },
+        {
+          fontFamily: 'Calibri',
+          fontSize: 11,
+        },
+      ).toFile(`fintrack-transaksi-${today}.xlsx`);
+
+      toast.success(
+        isEn
+          ? `${allItems.length} transactions exported to styled Excel (.xlsx).`
+          : `${allItems.length} transaksi berhasil diekspor ke Excel (.xlsx) berwarna.`,
+      );
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : 'Gagal mengekspor transaksi.');
     } finally {
@@ -305,8 +466,8 @@ export function TransactionsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Transaksi"
-        description="Catat, edit, dan filter pemasukan maupun pengeluaran Anda. Perubahan otomatis memperbarui sisa budget dan limit harian."
+        title={t('pages.transactionsTitle')}
+        description={t('pages.transactionsDesc')}
       />
 
       {/* Quick Entry Form */}
@@ -318,7 +479,7 @@ export function TransactionsPage() {
         className="rounded-3xl border border-[#DCEBE4]/80 bg-white p-6 shadow-xs"
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-base font-semibold text-slate-900">Catat Transaksi Baru</h2>
+          <h2 className="text-base font-semibold text-slate-900">{t('transactions.newTitle')}</h2>
           <div className="inline-flex rounded-xl bg-slate-100 p-1">
             <button
               type="button"
@@ -330,7 +491,7 @@ export function TransactionsPage() {
                 txType === 'expense' ? 'bg-white text-rose-700 shadow-xs' : 'text-slate-600'
               }`}
             >
-              Pengeluaran
+              {t('common.expense')}
             </button>
             <button
               type="button"
@@ -342,7 +503,7 @@ export function TransactionsPage() {
                 txType === 'income' ? 'bg-white text-emerald-700 shadow-xs' : 'text-slate-600'
               }`}
             >
-              Pemasukan
+              {t('common.income')}
             </button>
           </div>
         </div>
@@ -356,7 +517,7 @@ export function TransactionsPage() {
         <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <div>
             <label htmlFor="tx-amount" className="block text-xs font-medium text-slate-700">
-              Nominal (IDR)
+              {t('transactions.amountLabel')}
             </label>
             <CurrencyInput
               id="tx-amount"
@@ -370,7 +531,7 @@ export function TransactionsPage() {
 
           <div>
             <label htmlFor="tx-category" className="block text-xs font-medium text-slate-700">
-              Kategori
+              {t('transactions.categoryLabel')}
             </label>
             <select
               id="tx-category"
@@ -378,7 +539,7 @@ export function TransactionsPage() {
               onChange={(e) => setCategoryId(e.target.value)}
               className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
             >
-              <option value="">-- Pilih Kategori --</option>
+              <option value="">-- {t('transactions.selectCategory')} --</option>
               {createCategories.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
@@ -389,7 +550,7 @@ export function TransactionsPage() {
 
           <div>
             <label htmlFor="tx-date" className="block text-xs font-medium text-slate-700">
-              Tanggal
+              {t('common.date')}
             </label>
             <input
               id="tx-date"
@@ -404,7 +565,7 @@ export function TransactionsPage() {
           {txType === 'expense' ? (
             <div>
               <label htmlFor="tx-pm" className="block text-xs font-medium text-slate-700">
-                Metode Bayar
+                {t('transactions.paymentMethod')}
               </label>
               <select
                 id="tx-pm"
@@ -414,7 +575,7 @@ export function TransactionsPage() {
               >
                 {PAYMENT_METHODS.map((pm) => (
                   <option key={pm.value} value={pm.value}>
-                    {pm.label}
+                    {t(`transactions.methods.${pm.value}`, { defaultValue: pm.label })}
                   </option>
                 ))}
               </select>
@@ -427,7 +588,7 @@ export function TransactionsPage() {
         <div className="mt-4 flex flex-wrap items-center justify-between gap-4">
           <input
             type="text"
-            placeholder="Catatan (opsional), mis. Makan siang"
+            placeholder={t('transactions.descriptionPlaceholder')}
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             className="min-w-[220px] flex-1 rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:border-emerald-500 focus:outline-none"
@@ -441,7 +602,7 @@ export function TransactionsPage() {
                 onChange={(e) => setCountsTowardVariable(e.target.checked)}
                 className="rounded border-slate-300 text-emerald-600"
               />
-              Hitung ke variable budget
+              {t('transactions.countsVariable')}
             </label>
           )}
 
@@ -451,7 +612,7 @@ export function TransactionsPage() {
             className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
           >
             <Plus className="h-4 w-4" />
-            {createMutation.isPending ? 'Menyimpan...' : 'Simpan'}
+            {createMutation.isPending ? t('common.saving') : t('common.save')}
           </button>
         </div>
       </form>
@@ -459,7 +620,7 @@ export function TransactionsPage() {
       {/* Filter Bar & List */}
       <div className="rounded-3xl border border-[#DCEBE4]/80 bg-white p-4 shadow-xs sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-2.5">
-          <h2 className="text-base font-semibold text-slate-900">Riwayat Transaksi</h2>
+          <h2 className="text-base font-semibold text-slate-900">{t('transactions.historyTitle')}</h2>
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
@@ -488,7 +649,7 @@ export function TransactionsPage() {
               className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
             >
               <History className="h-3.5 w-3.5" />
-              Audit
+              {t('transactions.auditLog')}
             </button>
             <button
               type="button"
@@ -496,7 +657,7 @@ export function TransactionsPage() {
               className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
             >
               <Upload className="h-3.5 w-3.5" />
-              Import
+              {t('transactions.importCSV')}
             </button>
             <button
               type="button"
@@ -505,14 +666,14 @@ export function TransactionsPage() {
               className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
             >
               <Download className="h-3.5 w-3.5" />
-              {isExporting ? 'Mengekspor...' : 'Export CSV'}
+              {isExporting ? t('common.processing') : t('transactions.exportCSV')}
             </button>
           </div>
         </div>
 
         <div className={`mt-3 gap-2.5 sm:grid sm:grid-cols-2 lg:grid-cols-6 ${showMobileFilters ? 'grid grid-cols-1' : 'hidden'}`}>
           <select
-            aria-label="Filter tipe"
+            aria-label="Filter type"
             value={filterType}
             onChange={(e) => {
               setFilterType(e.target.value);
@@ -521,13 +682,13 @@ export function TransactionsPage() {
             }}
             className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700"
           >
-            <option value="">Semua Tipe</option>
-            <option value="expense">Pengeluaran</option>
-            <option value="income">Pemasukan</option>
+            <option value="">{t('transactions.allTypes')}</option>
+            <option value="expense">{t('common.expense')}</option>
+            <option value="income">{t('common.income')}</option>
           </select>
 
           <select
-            aria-label="Filter kategori"
+            aria-label="Filter category"
             value={filterCategoryId}
             onChange={(e) => {
               setFilterCategoryId(e.target.value);
@@ -535,7 +696,7 @@ export function TransactionsPage() {
             }}
             className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700"
           >
-            <option value="">Semua Kategori</option>
+            <option value="">{t('transactions.allCategories')}</option>
             {filterCategories.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name}
@@ -544,7 +705,7 @@ export function TransactionsPage() {
           </select>
 
           <select
-            aria-label="Filter metode bayar"
+            aria-label="Filter payment method"
             value={filterPaymentMethod}
             onChange={(e) => {
               setFilterPaymentMethod(e.target.value);
@@ -552,7 +713,7 @@ export function TransactionsPage() {
             }}
             className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700"
           >
-            <option value="">Semua Metode</option>
+            <option value="">{t('common.all')} {t('transactions.colMethod')}</option>
             {PAYMENT_METHODS.map((pm) => (
               <option key={pm.value} value={pm.value}>
                 {pm.label}
@@ -562,7 +723,7 @@ export function TransactionsPage() {
 
           <input
             type="date"
-            aria-label="Dari tanggal"
+            aria-label="From date"
             value={filterFrom}
             onChange={(e) => {
               setFilterFrom(e.target.value);
@@ -573,7 +734,7 @@ export function TransactionsPage() {
 
           <input
             type="date"
-            aria-label="Sampai tanggal"
+            aria-label="To date"
             value={filterTo}
             onChange={(e) => {
               setFilterTo(e.target.value);
@@ -583,7 +744,7 @@ export function TransactionsPage() {
           />
 
           <select
-            aria-label="Urutkan"
+            aria-label="Sort"
             value={sortBy}
             onChange={(e) => {
               setSortBy(e.target.value);
@@ -593,7 +754,7 @@ export function TransactionsPage() {
           >
             {SORT_OPTIONS.map((opt) => (
               <option key={opt.value} value={opt.value}>
-                Urut: {opt.label}
+                {t(`transactions.sort.${opt.value}`, { defaultValue: opt.label })}
               </option>
             ))}
           </select>
@@ -602,7 +763,7 @@ export function TransactionsPage() {
         {isLoading ? (
           <TransactionsSkeleton />
         ) : !txData || txData.items.length === 0 ? (
-          <p className="py-8 text-center text-sm text-slate-500">Belum ada transaksi ditemukan.</p>
+          <p className="py-8 text-center text-sm text-slate-500">{t('transactions.emptyHistory')}</p>
         ) : (
           <>
             {/* Mobile Card List (no horizontal scroll) */}
@@ -618,10 +779,10 @@ export function TransactionsPage() {
                         {tx.description || tx.category_name || '-'}
                       </p>
                       <p className="mt-0.5 text-xs text-slate-500">
-                        {tx.category_name ?? 'Tanpa Kategori'} •{' '}
-                        {new Date(tx.occurred_at).toLocaleDateString('id-ID')}
+                        {tx.category_name ?? t('common.noCategory')} •{' '}
+                        {new Date(tx.occurred_at).toLocaleDateString(dateLocale)}
                         {tx.payment_method
-                          ? ` • ${tx.payment_method === 'qris' ? 'QRIS' : tx.payment_method.replace('-', ' ')}`
+                          ? ` • ${t(`transactions.methods.${tx.payment_method}`, { defaultValue: tx.payment_method })}`
                           : ''}
                       </p>
                     </div>
@@ -640,7 +801,7 @@ export function TransactionsPage() {
                       onClick={() => openEditModal(tx)}
                       className="inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-xs font-medium text-slate-600 shadow-2xs ring-1 ring-slate-200"
                     >
-                      <Pencil className="h-3 w-3" /> Edit
+                      <Pencil className="h-3 w-3" /> {t('common.edit')}
                     </button>
                     <button
                       type="button"
@@ -648,7 +809,7 @@ export function TransactionsPage() {
                       onClick={() => setDeletingTx(tx)}
                       className="inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-xs font-medium text-rose-600 shadow-2xs ring-1 ring-rose-200 disabled:opacity-40"
                     >
-                      <Trash2 className="h-3 w-3" /> Hapus
+                      <Trash2 className="h-3 w-3" /> {t('common.delete')}
                     </button>
                   </div>
                 </div>
@@ -660,29 +821,27 @@ export function TransactionsPage() {
               <table className="w-full text-left text-sm">
                 <thead>
                   <tr className="border-b border-slate-100 text-xs text-slate-500">
-                    <th className="py-2.5 pr-4 font-medium">Tanggal</th>
-                    <th className="py-2.5 pr-4 font-medium">Kategori & Catatan</th>
-                    <th className="py-2.5 pr-4 font-medium">Metode</th>
-                    <th className="py-2.5 pr-4 text-right font-medium">Nominal</th>
-                    <th className="py-2.5 text-right font-medium">Aksi</th>
+                    <th className="py-2.5 pr-4 font-medium">{t('common.date')}</th>
+                    <th className="py-2.5 pr-4 font-medium">{t('transactions.colCategoryNote')}</th>
+                    <th className="py-2.5 pr-4 font-medium">{t('transactions.colMethod')}</th>
+                    <th className="py-2.5 pr-4 text-right font-medium">{t('transactions.colAmount')}</th>
+                    <th className="py-2.5 text-right font-medium">{t('common.actions')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {txData.items.map((tx) => (
                     <tr key={tx.id} className="hover:bg-slate-50/70">
                       <td className="whitespace-nowrap py-3 pr-4 text-xs text-slate-600">
-                        {new Date(tx.occurred_at).toLocaleDateString('id-ID')}
+                        {new Date(tx.occurred_at).toLocaleDateString(dateLocale)}
                       </td>
                       <td className="py-3 pr-4">
                         <p className="font-medium text-slate-900">{tx.description || tx.category_name || '-'}</p>
-                        <p className="text-xs text-slate-500">{tx.category_name ?? 'Tanpa Kategori'}</p>
+                        <p className="text-xs text-slate-500">{tx.category_name ?? t('common.noCategory')}</p>
                       </td>
                       <td className="whitespace-nowrap py-3 pr-4 text-xs text-slate-600">
-                        {tx.payment_method === 'qris'
-                          ? 'QRIS'
-                          : tx.payment_method
-                            ? tx.payment_method.replace('-', ' ')
-                            : '-'}
+                        {tx.payment_method
+                          ? t(`transactions.methods.${tx.payment_method}`, { defaultValue: tx.payment_method })
+                          : '-'}
                       </td>
                       <td
                         className={`whitespace-nowrap py-3 pr-4 text-right font-semibold ${
@@ -720,7 +879,7 @@ export function TransactionsPage() {
             {txData.total_pages > 1 && (
               <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-4 text-xs text-slate-600">
                 <span>
-                  Halaman {txData.page} dari {txData.total_pages} ({txData.total_items} transaksi)
+                  {t('common.pageOf', { page: txData.page, total: txData.total_pages })} ({txData.total_items})
                 </span>
                 <div className="flex gap-2">
                   <button
@@ -729,7 +888,7 @@ export function TransactionsPage() {
                     onClick={() => setPage((p) => p - 1)}
                     className="rounded-lg border border-slate-200 px-3 py-1.5 disabled:opacity-40"
                   >
-                    Sebelumnya
+                    {t('common.previous')}
                   </button>
                   <button
                     type="button"
@@ -737,7 +896,7 @@ export function TransactionsPage() {
                     onClick={() => setPage((p) => p + 1)}
                     className="rounded-lg border border-slate-200 px-3 py-1.5 disabled:opacity-40"
                   >
-                    Berikutnya
+                    {t('common.next')}
                   </button>
                 </div>
               </div>

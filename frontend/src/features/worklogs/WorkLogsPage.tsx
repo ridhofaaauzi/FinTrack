@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import {
   Briefcase,
@@ -25,16 +26,21 @@ import { queryKeys } from '@/lib/query-keys';
 import type { AttendanceStatus, Category, PeriodWorkSummary, WorkLog } from '@/types/api';
 
 const MONTHS_ID = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+const MONTHS_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const DAYS_ID = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+const DAYS_EN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 function listDatesInRange(
   startISO: string,
   endISO: string,
+  isEn = false,
 ): Array<{ iso: string; day: number; monthShort: string; dayName: string; dow: number }> {
   const result: Array<{ iso: string; day: number; monthShort: string; dayName: string; dow: number }> = [];
   const [sy, sm, sd] = startISO.split('-').map(Number);
   const [ey, em, ed] = endISO.split('-').map(Number);
   if (!sy || !sm || !sd || !ey || !em || !ed) return result;
+  const months = isEn ? MONTHS_EN : MONTHS_ID;
+  const days = isEn ? DAYS_EN : DAYS_ID;
   const cur = new Date(Date.UTC(sy, sm - 1, sd));
   const end = new Date(Date.UTC(ey, em - 1, ed));
   while (cur <= end && result.length < 35) {
@@ -46,8 +52,8 @@ function listDatesInRange(
     result.push({
       iso: `${y}-${m}-${String(d).padStart(2, '0')}`,
       day: d,
-      monthShort: MONTHS_ID[mIdx] ?? '',
-      dayName: DAYS_ID[dow] ?? '',
+      monthShort: months[mIdx] ?? '',
+      dayName: days[dow] ?? '',
       dow,
     });
     cur.setUTCDate(cur.getUTCDate() + 1);
@@ -55,13 +61,14 @@ function listDatesInRange(
   return result;
 }
 
-function formatDateID(iso: string): string {
+function formatDateLocale(iso: string, isEn = false): string {
   const parts = iso.split('-');
   if (parts.length !== 3) return iso;
   const m = Number(parts[1]) - 1;
   const d = Number(parts[2]);
   if (m < 0 || m > 11 || Number.isNaN(d)) return iso;
-  return `${d} ${MONTHS_ID[m]} ${parts[0]}`;
+  const months = isEn ? MONTHS_EN : MONTHS_ID;
+  return `${d} ${months[m]} ${parts[0]}`;
 }
 
 function getLocalTodayISO(): string {
@@ -72,38 +79,43 @@ function getLocalTodayISO(): string {
   return `${y}-${m}-${d}`;
 }
 
-function formatOvertimeDuration(minutes: number): string {
-  if (minutes <= 0) return '0 jam';
+function formatOvertimeDuration(minutes: number, hrUnit = 'jam', minUnit = 'mnt'): string {
+  if (minutes <= 0) return `0 ${hrUnit}`;
   const hrs = Math.floor(minutes / 60);
   const mins = minutes % 60;
-  if (mins === 0) return `${hrs} jam`;
-  if (hrs === 0) return `${mins} mnt`;
-  return `${hrs} jam ${mins} mnt`;
+  if (mins === 0) return `${hrs} ${hrUnit}`;
+  if (hrs === 0) return `${mins} ${minUnit}`;
+  return `${hrs} ${hrUnit} ${mins} ${minUnit}`;
 }
 
 function StatusBadge({ status }: { status: AttendanceStatus }) {
+  const { t } = useTranslation();
   if (status === 'full') {
     return (
       <span className="inline-flex items-center rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800">
-        Masuk Penuh
+        {t('worklogs.statusFull')}
       </span>
     );
   }
   if (status === 'half') {
     return (
       <span className="inline-flex items-center rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800">
-        Setengah Hari
+        {t('worklogs.statusHalf')}
       </span>
     );
   }
   return (
     <span className="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-600">
-      Tidak Masuk
+      {t('worklogs.statusAbsent')}
     </span>
   );
 }
 
 export function WorkLogsPage() {
+  const { t, i18n } = useTranslation();
+  const isEn = i18n.language === 'en';
+  const formatDateID = (iso: string) => formatDateLocale(iso, isEn);
+  const fmtOT = (mins: number) => formatOvertimeDuration(mins, t('worklogs.hourUnit'), t('worklogs.minUnit'));
   const queryClient = useQueryClient();
   const toast = useToast();
   const todayISO = useMemo(() => getLocalTodayISO(), []);
@@ -148,8 +160,8 @@ export function WorkLogsPage() {
     if (!summary) return [];
     const upper = summary.period_end < todayISO ? summary.period_end : todayISO;
     if (upper < summary.period_start) return [];
-    return listDatesInRange(summary.period_start, upper);
-  }, [summary, todayISO]);
+    return listDatesInRange(summary.period_start, upper, isEn);
+  }, [summary, todayISO, isEn]);
 
   // Settle modal state
   const [settleOpen, setSettleOpen] = useState(false);
@@ -409,13 +421,16 @@ export function WorkLogsPage() {
     <div className="space-y-6">
       {/* Header */}
       <PageHeader
-        title="Hari Kerja & Lembur"
+        title={t('pages.workLogsTitle')}
         description={
           <>
-            Periode {formatDateID(summary.period_start)} s/d {formatDateID(summary.period_end)} · Tarif{' '}
-            <strong>{formatIDR(summary.daily_rate)}/hari</strong>
+            {t('worklogs.rateMeta', {
+              start: formatDateID(summary.period_start),
+              end: formatDateID(summary.period_end),
+            })}{' '}
+            <strong>{formatIDR(summary.daily_rate)} {t('common.perDay')}</strong>
             {summary.overtime_hourly_rate > 0 && (
-              <> · Lembur <strong>{formatIDR(summary.overtime_hourly_rate)}/jam</strong></>
+              <> · {t('worklogs.overtimeMeta')} <strong>{formatIDR(summary.overtime_hourly_rate)}/hr</strong></>
             )}
           </>
         }
@@ -429,7 +444,7 @@ export function WorkLogsPage() {
                 className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-emerald-700 disabled:opacity-60"
               >
                 <CheckCircle2 className="h-4 w-4" />
-                Catat Masuk Hari Ini
+                {t('worklogs.checkInToday')}
               </button>
             )}
             <button
@@ -438,7 +453,7 @@ export function WorkLogsPage() {
               className="inline-flex items-center gap-2 rounded-xl border border-emerald-200 bg-[#E6F7EF] px-4 py-2.5 text-sm font-semibold text-emerald-800 transition hover:bg-emerald-100"
             >
               <CalendarDays className="h-4 w-4" />
-              Isi Banyak Tanggal
+              {t('worklogs.fillManyDates')}
             </button>
             <button
               type="button"
@@ -446,7 +461,7 @@ export function WorkLogsPage() {
               className="inline-flex items-center gap-2 rounded-xl border border-[#DCEBE4] bg-white px-4 py-2.5 text-sm font-semibold text-[#132A23] transition hover:bg-[#F5FBF8]"
             >
               <CalendarPlus className="h-4 w-4 text-emerald-600" />
-              {todayLogged ? 'Catat / Edit Tanggal' : 'Tambah Lembur'}
+              {todayLogged ? t('worklogs.addOrEditDate') : t('worklogs.addOvertime')}
             </button>
           </>
         }
@@ -455,7 +470,7 @@ export function WorkLogsPage() {
       {/* Summary Cards */}
       <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <div className="rounded-3xl border border-[#DCEBE4]/80 bg-white p-4 shadow-xs sm:p-5">
-          <p className="text-xs font-medium text-[#5B736B]">Hari Masuk</p>
+          <p className="text-xs font-medium text-[#5B736B]">{t('worklogs.workedDaysCard')}</p>
           <p className="mt-1.5 text-xl font-extrabold text-[#132A23]">
             {summary.totals.worked_days}{' '}
             <span className="text-sm font-semibold text-slate-400">/ {summary.target_work_days}</span>
@@ -467,37 +482,40 @@ export function WorkLogsPage() {
             />
           </div>
           <p className="mt-1.5 text-[11px] text-slate-500">
-            {summary.totals.full_days_count} penuh · {summary.totals.half_days_count} ½ hari
+            {t('worklogs.fullHalfBreakdown', {
+              full: summary.totals.full_days_count,
+              half: summary.totals.half_days_count,
+            })}
           </p>
         </div>
 
         <div className="rounded-3xl border border-[#DCEBE4]/80 bg-white p-4 shadow-xs sm:p-5">
-          <p className="text-xs font-medium text-[#5B736B]">Gaji Pokok Terkumpul</p>
+          <p className="text-xs font-medium text-[#5B736B]">{t('worklogs.basePayCard')}</p>
           <p className="mt-1.5 text-lg font-extrabold text-[#132A23] sm:text-xl">
             <AnimatedIDR value={summary.totals.accrued_base_pay} />
           </p>
           <p className="mt-2 text-[11px] text-slate-500">
-            Berdasarkan kehadiran tercatat
+            {t('worklogs.basePayHint')}
           </p>
         </div>
 
         <div className="rounded-3xl border border-[#DCEBE4]/80 bg-white p-4 shadow-xs sm:p-5">
-          <p className="text-xs font-medium text-[#5B736B]">Total Lembur</p>
+          <p className="text-xs font-medium text-[#5B736B]">{t('worklogs.overtimeCard')}</p>
           <p className="mt-1.5 text-lg font-extrabold text-amber-700 sm:text-xl">
             <AnimatedIDR value={summary.totals.accrued_overtime_pay} />
           </p>
           <p className="mt-2 inline-flex items-center gap-1 text-[11px] text-slate-500">
-            <Clock className="h-3 w-3" /> {formatOvertimeDuration(summary.totals.total_overtime_minutes)}
+            <Clock className="h-3 w-3" /> {fmtOT(summary.totals.total_overtime_minutes)}
           </p>
         </div>
 
         <div className="rounded-3xl border border-emerald-200 bg-gradient-to-br from-[#E6F7EF] to-white p-4 shadow-xs sm:p-5">
-          <p className="text-xs font-semibold text-emerald-800">Estimasi Gaji Cair</p>
+          <p className="text-xs font-semibold text-emerald-800">{t('worklogs.estimatedPayCard')}</p>
           <p className="mt-1.5 text-lg font-extrabold text-emerald-900 sm:text-xl">
             <AnimatedIDR value={summary.totals.accrued_total_pay} />
           </p>
           <p className="mt-2 text-[11px] font-medium text-emerald-700">
-            Proyeksi {summary.target_work_days} hr:{' '}
+            {t('worklogs.projectedDays', { days: summary.target_work_days })}{' '}
             <AnimatedIDR value={summary.totals.projected_total_pay} />
           </p>
         </div>
@@ -512,10 +530,9 @@ export function WorkLogsPage() {
                 <CheckCircle2 className="h-5 w-5" />
               </div>
               <div>
-                <p className="text-sm font-bold text-[#132A23]">Gaji Periode Ini Sudah Dicairkan</p>
+                <p className="text-sm font-bold text-[#132A23]">{t('worklogs.settledTitle')}</p>
                 <p className="mt-0.5 text-xs text-[#5B736B]">
-                  Dicatat sebagai transaksi pemasukan sebesar{' '}
-                  <strong>{formatIDR(summary.settlement.settled_amount)}</strong> ({summary.settlement.worked_days} hari kerja).
+                  <strong>{formatIDR(summary.settlement.settled_amount)}</strong> ({summary.settlement.worked_days} {t('common.days')})
                 </p>
               </div>
             </div>
@@ -523,7 +540,7 @@ export function WorkLogsPage() {
               to="/transactions"
               className="rounded-xl border border-[#DCEBE4] px-4 py-2 text-xs font-semibold text-[#132A23] hover:bg-[#F5FBF8]"
             >
-              Lihat di Transaksi →
+              {t('worklogs.viewInTransactions')}
             </Link>
           </>
         ) : (
@@ -533,9 +550,9 @@ export function WorkLogsPage() {
                 <Wallet className="h-5 w-5" />
               </div>
               <div>
-                <p className="text-sm font-bold text-[#132A23]">Siap Mencatat Gajian Periode Ini?</p>
+                <p className="text-sm font-bold text-[#132A23]">{t('worklogs.readySettleTitle')}</p>
                 <p className="mt-0.5 text-xs text-[#5B736B]">
-                  Saat gaji sudah masuk rekening, klik tombol di kanan untuk otomatis mencatat 1 transaksi Pemasukan (bisa disesuaikan jika ada potongan BPJS/bonus).
+                  {t('worklogs.readySettleDesc')}
                 </p>
               </div>
             </div>
@@ -544,7 +561,7 @@ export function WorkLogsPage() {
                 to="/budget"
                 className="rounded-xl border border-[#DCEBE4] px-3.5 py-2 text-xs font-semibold text-[#132A23] hover:bg-[#F5FBF8]"
               >
-                Atur Budget
+                {t('worklogs.openBudget')}
               </Link>
               <button
                 type="button"
@@ -553,7 +570,7 @@ export function WorkLogsPage() {
                 className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white transition hover:bg-slate-800 disabled:opacity-50"
               >
                 <Sparkles className="h-3.5 w-3.5" />
-                Catat Gaji Cair
+                {t('worklogs.settleBtn')}
               </button>
             </div>
           </>
@@ -563,15 +580,17 @@ export function WorkLogsPage() {
       {/* Work Logs List */}
       <section className="rounded-3xl border border-[#DCEBE4]/80 bg-white p-5 shadow-xs sm:p-6">
         <div className="flex items-center justify-between">
-          <h2 className="text-base font-bold text-[#132A23]">Riwayat Kehadiran & Lembur</h2>
-          <span className="text-xs font-medium text-slate-400">{summary.logs.length} catatan</span>
+          <h2 className="text-base font-bold text-[#132A23]">{t('worklogs.historyTitle')}</h2>
+          <span className="text-xs font-medium text-slate-400">
+            {t('worklogs.recordsCount', { count: summary.logs.length })}
+          </span>
         </div>
 
         {summary.logs.length === 0 ? (
           <div className="mt-4 rounded-2xl border border-dashed border-[#DCEBE4] bg-[#F5FBF8]/60 px-4 py-8 text-center">
-            <p className="text-sm font-medium text-[#5B736B]">Belum ada catatan hari kerja di periode ini.</p>
+            <p className="text-sm font-medium text-[#5B736B]">{t('worklogs.emptyHistory')}</p>
             <p className="mt-1 text-xs text-slate-400">
-              Klik <strong>Catat Masuk Hari Ini</strong> di atas untuk mulai menghitung gaji harian Anda.
+              {t('worklogs.emptyHistoryHint')}
             </p>
           </div>
         ) : (
@@ -590,7 +609,7 @@ export function WorkLogsPage() {
                     {log.overtime_amount > 0 && (
                       <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800 ring-1 ring-amber-200/70">
                         <Clock className="h-3 w-3" />
-                        {log.overtime_minutes > 0 ? `${formatOvertimeDuration(log.overtime_minutes)} · ` : ''}
+                        {log.overtime_minutes > 0 ? `${fmtOT(log.overtime_minutes)} · ` : ''}
                         +{formatIDR(log.overtime_amount)}
                       </span>
                     )}
@@ -604,7 +623,7 @@ export function WorkLogsPage() {
                       <AnimatedIDR value={log.daily_total_amount} />
                     </p>
                     <p className="text-[11px] text-slate-400">
-                      Pokok {formatIDR(log.base_pay_amount)}
+                      {t('worklogs.basePrefix')} {formatIDR(log.base_pay_amount)}
                     </p>
                   </div>
                   <div className="flex items-center gap-1">
@@ -619,7 +638,7 @@ export function WorkLogsPage() {
                     <button
                       type="button"
                       onClick={() => setDeletingDate(log.work_date)}
-                      aria-label={`Hapus ${log.work_date}`}
+                      aria-label={`Delete ${log.work_date}`}
                       className="rounded-lg p-1.5 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600"
                     >
                       <Trash2 className="h-4 w-4" />
@@ -637,7 +656,7 @@ export function WorkLogsPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-xs">
           <div className="w-full max-w-md rounded-3xl bg-white p-6 shadow-xl">
             <div className="flex items-center justify-between">
-              <h2 className="text-base font-bold text-[#132A23]">Catat Hari Kerja & Lembur</h2>
+              <h2 className="text-base font-bold text-[#132A23]">{t('worklogs.modalTitle')}</h2>
               <button
                 type="button"
                 onClick={() => setModalOpen(false)}
@@ -650,7 +669,7 @@ export function WorkLogsPage() {
             <form onSubmit={handleSubmitModal} className="mt-4 space-y-4">
               <div>
                 <label htmlFor="wl-date" className="block text-xs font-semibold text-slate-700">
-                  Tanggal Kerja
+                  {t('worklogs.workDateLabel')}
                 </label>
                 <input
                   id="wl-date"
@@ -663,13 +682,13 @@ export function WorkLogsPage() {
               </div>
 
               <div>
-                <span className="block text-xs font-semibold text-slate-700">Status Kehadiran</span>
+                <span className="block text-xs font-semibold text-slate-700">{t('worklogs.statusLabel')}</span>
                 <div className="mt-1.5 grid grid-cols-3 gap-2">
                   {(
                     [
-                      { id: 'full', label: 'Masuk Penuh', sub: '1 hari' },
-                      { id: 'half', label: 'Setengah Hari', sub: '0,5 hari' },
-                      { id: 'absent', label: 'Tidak Masuk', sub: '0 hari' },
+                      { id: 'full', label: t('worklogs.statusFull'), sub: t('worklogs.fullSub') },
+                      { id: 'half', label: t('worklogs.statusHalf'), sub: t('worklogs.halfSub') },
+                      { id: 'absent', label: t('worklogs.statusAbsent'), sub: t('worklogs.absentSub') },
                     ] as const
                   ).map((opt) => (
                     <button
@@ -692,7 +711,7 @@ export function WorkLogsPage() {
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
                   <label htmlFor="wl-ot-hrs" className="block text-xs font-semibold text-slate-700">
-                    Durasi Lembur (Jam)
+                    {t('worklogs.overtimeHrsLabel')}
                   </label>
                   <input
                     id="wl-ot-hrs"
@@ -702,19 +721,19 @@ export function WorkLogsPage() {
                     max="16"
                     value={overtimeHours}
                     onChange={(e) => setOvertimeHours(e.target.value)}
-                    placeholder="Contoh: 2 atau 1.5"
+                    placeholder="2 / 1.5"
                     className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-emerald-500 focus:outline-none"
                   />
                   {summary.overtime_hourly_rate > 0 && Number(overtimeHours || 0) > 0 && !manualOvertimeAmount && (
                     <p className="mt-1 text-[11px] text-emerald-700">
-                      Otomatis: {formatIDR(Math.floor(Number(overtimeHours) * summary.overtime_hourly_rate))}
+                      Auto: {formatIDR(Math.floor(Number(overtimeHours) * summary.overtime_hourly_rate))}
                     </p>
                   )}
                 </div>
 
                 <div>
                   <label htmlFor="wl-ot-amt" className="block text-xs font-semibold text-slate-700">
-                    Atau Nominal Lembur (Opsional)
+                    {t('worklogs.overtimeAmtLabel')}
                   </label>
                   <CurrencyInput
                     id="wl-ot-amt"
@@ -728,7 +747,7 @@ export function WorkLogsPage() {
 
               <div>
                 <label htmlFor="wl-note" className="block text-xs font-semibold text-slate-700">
-                  Catatan (Opsional)
+                  {t('worklogs.noteLabel')}
                 </label>
                 <input
                   id="wl-note"
@@ -736,7 +755,7 @@ export function WorkLogsPage() {
                   maxLength={160}
                   value={note}
                   onChange={(e) => setNote(e.target.value)}
-                  placeholder="Contoh: Shift malam / lembur kejar target"
+                  placeholder={t('worklogs.notePlaceholder')}
                   className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-emerald-500 focus:outline-none"
                 />
               </div>
@@ -747,14 +766,14 @@ export function WorkLogsPage() {
                   onClick={() => setModalOpen(false)}
                   className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50"
                 >
-                  Batal
+                  {t('common.cancel')}
                 </button>
                 <button
                   type="submit"
                   disabled={upsertMutation.isPending}
                   className="rounded-xl bg-emerald-600 px-5 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
                 >
-                  {upsertMutation.isPending ? 'Menyimpan...' : 'Simpan Catatan'}
+                  {upsertMutation.isPending ? t('common.saving') : t('worklogs.saveLogBtn')}
                 </button>
               </div>
             </form>
@@ -767,7 +786,7 @@ export function WorkLogsPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-xs">
           <div className="w-full max-w-md rounded-3xl bg-white p-6 shadow-xl">
             <div className="flex items-center justify-between">
-              <h2 className="text-base font-bold text-[#132A23]">Catat Gaji Cair Periode Ini</h2>
+              <h2 className="text-base font-bold text-[#132A23]">{t('worklogs.settleTitle')}</h2>
               <button
                 type="button"
                 onClick={() => setSettleOpen(false)}
@@ -787,7 +806,7 @@ export function WorkLogsPage() {
               <div className="space-y-1.5 rounded-2xl border border-[#DCEBE4] bg-[#F5FBF8] p-3.5 text-xs">
                 <div className="flex items-center justify-between text-[#5B736B]">
                   <span>
-                    Gaji Pokok ({summary.totals.worked_days} hr) + Lembur
+                    {t('worklogs.basePlusOvertime', { days: summary.totals.worked_days })}
                   </span>
                   <span className="font-semibold text-[#132A23]">
                     {formatIDR(summary.totals.accrued_total_pay)}
@@ -795,18 +814,18 @@ export function WorkLogsPage() {
                 </div>
                 {parsedBonus > 0 && (
                   <div className="flex items-center justify-between text-emerald-700">
-                    <span>Bonus / Tunjangan</span>
+                    <span>{t('worklogs.bonusLabel')}</span>
                     <span className="font-semibold">+{formatIDR(parsedBonus)}</span>
                   </div>
                 )}
                 {parsedDeduction > 0 && (
                   <div className="flex items-center justify-between text-rose-600">
-                    <span>Potongan</span>
+                    <span>{t('worklogs.deductionLabel')}</span>
                     <span className="font-semibold">-{formatIDR(parsedDeduction)}</span>
                   </div>
                 )}
                 <div className="flex items-center justify-between border-t border-[#DCEBE4] pt-2 text-sm font-extrabold text-[#132A23]">
-                  <span>Total Gaji Diterima</span>
+                  <span>{t('worklogs.totalReceived')}</span>
                   <span className="text-emerald-700">
                     <AnimatedIDR value={computedSettleAmount} />
                   </span>
@@ -816,7 +835,7 @@ export function WorkLogsPage() {
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
                   <label htmlFor="settle-bonus" className="block text-xs font-semibold text-emerald-800">
-                    Bonus / Tunjangan (+)
+                    {t('worklogs.bonusLabel')}
                   </label>
                   <CurrencyInput
                     id="settle-bonus"
@@ -835,7 +854,7 @@ export function WorkLogsPage() {
 
                 <div>
                   <label htmlFor="settle-deduction" className="block text-xs font-semibold text-rose-700">
-                    Potongan BPJS / Lainnya (-)
+                    {t('worklogs.deductionLabel')}
                   </label>
                   <CurrencyInput
                     id="settle-deduction"
@@ -856,7 +875,7 @@ export function WorkLogsPage() {
               {incomeCategories.length > 0 && (
                 <div>
                   <label htmlFor="settle-cat" className="block text-xs font-semibold text-slate-700">
-                    Kategori Pemasukan
+                    {t('worklogs.incomeCategoryLabel')}
                   </label>
                   <select
                     id="settle-cat"
@@ -875,7 +894,7 @@ export function WorkLogsPage() {
 
               <div>
                 <label htmlFor="settle-desc" className="block text-xs font-semibold text-slate-700">
-                  Deskripsi Transaksi
+                  {t('worklogs.txDescLabel')}
                 </label>
                 <input
                   id="settle-desc"
@@ -895,14 +914,14 @@ export function WorkLogsPage() {
                   onClick={() => setSettleOpen(false)}
                   className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50"
                 >
-                  Batal
+                  {t('common.cancel')}
                 </button>
                 <button
                   type="submit"
                   disabled={settleMutation.isPending || computedSettleAmount <= 0}
                   className="rounded-xl bg-emerald-600 px-5 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
                 >
-                  {settleMutation.isPending ? 'Mencatat...' : 'Konfirmasi Gaji Cair'}
+                  {settleMutation.isPending ? t('common.processing') : t('worklogs.confirmSettleBtn')}
                 </button>
               </div>
             </form>
@@ -916,9 +935,9 @@ export function WorkLogsPage() {
           <div className="flex max-h-[90vh] w-full max-w-lg flex-col rounded-3xl bg-white p-6 shadow-xl">
             <div className="flex items-center justify-between">
               <div>
-                <h2 className="text-base font-bold text-[#132A23]">Isi Banyak Tanggal Sekaligus</h2>
+                <h2 className="text-base font-bold text-[#132A23]">{t('worklogs.batchTitle')}</h2>
                 <p className="mt-0.5 text-xs text-[#5B736B]">
-                  Pilih hari kerja yang sudah terlewat di periode ini. Tanggal yang sudah tercatat tidak akan tertimpa.
+                  {t('worklogs.batchDesc')}
                 </p>
               </div>
               <button
@@ -937,21 +956,21 @@ export function WorkLogsPage() {
                 onClick={() => selectUnloggedByPreset(5)}
                 className="rounded-xl bg-[#E6F7EF] px-3 py-1.5 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-100"
               >
-                Sen–Jum s/d Hari Ini
+                {t('worklogs.presetMonFri')}
               </button>
               <button
                 type="button"
                 onClick={() => selectUnloggedByPreset(6)}
                 className="rounded-xl bg-[#E6F7EF] px-3 py-1.5 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-100"
               >
-                Sen–Sab s/d Hari Ini
+                {t('worklogs.presetMonSat')}
               </button>
               <button
                 type="button"
                 onClick={() => setBatchDates([])}
                 className="rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-50"
               >
-                Bersihkan
+                {t('worklogs.clearBtn')}
               </button>
             </div>
 
@@ -959,7 +978,7 @@ export function WorkLogsPage() {
             <div className="mt-4 flex-1 overflow-y-auto pr-1">
               {periodDatesUpToToday.length === 0 ? (
                 <p className="py-6 text-center text-xs text-slate-400">
-                  Belum ada tanggal yang dapat dipilih pada periode ini.
+                  {t('worklogs.emptyHistory')}
                 </p>
               ) : (
                 <div className="grid grid-cols-4 gap-2 sm:grid-cols-5">
@@ -989,7 +1008,7 @@ export function WorkLogsPage() {
                         </span>
                         <span className="text-sm font-extrabold leading-tight">{d.day}</span>
                         <span className={`text-[10px] ${isPicked ? 'text-emerald-100' : 'opacity-65'}`}>
-                          {alreadyLogged ? '✓ Ada' : d.monthShort}
+                          {alreadyLogged ? t('worklogs.alreadyLogged') : d.monthShort}
                         </span>
                       </button>
                     );
@@ -1002,7 +1021,7 @@ export function WorkLogsPage() {
             <div className="mt-4 space-y-3 border-t border-slate-100 pt-4">
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                 <span className="text-[#5B736B]">
-                  Dipilih: <strong className="text-[#132A23]">{batchDates.length} hari</strong> (Masuk Penuh)
+                  {t('worklogs.selectedDays', { count: batchDates.length })} ({t('worklogs.statusFull')})
                 </span>
                 <span className="font-bold text-emerald-700">
                   +{formatIDR(batchDates.length * summary.daily_rate)}
@@ -1015,7 +1034,7 @@ export function WorkLogsPage() {
                   onClick={() => setBatchOpen(false)}
                   className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50"
                 >
-                  Batal
+                  {t('common.cancel')}
                 </button>
                 <button
                   type="button"
@@ -1024,8 +1043,8 @@ export function WorkLogsPage() {
                   className="rounded-xl bg-emerald-600 px-5 py-2 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-50"
                 >
                   {batchMutation.isPending
-                    ? 'Menyimpan...'
-                    : `Simpan ${batchDates.length} Hari Sekaligus`}
+                    ? t('common.saving')
+                    : t('worklogs.saveBatchBtn', { count: batchDates.length })}
                 </button>
               </div>
             </div>

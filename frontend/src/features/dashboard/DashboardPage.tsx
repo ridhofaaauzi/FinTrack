@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import {
   AlertTriangle,
@@ -30,28 +31,30 @@ import type {
 } from '@/types/api';
 
 function StatusBadge({ status }: { status: 'safe' | 'warning' | 'exceeded' }) {
+  const { t } = useTranslation();
   if (status === 'exceeded') {
     return (
       <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-100 px-3 py-1 text-xs font-semibold text-rose-800">
-        <ShieldAlert className="h-3.5 w-3.5" /> Melewati Limit (Exceeded)
+        <ShieldAlert className="h-3.5 w-3.5" /> {t('dashboard.statusExceeded')}
       </span>
     );
   }
   if (status === 'warning') {
     return (
       <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-800">
-        <AlertTriangle className="h-3.5 w-3.5" /> Mendekati Limit (Warning)
+        <AlertTriangle className="h-3.5 w-3.5" /> {t('dashboard.statusWarning')}
       </span>
     );
   }
   return (
     <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-800">
-      <CheckCircle2 className="h-3.5 w-3.5" /> Aman (Safe)
+      <CheckCircle2 className="h-3.5 w-3.5" /> {t('dashboard.statusSafe')}
     </span>
   );
 }
 
 export function DashboardPage() {
+  const { t, i18n } = useTranslation();
   const { user } = useAuth();
   const { data, isPending, isFetching, error, refetch } = useQuery({
     queryKey: ['dashboard'],
@@ -138,21 +141,21 @@ export function DashboardPage() {
     <div className="space-y-6">
       {/* Header */}
       <PageHeader
-        title={`Halo${user?.display_name ? `, ${user.display_name.split(' ')[0]}` : ''}!`}
-        description={`Periode gajian ${data.period.start_date} s/d ${data.period.end_date}`}
+        title={`${t('dashboard.hello')}${user?.display_name ? `, ${user.display_name.split(' ')[0]}` : ''}!`}
+        description={t('dashboard.paydayPeriod', { start: data.period.start_date, end: data.period.end_date })}
         actions={
           <>
             <Link
               to="/budget"
               className="rounded-2xl border border-[#DCEBE4] bg-white px-4 py-2 text-sm font-semibold text-[#132A23] shadow-2xs transition hover:bg-[#E6F7EF]/60"
             >
-              Atur Budget Plan
+              {t('dashboard.setBudgetPlan')}
             </Link>
             <Link
               to="/transactions"
               className="inline-flex items-center gap-1.5 rounded-2xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white shadow-sm shadow-emerald-600/20 transition hover:bg-emerald-700"
             >
-              <Plus className="h-4 w-4" /> Catat Transaksi
+              <Plus className="h-4 w-4" /> {t('dashboard.addTransaction')}
             </Link>
           </>
         }
@@ -163,20 +166,20 @@ export function DashboardPage() {
         <div className="rounded-3xl border border-emerald-200/80 bg-white p-6 shadow-xs lg:col-span-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs font-semibold uppercase tracking-wide text-emerald-700">
-              Rekomendasi Limit Aman Harian
+              {t('dashboard.dailySafeLimit')}
             </span>
             <StatusBadge status={data.today.status} />
           </div>
           <p className="mt-3 text-4xl font-extrabold tracking-tight text-slate-900">
             <AnimatedIDR value={data.budget.daily_safe_limit} />
-            <span className="ml-1.5 text-base font-normal text-slate-500">/ hari</span>
+            <span className="ml-1.5 text-base font-normal text-slate-500">{t('common.perDay')}</span>
           </p>
           <p className="mt-2 text-xs text-slate-500">
-            Pengeluaran variabel hari ini: <strong className="text-slate-800">{formatIDR(data.today.expense_total)}</strong> • Dihitung dari sisa budget variabel dibagi {data.period.remaining_days} hari tersisa (bukan jaminan saldo rekening).
+            {t('dashboard.todayVariableSpend')} <strong className="text-slate-800">{formatIDR(data.today.expense_total)}</strong> • {t('dashboard.calculatedFrom', { days: data.period.remaining_days })}
           </p>
           {data.budget.is_over_budget && (
             <div className="mt-3 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-medium text-rose-700">
-              Perhatian: Pengeluaran variabel sudah melampaui rencana sebesar {formatIDR(Math.abs(data.budget.remaining_variable))}.
+              {t('dashboard.overBudgetWarning', { amount: formatIDR(Math.abs(data.budget.remaining_variable)) })}
             </div>
           )}
         </div>
@@ -184,18 +187,18 @@ export function DashboardPage() {
         <div className="flex flex-col justify-between rounded-3xl border border-[#DCEBE4]/80 bg-white p-6 shadow-xs">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-              Menuju Gajian
+              {t('dashboard.countdownTitle')}
             </span>
             <CalendarClock className="h-5 w-5 text-emerald-600" />
           </div>
           <div className="my-3">
             <p className="text-4xl font-extrabold text-slate-900">
-              {data.period.remaining_days} <span className="text-lg font-medium text-slate-500">hari</span>
+              {data.period.remaining_days} <span className="text-lg font-medium text-slate-500">{t('common.days')}</span>
             </p>
-            <p className="mt-1 text-xs text-slate-500">Gajian berikutnya: {data.period.next_payday}</p>
+            <p className="mt-1 text-xs text-slate-500">{t('dashboard.nextPayday', { date: data.period.next_payday })}</p>
           </div>
           <div className="border-t border-slate-100 pt-3 text-xs text-slate-600">
-            Alokasi tabungan periode ini: <strong className="text-slate-900">{formatIDR(data.allocations.savings)}</strong>
+            {t('dashboard.savingsAllocation')} <strong className="text-slate-900">{formatIDR(data.allocations.savings)}</strong>
           </div>
         </div>
       </div>
@@ -203,35 +206,35 @@ export function DashboardPage() {
       {/* Key Metric Cards — clearly separating Actual Cash vs Spendable Plan */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className="rounded-3xl border border-[#DCEBE4]/80 bg-white p-5 shadow-xs">
-          <p className="text-xs font-medium text-slate-500">Saldo Kas Aktual</p>
+          <p className="text-xs font-medium text-slate-500">{t('dashboard.actualCash')}</p>
           <p className="mt-1.5 text-xl font-bold text-slate-900">
             <AnimatedIDR value={data.cash_position.available_cash} />
           </p>
-          <p className="mt-1 text-[11px] text-slate-500">Saldo awal + kas masuk − kas keluar</p>
+          <p className="mt-1 text-[11px] text-slate-500">{t('dashboard.actualCashDesc')}</p>
         </div>
 
         <div className="rounded-3xl border border-[#DCEBE4]/80 bg-white p-5 shadow-xs">
-          <p className="text-xs font-medium text-slate-500">Sisa Variable Budget</p>
+          <p className="text-xs font-medium text-slate-500">{t('dashboard.remainingVariable')}</p>
           <p className={`mt-1.5 text-xl font-bold ${data.budget.is_over_budget ? 'text-rose-600' : 'text-emerald-700'}`}>
             <AnimatedIDR value={data.budget.remaining_variable} />
           </p>
-          <p className="mt-1 text-[11px] text-slate-500">Dari budget variabel {formatIDR(data.budget.variable)}</p>
+          <p className="mt-1 text-[11px] text-slate-500">{t('dashboard.remainingVariableDesc', { amount: formatIDR(data.budget.variable) })}</p>
         </div>
 
         <div className="rounded-3xl border border-[#DCEBE4]/80 bg-white p-5 shadow-xs">
-          <p className="text-xs font-medium text-slate-500">Pemasukan Aktual (Periode)</p>
+          <p className="text-xs font-medium text-slate-500">{t('dashboard.actualIncome')}</p>
           <p className="mt-1.5 text-xl font-bold text-slate-900">
             <AnimatedIDR value={data.income.actual} />
           </p>
-          <p className="mt-1 text-[11px] text-slate-500">Rencana pendapatan: {formatIDR(data.income.planned)}</p>
+          <p className="mt-1 text-[11px] text-slate-500">{t('dashboard.plannedIncomeDesc', { amount: formatIDR(data.income.planned) })}</p>
         </div>
 
         <div className="rounded-3xl border border-[#DCEBE4]/80 bg-white p-5 shadow-xs">
-          <p className="text-xs font-medium text-slate-500">Terpakai (Variabel)</p>
+          <p className="text-xs font-medium text-slate-500">{t('dashboard.variableUsed')}</p>
           <p className="mt-1.5 text-xl font-bold text-slate-900">
             <AnimatedIDR value={data.budget.actual_variable_spend} />
           </p>
-          <p className="mt-1 text-[11px] text-slate-500">Alokasi tetap: {formatIDR(data.allocations.fixed)}</p>
+          <p className="mt-1 text-[11px] text-slate-500">{t('dashboard.fixedAllocationDesc', { amount: formatIDR(data.allocations.fixed) })}</p>
         </div>
       </div>
 
@@ -247,18 +250,18 @@ export function DashboardPage() {
             </div>
             <div>
               <p className="text-xs font-semibold text-emerald-800">
-                Hari Kerja &amp; Lembur ({workSummary.totals.worked_days} / {workSummary.target_work_days} hari)
+                {t('dashboard.dailyWageCard', { worked: workSummary.totals.worked_days, target: workSummary.target_work_days })}
               </p>
               <p className="mt-0.5 text-lg font-extrabold text-[#132A23]">
                 <AnimatedIDR value={workSummary.totals.accrued_total_pay} />
                 <span className="ml-2 text-xs font-medium text-[#5B736B]">
-                  (Proyeksi {formatIDR(workSummary.totals.projected_total_pay)})
+                  ({t('dashboard.projected', { amount: formatIDR(workSummary.totals.projected_total_pay) })})
                 </span>
               </p>
             </div>
           </div>
           <span className="rounded-xl bg-white px-3.5 py-2 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-200">
-            Catat Kehadiran →
+            {t('dashboard.logAttendance')}
           </span>
         </Link>
       )}
@@ -274,25 +277,28 @@ export function DashboardPage() {
               <Landmark className="h-5 w-5" />
             </div>
             <div>
-              <p className="text-xs font-medium text-slate-500">Total Tabungan &amp; Aset</p>
+              <p className="text-xs font-medium text-slate-500">{t('dashboard.totalSavings')}</p>
               <p className="mt-0.5 text-lg font-bold text-slate-900">
                 {formatIDR(savingsOverview?.total_collected ?? 0)}
               </p>
               <p className="text-[11px] text-slate-500">
                 {savingsOverview && savingsOverview.goals.length > 0
-                  ? `${savingsOverview.goals.length} target aktif · Target ${formatIDR(savingsOverview.total_target)}`
-                  : 'Kelola target tabungan di Bibit, Emas, Bank'}
+                  ? t('dashboard.savingsActiveMeta', {
+                      count: savingsOverview.goals.length,
+                      target: formatIDR(savingsOverview.total_target),
+                    })
+                  : t('dashboard.savingsEmptyMeta')}
               </p>
             </div>
           </div>
-          <span className="text-xs font-semibold text-emerald-700">Buka →</span>
+          <span className="text-xs font-semibold text-emerald-700">{t('common.open')} →</span>
         </Link>
 
         {(() => {
           const templates = recurringData?.templates ?? [];
-          const activeTemplates = templates.filter((t) => t.is_active);
+          const activeTemplates = templates.filter((tpl) => tpl.is_active);
           const todayStr = new Date().toISOString().slice(0, 10);
-          const dueCount = activeTemplates.filter((t) => t.next_run_date <= todayStr).length;
+          const dueCount = activeTemplates.filter((tpl) => tpl.next_run_date <= todayStr).length;
           return (
             <Link
               to="/recurring"
@@ -311,20 +317,18 @@ export function DashboardPage() {
                   <Repeat className="h-5 w-5" />
                 </div>
                 <div>
-                  <p className="text-xs font-medium text-slate-500">Transaksi Rutin</p>
+                  <p className="text-xs font-medium text-slate-500">{t('dashboard.recurringTitle')}</p>
                   <p className="mt-0.5 text-lg font-bold text-slate-900">
                     {dueCount > 0
-                      ? `${dueCount} jatuh tempo`
-                      : `${activeTemplates.length} jadwal aktif`}
+                      ? t('dashboard.recurringDue', { count: dueCount })
+                      : t('dashboard.recurringActive', { count: activeTemplates.length })}
                   </p>
                   <p className="text-[11px] text-slate-500">
-                    {dueCount > 0
-                      ? 'Klik untuk proses tagihan/pemasukan rutin'
-                      : 'Gaji, kos, internet & langganan otomatis'}
+                    {t('dashboard.recurringEmpty')}
                   </p>
                 </div>
               </div>
-              <span className="text-xs font-semibold text-emerald-700">Kelola →</span>
+              <span className="text-xs font-semibold text-emerald-700">{t('common.manage')} →</span>
             </Link>
           );
         })()}
@@ -335,13 +339,13 @@ export function DashboardPage() {
         <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
           <div className="flex items-center justify-between gap-2">
             <div>
-              <h2 className="text-base font-semibold text-slate-900">Pantauan Batas Kategori</h2>
+              <h2 className="text-base font-semibold text-slate-900">{t('dashboard.categoryBudgetsTitle')}</h2>
               <p className="text-xs text-slate-500">
-                Subdivisi dari Variable Budget ({formatIDR(catBudgets.total_category_limit)} dialokasikan ke {catBudgets.items.length} kategori)
+                {formatIDR(catBudgets.total_category_limit)} ({t('charts.categoriesCount', { count: catBudgets.items.length })})
               </p>
             </div>
             <Link to="/budget" className="text-xs font-semibold text-emerald-700 hover:underline">
-              Atur Batas →
+              {t('common.manage')} →
             </Link>
           </div>
           <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -393,19 +397,19 @@ export function DashboardPage() {
       {/* Breakdown & Recent Transactions */}
       <div className="grid gap-6 lg:grid-cols-2">
         <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
-          <h2 className="text-base font-semibold text-slate-900">Pengeluaran per Kategori (Periode Ini)</h2>
+          <h2 className="text-base font-semibold text-slate-900">{t('dashboard.expensesByCategory')}</h2>
           <CategoryDonutChart items={data.category_breakdown} />
         </section>
 
         <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
           <div className="flex items-center justify-between">
-            <h2 className="text-base font-semibold text-slate-900">Transaksi Terbaru</h2>
+            <h2 className="text-base font-semibold text-slate-900">{t('dashboard.recentTransactions')}</h2>
             <Link to="/transactions" className="text-xs font-semibold text-emerald-700 hover:underline">
-              Lihat Semua →
+              {t('common.viewAll')} →
             </Link>
           </div>
           {data.recent_transactions.length === 0 ? (
-            <p className="mt-4 text-sm text-slate-500">Belum ada transaksi tercatat.</p>
+            <p className="mt-4 text-sm text-slate-500">{t('dashboard.noTransactions')}</p>
           ) : (
             <ul className="mt-4 divide-y divide-slate-100">
               {data.recent_transactions.map((tx) => (
@@ -426,10 +430,10 @@ export function DashboardPage() {
                     </div>
                     <div>
                       <p className="text-sm font-medium text-slate-900">
-                        {tx.description || tx.category_name || 'Transaksi'}
+                        {tx.description || tx.category_name || t('nav.transactions')}
                       </p>
                       <p className="text-xs text-slate-500">
-                        {tx.category_name ?? 'Tanpa Kategori'} • {new Date(tx.occurred_at).toLocaleDateString('id-ID')}
+                        {tx.category_name ?? t('common.noCategory')} • {new Date(tx.occurred_at).toLocaleDateString(i18n.language === 'en' ? 'en-US' : 'id-ID')}
                       </p>
                     </div>
                   </div>

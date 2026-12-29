@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import { Archive, Plus } from 'lucide-react';
 import { ConfirmDialog } from '@/components/feedback/ConfirmDialog';
 import { CategoriesSkeleton } from '@/components/feedback/PageSkeleton';
@@ -9,6 +10,7 @@ import { apiRequest, ApiError } from '@/lib/api-client';
 import type { Category, CategoryType } from '@/types/api';
 
 export function CategoriesPage() {
+  const { t } = useTranslation();
   const queryClient = useQueryClient();
   const toast = useToast();
   const [name, setName] = useState('');
@@ -61,8 +63,8 @@ export function CategoriesPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Kategori Transaksi"
-        description="Kelola kategori pemasukan dan pengeluaran kustom. Kategori yang diarsip tetap tersimpan untuk riwayat transaksi lama."
+        title={t('pages.categoriesTitle')}
+        description={t('pages.categoriesDesc')}
       />
 
       <form
@@ -74,7 +76,7 @@ export function CategoriesPage() {
       >
         <div className="min-w-[200px] flex-1">
           <label htmlFor="cat-name" className="block text-xs font-medium text-slate-700">
-            Nama Kategori Baru
+            {t('categories.newNameLabel')}
           </label>
           <input
             id="cat-name"
@@ -82,13 +84,13 @@ export function CategoriesPage() {
             required
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="Contoh: Kopi & Jajan"
+            placeholder={t('categories.newNamePlaceholder')}
             className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:border-emerald-500 focus:outline-none"
           />
         </div>
         <div>
           <label htmlFor="cat-type" className="block text-xs font-medium text-slate-700">
-            Tipe
+            {t('categories.typeLabel')}
           </label>
           <select
             id="cat-type"
@@ -96,8 +98,8 @@ export function CategoriesPage() {
             onChange={(e) => setCategoryType(e.target.value as CategoryType)}
             className="mt-1 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm"
           >
-            <option value="expense">Pengeluaran</option>
-            <option value="income">Pemasukan</option>
+            <option value="expense">{t('common.expense')}</option>
+            <option value="income">{t('common.income')}</option>
           </select>
         </div>
         <button
@@ -105,7 +107,7 @@ export function CategoriesPage() {
           disabled={createMutation.isPending}
           className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
         >
-          <Plus className="h-4 w-4" /> Tambah
+          <Plus className="h-4 w-4" /> {t('common.add')}
         </button>
         {errMsg && <p className="w-full text-xs text-rose-600">{errMsg}</p>}
       </form>
@@ -115,32 +117,36 @@ export function CategoriesPage() {
       ) : (
         <div className="grid gap-6 md:grid-cols-2">
           {[
-            { title: 'Kategori Pengeluaran', items: expenseCategories },
-            { title: 'Kategori Pemasukan', items: incomeCategories },
+            { title: t('categories.expenseGroup'), items: expenseCategories },
+            { title: t('categories.incomeGroup'), items: incomeCategories },
           ].map((group) => (
             <section key={group.title} className="rounded-3xl border border-[#DCEBE4]/80 bg-white p-5 shadow-xs">
               <h2 className="text-base font-semibold text-slate-900">{group.title}</h2>
-              <ul className="mt-3 divide-y divide-slate-100">
-                {group.items.map((c) => (
-                  <li key={c.id} className="flex items-center justify-between py-2.5 text-sm">
-                    <span className="font-medium text-slate-800">{c.name}</span>
-                    {c.is_default ? (
-                      <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-medium text-slate-500">
-                        Bawaan Sistem
-                      </span>
-                    ) : (
-                      <button
-                        type="button"
-                        disabled={archiveMutation.isPending}
-                        onClick={() => setArchivingCat(c)}
-                        className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-rose-600 hover:bg-rose-50 disabled:opacity-40"
-                      >
-                        <Archive className="h-3.5 w-3.5" /> Arsipkan
-                      </button>
-                    )}
-                  </li>
-                ))}
-              </ul>
+              {group.items.length === 0 ? (
+                <p className="mt-3 text-sm text-slate-500">{t('categories.emptyGroup')}</p>
+              ) : (
+                <ul className="mt-3 divide-y divide-slate-100">
+                  {group.items.map((c) => (
+                    <li key={c.id} className="flex items-center justify-between py-2.5 text-sm">
+                      <span className="font-medium text-slate-800">{c.name}</span>
+                      {c.is_default ? (
+                        <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-medium text-slate-500">
+                          {t('categories.defaultBadge')}
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={archiveMutation.isPending}
+                          onClick={() => setArchivingCat(c)}
+                          className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-rose-600 hover:bg-rose-50 disabled:opacity-40"
+                        >
+                          <Archive className="h-3.5 w-3.5" /> {t('categories.archiveBtn')}
+                        </button>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
             </section>
           ))}
         </div>

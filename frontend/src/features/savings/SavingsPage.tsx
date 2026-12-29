@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import {
   Archive,
   ArrowDownLeft,
@@ -85,6 +86,7 @@ function todayISODate(): string {
 }
 
 export function SavingsPage() {
+  const { t } = useTranslation();
   const queryClient = useQueryClient();
   const toast = useToast();
 
@@ -268,8 +270,8 @@ export function SavingsPage() {
     <div className="space-y-6">
       {/* Header */}
       <PageHeader
-        title="Tabungan & Target Aset"
-        description="Pantau target tabungan di berbagai instrumen (Reksadana, Emas, Bank, Deposito) tanpa mengurangi limit harian budget Anda."
+        title={t('pages.savingsTitle')}
+        description={t('pages.savingsDesc')}
         actions={
           <>
             <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-[#5B736B]">
@@ -279,7 +281,7 @@ export function SavingsPage() {
                 onChange={(e) => setIncludeArchived(e.target.checked)}
                 className="h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
               />
-              Tampilkan arsip
+              {t('savings.showArchived')}
             </label>
             <button
               type="button"
@@ -287,7 +289,7 @@ export function SavingsPage() {
               className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700"
             >
               <Plus className="h-4 w-4" />
-              Target Baru
+              {t('savings.newGoal')}
             </button>
           </>
         }
@@ -297,19 +299,19 @@ export function SavingsPage() {
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <div className="rounded-3xl border border-[#DCEBE4]/80 bg-white p-5 shadow-xs">
           <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
-            Total Modal Tersimpan
+            {t('savings.totalCollected')}
           </p>
           <p className="mt-2 text-2xl font-bold text-emerald-700">
             <AnimatedIDR value={totalCollected} />
           </p>
           <p className="mt-1 text-xs text-slate-500">
-            Akumulasi setoran bersih (cost-basis) pada target aktif
+            {t('savings.totalCollectedDesc')}
           </p>
         </div>
 
         <div className="rounded-3xl border border-[#DCEBE4]/80 bg-white p-5 shadow-xs">
           <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
-            Total Target Aktif
+            {t('savings.totalTarget')}
           </p>
           <p className="mt-2 text-2xl font-bold text-slate-900">
             <AnimatedIDR value={totalTarget} />
@@ -327,7 +329,7 @@ export function SavingsPage() {
 
         <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:col-span-2 lg:col-span-1">
           <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
-            Sebaran Instrumen
+            {t('savings.instrumentSpread')}
           </p>
           {overview && overview.summary_by_instrument.length > 0 ? (
             <div className="mt-2.5 space-y-1.5">
@@ -342,7 +344,7 @@ export function SavingsPage() {
                       <span
                         className={`inline-block rounded-md border px-1.5 py-0.5 text-[10px] font-semibold ${meta.badgeClass}`}
                       >
-                        {meta.label}
+                        {t(`savings.instruments.${item.instrument_type}`, { defaultValue: meta.label })}
                       </span>
                       <span className="text-slate-400">({item.goal_count})</span>
                     </span>
@@ -355,7 +357,7 @@ export function SavingsPage() {
             </div>
           ) : (
             <p className="mt-2 text-xs text-slate-400">
-              Belum ada sebaran instrumen. Buat target pertama Anda.
+              {t('savings.noSpread')}
             </p>
           )}
         </div>
@@ -370,11 +372,10 @@ export function SavingsPage() {
             <Landmark className="h-6 w-6" />
           </div>
           <h2 className="mt-3 text-base font-semibold text-slate-900">
-            Belum ada target tabungan
+            {t('savings.emptyTitle')}
           </h2>
           <p className="mx-auto mt-1 max-w-md text-sm text-slate-500">
-            Mulai catat target Dana Darurat di Bibit, Tabungan Emas di Pegadaian, atau Deposito
-            agar progres aset Anda terpantau rapi.
+            {t('savings.emptyDesc')}
           </p>
           <button
             type="button"
@@ -382,7 +383,7 @@ export function SavingsPage() {
             className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
           >
             <Plus className="h-4 w-4" />
-            Buat Target Pertama
+            {t('savings.createFirst')}
           </button>
         </div>
       ) : (
@@ -410,7 +411,7 @@ export function SavingsPage() {
                       <span
                         className={`inline-flex items-center rounded-lg border px-2 py-0.5 text-xs font-semibold ${meta.badgeClass}`}
                       >
-                        {meta.label}
+                        {t(`savings.instruments.${goal.instrument_type}`, { defaultValue: meta.label })}
                       </span>
                       {goal.platform_name && (
                         <span className="inline-flex items-center rounded-lg bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">
@@ -421,13 +422,13 @@ export function SavingsPage() {
                     {isCompleted && (
                       <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-800">
                         <CheckCircle2 className="h-3.5 w-3.5" />
-                        Tercapai
+                        {t('savings.completed')}
                       </span>
                     )}
                     {isArchived && (
                       <span className="inline-flex items-center gap-1 rounded-full bg-slate-200 px-2.5 py-0.5 text-xs font-semibold text-slate-600">
                         <Archive className="h-3.5 w-3.5" />
-                        Arsip
+                        {t('common.archived')}
                       </span>
                     )}
                   </div>
@@ -437,7 +438,7 @@ export function SavingsPage() {
                   {goal.target_date && (
                     <p className="mt-0.5 flex items-center gap-1 text-xs text-slate-500">
                       <Calendar className="h-3.5 w-3.5" />
-                      Target tanggal: {goal.target_date}
+                      {t('savings.targetDate')} {goal.target_date}
                     </p>
                   )}
 
@@ -448,7 +449,7 @@ export function SavingsPage() {
                         <AnimatedIDR value={goal.collected_amount} />
                       </span>
                       <span className="text-xs font-medium text-slate-500">
-                        dari {formatIDR(goal.target_amount)} ({goal.progress_percent}%)
+                        {t('savings.ofTarget')} {formatIDR(goal.target_amount)} ({goal.progress_percent}%)
                       </span>
                     </div>
                     <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
@@ -465,7 +466,7 @@ export function SavingsPage() {
                   {goal.current_estimated_value !== null &&
                     goal.current_estimated_value !== undefined && (
                       <div className="mt-3 flex items-center justify-between rounded-xl bg-[#F5FBF8] px-3 py-2 text-xs">
-                        <span className="text-[#5B736B]">Estimasi nilai saat ini</span>
+                        <span className="text-[#5B736B]">{t('savings.estimatedValue')}</span>
                         <span className="font-semibold text-[#132A23]">
                           <AnimatedIDR value={goal.current_estimated_value} />
                           {estimatedDiff !== null && estimatedDiff !== 0 && (
@@ -493,7 +494,7 @@ export function SavingsPage() {
                         className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-700"
                       >
                         <ArrowUpRight className="h-3.5 w-3.5" />
-                        Setor
+                        {t('savings.depositWithdraw').split(' / ')[0]}
                       </button>
                       <button
                         type="button"
@@ -502,7 +503,7 @@ export function SavingsPage() {
                         className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
                       >
                         <ArrowDownLeft className="h-3.5 w-3.5" />
-                        Cairkan
+                        {t('savings.depositWithdraw').split(' / ')[1] ?? t('savings.depositWithdraw')}
                       </button>
                     </>
                   )}
@@ -512,7 +513,7 @@ export function SavingsPage() {
                     className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600 transition hover:bg-slate-50"
                   >
                     <History className="h-3.5 w-3.5" />
-                    Riwayat
+                    {t('savings.history')}
                   </button>
                   <button
                     type="button"
@@ -520,14 +521,14 @@ export function SavingsPage() {
                     className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600 transition hover:bg-slate-50"
                   >
                     <Pencil className="h-3.5 w-3.5" />
-                    Edit
+                    {t('common.edit')}
                   </button>
                   {!isArchived && (
                     <button
                       type="button"
                       onClick={() => setArchivingGoal(goal)}
                       className="ml-auto inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-medium text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
-                      title="Arsipkan target"
+                      title={t('categories.archiveBtn')}
                     >
                       <Archive className="h-3.5 w-3.5" />
                     </button>

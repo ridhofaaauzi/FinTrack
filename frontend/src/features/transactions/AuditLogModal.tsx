@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import { History, X } from 'lucide-react';
 import { apiRequest } from '@/lib/api-client';
 import { formatIDR } from '@/lib/money';
@@ -11,6 +12,8 @@ interface AuditLogModalProps {
 }
 
 export function AuditLogModal({ open, onClose }: AuditLogModalProps) {
+  const { t, i18n } = useTranslation();
+  const dateLocale = i18n.language === 'en' ? 'en-US' : 'id-ID';
   const { data, isLoading } = useQuery({
     queryKey: queryKeys.transactionAuditLogs,
     queryFn: () => apiRequest<{ audit_logs: TransactionAuditLog[] }>('/transactions/audit-logs?limit=30'),
@@ -32,9 +35,9 @@ export function AuditLogModal({ open, onClose }: AuditLogModalProps) {
           <div className="flex items-center gap-2">
             <History className="h-5 w-5 text-emerald-600" />
             <div>
-              <h2 className="text-lg font-bold text-slate-900">Riwayat Audit Transaksi</h2>
+              <h2 className="text-lg font-bold text-slate-900">{t('transactions.auditTitle')}</h2>
               <p className="text-xs text-slate-500">
-                Catatan perubahan (edit) dan penghapusan transaksi terakhir Anda.
+                {t('transactions.auditDesc')}
               </p>
             </div>
           </div>
@@ -49,10 +52,10 @@ export function AuditLogModal({ open, onClose }: AuditLogModalProps) {
 
         <div className="mt-4 flex-1 overflow-y-auto">
           {isLoading ? (
-            <p className="py-8 text-center text-sm text-slate-500">Memuat log audit...</p>
+            <p className="py-8 text-center text-sm text-slate-500">{t('transactions.auditLoading')}</p>
           ) : logs.length === 0 ? (
             <p className="py-8 text-center text-sm text-slate-400">
-              Belum ada riwayat perubahan atau penghapusan transaksi.
+              {t('transactions.auditEmpty')}
             </p>
           ) : (
             <ul className="divide-y divide-slate-100">
@@ -68,10 +71,10 @@ export function AuditLogModal({ open, onClose }: AuditLogModalProps) {
                             : 'bg-amber-50 text-amber-800'
                         }`}
                       >
-                        {isDelete ? 'Dihapus' : 'Diubah'}
+                        {isDelete ? t('transactions.auditDeleted') : t('transactions.auditUpdated')}
                       </span>
                       <span className="text-[11px] text-slate-400">
-                        {new Date(entry.created_at).toLocaleString('id-ID', {
+                        {new Date(entry.created_at).toLocaleString(dateLocale, {
                           dateStyle: 'medium',
                           timeStyle: 'short',
                         })}
@@ -81,10 +84,10 @@ export function AuditLogModal({ open, onClose }: AuditLogModalProps) {
                     <div className="mt-2 grid gap-2 sm:grid-cols-2">
                       <div className="rounded-xl bg-slate-50 p-2.5">
                         <p className="text-[10px] font-semibold uppercase text-slate-400">
-                          Sebelum
+                          {t('transactions.auditBefore')}
                         </p>
                         <p className="mt-0.5 font-semibold text-slate-800">
-                          {entry.before_json.description || entry.before_json.category_name || 'Transaksi'}
+                          {entry.before_json.description || entry.before_json.category_name || t('nav.transactions')}
                         </p>
                         <p className="text-slate-600">
                           {formatIDR(entry.before_json.amount ?? 0)}
@@ -95,10 +98,10 @@ export function AuditLogModal({ open, onClose }: AuditLogModalProps) {
                       {entry.after_json ? (
                         <div className="rounded-xl bg-emerald-50/50 p-2.5">
                           <p className="text-[10px] font-semibold uppercase text-emerald-700">
-                            Sesudah
+                            {t('transactions.auditAfter')}
                           </p>
                           <p className="mt-0.5 font-semibold text-slate-800">
-                            {entry.after_json.description || entry.after_json.category_name || 'Transaksi'}
+                            {entry.after_json.description || entry.after_json.category_name || t('nav.transactions')}
                           </p>
                           <p className="text-slate-600">
                             {formatIDR(entry.after_json.amount ?? 0)}
@@ -107,7 +110,7 @@ export function AuditLogModal({ open, onClose }: AuditLogModalProps) {
                         </div>
                       ) : (
                         <div className="flex items-center rounded-xl bg-rose-50/40 p-2.5 text-rose-700">
-                          Transaksi dihapus (soft-delete).
+                          {t('transactions.auditSoftDeleted')}
                         </div>
                       )}
                     </div>

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { CheckCircle2, KeyRound } from 'lucide-react';
 import { ProfileSkeleton } from '@/components/feedback/PageSkeleton';
@@ -15,6 +16,7 @@ import type { FinancialProfile, PayScheme, User } from '@/types/api';
 const TIMEZONES = ['Asia/Jakarta', 'Asia/Makassar', 'Asia/Jayapura', 'UTC'];
 
 export function OnboardingPage() {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const toast = useToast();
@@ -146,8 +148,8 @@ export function OnboardingPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Profil, Gajian & Akun"
-        description="Atur jadwal gajian, skema gaji, saldo awal, zona waktu, serta informasi akun & password Anda."
+        title={t('pages.profileTitle')}
+        description={t('pages.profileDesc')}
       />
 
       {savedMsg && (
@@ -180,12 +182,12 @@ export function OnboardingPage() {
         }}
         className="space-y-5 rounded-3xl border border-[#DCEBE4]/80 bg-white p-6 shadow-xs"
       >
-        <h2 className="text-base font-semibold text-slate-900">Pengaturan Gajian & Saldo Awal</h2>
+        <h2 className="text-base font-semibold text-slate-900">{t('profile.paydaySectionTitle')}</h2>
 
         <div className="grid gap-5 sm:grid-cols-2">
           <div>
             <label htmlFor="payday-day" className="block text-sm font-medium text-slate-700">
-              Tanggal Gajian Rutin (1–31)
+              {t('profile.paydayDayLabel')}
             </label>
             <input
               id="payday-day"
@@ -195,16 +197,16 @@ export function OnboardingPage() {
               value={paydayDay}
               onChange={(e) => setPaydayDay(e.target.value)}
               className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
-              placeholder="Contoh: 25"
+              placeholder="25"
             />
             <p className="mt-1 text-xs text-slate-500">
-              Jika memilih 31, bulan pendek otomatis memakai hari terakhir bulan tersebut.
+              {t('profile.paydayDayHint')}
             </p>
           </div>
 
           <div>
             <label htmlFor="next-override" className="block text-sm font-medium text-slate-700">
-              Override Gajian Berikutnya (Opsional)
+              {t('profile.nextOverrideLabel')}
             </label>
             <input
               id="next-override"
@@ -214,7 +216,7 @@ export function OnboardingPage() {
               className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
             />
             <p className="mt-1 text-xs text-slate-500">
-              Gunakan jika jadwal gajian bulan ini berbeda / tidak tetap.
+              {t('profile.nextOverrideHint')}
             </p>
           </div>
         </div>
@@ -222,7 +224,7 @@ export function OnboardingPage() {
         <div className="grid gap-5 sm:grid-cols-2">
           <div>
             <label htmlFor="opening-balance" className="block text-sm font-medium text-slate-700">
-              Saldo Kas Awal (IDR)
+              {t('profile.openingBalanceLabel')}
             </label>
             <CurrencyInput
               id="opening-balance"
@@ -232,13 +234,13 @@ export function OnboardingPage() {
               className="mt-1 w-full rounded-xl border border-slate-300 pr-3.5 py-2.5 text-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
             />
             <p className="mt-1 text-xs text-slate-500">
-              Preview: <AnimatedIDR value={Number(openingBalance || 0)} />
+              {t('profile.preview')} <AnimatedIDR value={Number(openingBalance || 0)} />
             </p>
           </div>
 
           <div>
             <label htmlFor="timezone" className="block text-sm font-medium text-slate-700">
-              Zona Waktu
+              {t('profile.timezoneLabel')}
             </label>
             <select
               id="timezone"
@@ -258,9 +260,9 @@ export function OnboardingPage() {
         {/* Skema Gaji (Bulanan Tetap vs Harian + Lembur) */}
         <div className="space-y-4 border-t border-slate-100 pt-5">
           <div>
-            <span className="block text-sm font-semibold text-slate-900">Skema Perhitungan Gaji</span>
+            <span className="block text-sm font-semibold text-slate-900">{t('profile.paySchemeTitle')}</span>
             <p className="mt-0.5 text-xs text-slate-500">
-              Pilih <strong>Harian + Lembur</strong> jika gaji Anda dihitung berdasarkan jumlah hari masuk kerja.
+              {t('profile.paySchemeDesc')}
             </p>
             <div className="mt-2.5 grid grid-cols-2 gap-2 rounded-2xl bg-[#E6F7EF]/70 p-1">
               <button
@@ -272,7 +274,7 @@ export function OnboardingPage() {
                     : 'text-[#5B736B] hover:text-[#132A23]'
                 }`}
               >
-                Gaji Bulanan Tetap
+                {t('profile.schemeMonthly')}
               </button>
               <button
                 type="button"
@@ -283,7 +285,7 @@ export function OnboardingPage() {
                     : 'text-[#5B736B] hover:text-[#132A23]'
                 }`}
               >
-                Gaji Harian + Lembur
+                {t('profile.schemeDaily')}
               </button>
             </div>
           </div>
@@ -292,7 +294,7 @@ export function OnboardingPage() {
             <div className="grid gap-4 rounded-2xl border border-[#DCEBE4] bg-[#F5FBF8]/70 p-4 sm:grid-cols-3">
               <div>
                 <label htmlFor="daily-rate" className="block text-xs font-semibold text-slate-700">
-                  Tarif per Hari Masuk
+                  {t('profile.dailyRateLabel')}
                 </label>
                 <CurrencyInput
                   id="daily-rate"
@@ -305,7 +307,7 @@ export function OnboardingPage() {
 
               <div>
                 <label htmlFor="target-work-days" className="block text-xs font-semibold text-slate-700">
-                  Target Hari Kerja / Bulan
+                  {t('profile.targetWorkDaysLabel')}
                 </label>
                 <input
                   id="target-work-days"
@@ -320,7 +322,7 @@ export function OnboardingPage() {
 
               <div>
                 <label htmlFor="overtime-rate" className="block text-xs font-semibold text-slate-700">
-                  Tarif Lembur / Jam (Opsional)
+                  {t('profile.overtimeRateLabel')}
                 </label>
                 <CurrencyInput
                   id="overtime-rate"
@@ -332,11 +334,11 @@ export function OnboardingPage() {
               </div>
 
               <p className="text-xs text-[#5B736B] sm:col-span-3">
-                Estimasi penuh ({targetWorkDays || 22} hari kerja):{' '}
+                {t('profile.fullEstimate', { days: targetWorkDays || 22 })}{' '}
                 <strong className="text-[#132A23]">
                   <AnimatedIDR value={Number(dailyRate || 0) * Number(targetWorkDays || 22)} />
                 </strong>{' '}
-                (belum termasuk lembur). Setelah disimpan, menu <strong>Hari Kerja & Lembur</strong> akan aktif di navigasi.
+                {t('profile.fullEstimateHint')}
               </p>
             </div>
           )}
@@ -348,7 +350,7 @@ export function OnboardingPage() {
             disabled={mutation.isPending}
             className="rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-60"
           >
-            {mutation.isPending ? 'Menyimpan...' : 'Simpan Pengaturan Gajian'}
+            {mutation.isPending ? t('common.saving') : t('profile.savePaydayBtn')}
           </button>
         </div>
       </form>
@@ -368,13 +370,13 @@ export function OnboardingPage() {
       >
         <div className="flex items-center gap-2">
           <KeyRound className="h-4 w-4 text-emerald-600" />
-          <h2 className="text-base font-semibold text-[#132A23]">Akun & Keamanan Password</h2>
+          <h2 className="text-base font-semibold text-[#132A23]">{t('profile.accountSectionTitle')}</h2>
         </div>
 
         <div className="grid gap-5 sm:grid-cols-2">
           <div>
             <label htmlFor="acc-name" className="block text-sm font-medium text-slate-700">
-              Nama Tampilan
+              {t('profile.displayNameLabel')}
             </label>
             <input
               id="acc-name"
@@ -390,7 +392,7 @@ export function OnboardingPage() {
 
           <div>
             <label htmlFor="acc-email" className="block text-sm font-medium text-slate-700">
-              Email
+              {t('auth.email')}
             </label>
             <input
               id="acc-email"
@@ -406,21 +408,21 @@ export function OnboardingPage() {
         <div className="grid gap-5 border-t border-slate-100 pt-4 sm:grid-cols-2">
           <div>
             <label htmlFor="cur-pass" className="block text-sm font-medium text-slate-700">
-              Password Saat Ini
+              {t('profile.currentPasswordLabel')}
             </label>
             <PasswordInput
               id="cur-pass"
               autoComplete="current-password"
               value={currentPassword}
               onChange={(e) => setCurrentPassword(e.target.value)}
-              placeholder="Isi hanya jika ganti password"
+              placeholder={t('profile.currentPasswordPlaceholder')}
               className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-emerald-500 focus:outline-none"
             />
           </div>
 
           <div>
             <label htmlFor="new-pass" className="block text-sm font-medium text-slate-700">
-              Password Baru (min. 8 karakter)
+              {t('profile.newPasswordLabel')}
             </label>
             <PasswordInput
               id="new-pass"
@@ -431,7 +433,7 @@ export function OnboardingPage() {
                 setNewPassword(e.target.value);
                 if (passwordError) setPasswordError(null);
               }}
-              placeholder="Kosongkan jika tidak diubah"
+              placeholder={t('profile.newPasswordPlaceholder')}
               className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-emerald-500 focus:outline-none"
             />
             <PasswordStrengthMeter password={newPassword} />
@@ -440,7 +442,7 @@ export function OnboardingPage() {
           {newPassword.length > 0 && (
             <div className="sm:col-span-2">
               <label htmlFor="confirm-new-pass" className="block text-sm font-medium text-slate-700">
-                Konfirmasi Password Baru
+                {t('profile.confirmNewPasswordLabel')}
               </label>
               <PasswordInput
                 id="confirm-new-pass"
@@ -452,7 +454,7 @@ export function OnboardingPage() {
                   setConfirmNewPassword(e.target.value);
                   if (passwordError) setPasswordError(null);
                 }}
-                placeholder="Ulangi password baru Anda"
+                placeholder={t('profile.confirmNewPasswordPlaceholder')}
                 className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-emerald-500 focus:outline-none"
               />
               {passwordError && (
@@ -468,7 +470,7 @@ export function OnboardingPage() {
             disabled={accountMutation.isPending}
             className="rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:opacity-60"
           >
-            {accountMutation.isPending ? 'Memperbarui...' : 'Perbarui Akun'}
+            {accountMutation.isPending ? t('profile.updatingAccount') : t('profile.updateAccountBtn')}
           </button>
         </div>
       </form>

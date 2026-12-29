@@ -1,8 +1,10 @@
 import { useMemo, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
-import { AlertCircle, CheckCircle2, FileSpreadsheet, Upload, X } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import { AlertCircle, CheckCircle2, Download, FileSpreadsheet, Upload, X } from 'lucide-react';
 import { useToast } from '@/components/feedback/ToastContext';
 import { apiRequest, ApiError } from '@/lib/api-client';
+import { downloadCSVRows } from '@/lib/csv';
 import { formatIDR } from '@/lib/money';
 import type { BatchImportResponse, Category, PaymentMethod } from '@/types/api';
 
@@ -119,8 +121,44 @@ function parseType(raw: string, fallbackAmountRaw: string): 'income' | 'expense'
 }
 
 export function CsvImportModal({ open, categories, onClose, onSuccess }: CsvImportModalProps) {
+  const { t, i18n } = useTranslation();
+  const isEn = i18n.language === 'en';
   const toast = useToast();
   const [fileName, setFileName] = useState('');
+
+  const handleDownloadTemplate = () => {
+    const today = new Date().toISOString().slice(0, 10);
+    const activeExpCat =
+      categories.find((c) => c.category_type === 'expense' && !c.is_archived)?.name ??
+      'Food & Beverage';
+    const activeIncCat =
+      categories.find((c) => c.category_type === 'income' && !c.is_archived)?.name ??
+      'Salary';
+
+    const templateRows = isEn
+      ? [
+          ['Date', 'Type', 'Amount', 'Description', 'Category', 'Method'],
+          [today, 'income', 5500000, 'Monthly Salary', activeIncCat, 'transfer'],
+          [today, 'expense', 45000, 'Coffee & Lunch', activeExpCat, 'qris'],
+          [today, 'expense', 120000, 'Groceries', activeExpCat, 'debit'],
+        ]
+      : [
+          ['Tanggal', 'Tipe', 'Nominal', 'Deskripsi', 'Kategori', 'Metode'],
+          [today, 'income', 5500000, 'Gaji Bulanan', activeIncCat, 'transfer'],
+          [today, 'expense', 45000, 'Kopi & Makan Siang', activeExpCat, 'qris'],
+          [today, 'expense', 120000, 'Belanja Harian', activeExpCat, 'debit'],
+        ];
+
+    downloadCSVRows(
+      isEn ? 'fintrack-transactions-template.csv' : 'fintrack-template-transaksi.csv',
+      templateRows,
+    );
+    toast.success(
+      isEn
+        ? 'CSV template downloaded. Fill in your rows and upload it back.'
+        : 'Template CSV berhasil diunduh. Isi data transaksi lalu unggah kembali.',
+    );
+  };
   const [fileError, setFileError] = useState<string | null>(null);
   const [headers, setHeaders] = useState<string[]>([]);
   const [rows, setRows] = useState<string[][]>([]);
@@ -261,7 +299,7 @@ export function CsvImportModal({ open, categories, onClose, onSuccess }: CsvImpo
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <FileSpreadsheet className="h-5 w-5 text-emerald-600" />
-            <h2 className="text-lg font-bold text-slate-900">Import Transaksi dari CSV</h2>
+            <h2 className="text-lg font-bold text-slate-900">{t('transactions.importModalTitle')}</h2>
           </div>
           <button
             type="button"
@@ -273,14 +311,29 @@ export function CsvImportModal({ open, categories, onClose, onSuccess }: CsvImpo
         </div>
 
         <div className="mt-4 flex-1 space-y-4 overflow-y-auto">
+          {/* Download Template Banner */}
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200/80 bg-[#E6F7EF]/60 px-4 py-3">
+            <p className="text-xs text-[#132A23]">
+              {t('transactions.templateHint')}
+            </p>
+            <button
+              type="button"
+              onClick={handleDownloadTemplate}
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-white px-3 py-1.5 text-xs font-semibold text-emerald-700 shadow-2xs ring-1 ring-emerald-200 transition hover:bg-emerald-50"
+            >
+              <Download className="h-3.5 w-3.5" />
+              {t('transactions.downloadTemplate')}
+            </button>
+          </div>
+
           {/* File Upload */}
           <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 px-4 py-6 text-center transition hover:border-emerald-400 hover:bg-emerald-50/30">
             <Upload className="h-6 w-6 text-slate-400" />
             <span className="mt-2 text-sm font-semibold text-slate-700">
-              {fileName || 'Pilih file CSV (maks. 2 MB, hingga 200 baris)'}
+              {fileName || t('transactions.dropCsvPrompt')}
             </span>
             <span className="mt-0.5 text-xs text-slate-500">
-              Mendukung pemisah koma (,) maupun titik koma (;) dari Excel / Export FinTrack
+              {t('transactions.dropCsvHint')}
             </span>
             <input
               type="file"
@@ -302,12 +355,12 @@ export function CsvImportModal({ open, categories, onClose, onSuccess }: CsvImpo
             <>
               <div className="grid gap-3 sm:grid-cols-3">
                 {[
-                  { label: 'Kolom Tanggal *', val: colDate, set: setColDate },
-                  { label: 'Kolom Nominal *', val: colAmount, set: setColAmount },
-                  { label: 'Kolom Tipe (opsional)', val: colType, set: setColType },
-                  { label: 'Kolom Deskripsi (opsional)', val: colDesc, set: setColDesc },
-                  { label: 'Kolom Kategori (opsional)', val: colCategory, set: setColCategory },
-                  { label: 'Kolom Metode (opsional)', val: colMethod, set: setColMethod },
+                  { label: `${t('common.date')} *`, val: colDate, set: setColDate },
+                  { label: `${t('common.amount')} *`, val: colAmount, set: setColAmount },
+                  { label: `${t('categories.typeLabel')} (${t('common.optional')})`, val: colType, set: setColType },
+                  { label: `${t('common.note')} (${t('common.optional')})`, val: colDesc, set: setColDesc },
+                  { label: `${t('common.category')} (${t('common.optional')})`, val: colCategory, set: setColCategory },
+                  { label: `${t('transactions.colMethod')} (${t('common.optional')})`, val: colMethod, set: setColMethod },
                 ].map((f) => (
                   <div key={f.label}>
                     <label className="block text-[11px] font-semibold text-slate-700">
@@ -318,10 +371,10 @@ export function CsvImportModal({ open, categories, onClose, onSuccess }: CsvImpo
                       onChange={(e) => f.set(e.target.value)}
                       className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
                     >
-                      <option value="">-- Tidak dipilih --</option>
+                      <option value="">{t('transactions.notSelected')}</option>
                       {headers.map((h, i) => (
                         <option key={i} value={String(i)}>
-                          {h || `Kolom ${i + 1}`}
+                          {h || `#${i + 1}`}
                         </option>
                       ))}
                     </select>
@@ -334,11 +387,11 @@ export function CsvImportModal({ open, categories, onClose, onSuccess }: CsvImpo
                 <div>
                   <div className="mb-2 flex items-center justify-between text-xs">
                     <span className="font-semibold text-slate-700">
-                      Pratinjau ({validRows.length} valid dari {parsedPreview.length} baris)
+                      {t('transactions.previewCount', { valid: validRows.length, total: parsedPreview.length })}
                     </span>
                     {rows.length > MAX_ROWS && (
                       <span className="text-amber-700">
-                        Hanya {MAX_ROWS} baris pertama yang akan diimpor per batch.
+                        Max {MAX_ROWS} rows / batch
                       </span>
                     )}
                   </div>
@@ -347,10 +400,10 @@ export function CsvImportModal({ open, categories, onClose, onSuccess }: CsvImpo
                       <thead className="bg-slate-50 text-[11px] text-slate-500">
                         <tr>
                           <th className="px-3 py-2">Status</th>
-                          <th className="px-3 py-2">Tanggal</th>
-                          <th className="px-3 py-2">Tipe</th>
-                          <th className="px-3 py-2">Nominal</th>
-                          <th className="px-3 py-2">Deskripsi</th>
+                          <th className="px-3 py-2">{t('common.date')}</th>
+                          <th className="px-3 py-2">{t('categories.typeLabel')}</th>
+                          <th className="px-3 py-2">{t('common.amount')}</th>
+                          <th className="px-3 py-2">{t('common.note')}</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100">
@@ -364,7 +417,9 @@ export function CsvImportModal({ open, categories, onClose, onSuccess }: CsvImpo
                               )}
                             </td>
                             <td className="px-3 py-1.5">{p.occurred_at?.slice(0, 10) ?? '-'}</td>
-                            <td className="px-3 py-1.5">{p.transaction_type}</td>
+                            <td className="px-3 py-1.5">
+                              {p.transaction_type === 'income' ? t('common.income') : t('common.expense')}
+                            </td>
                             <td className="px-3 py-1.5 font-medium">{formatIDR(p.amount)}</td>
                             <td className="max-w-[180px] truncate px-3 py-1.5">
                               {p.description ?? '-'}
@@ -386,7 +441,7 @@ export function CsvImportModal({ open, categories, onClose, onSuccess }: CsvImpo
             onClick={onClose}
             className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50"
           >
-            Batal
+            {t('common.cancel')}
           </button>
           <button
             type="button"
@@ -395,8 +450,8 @@ export function CsvImportModal({ open, categories, onClose, onSuccess }: CsvImpo
             className="rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
           >
             {importMutation.isPending
-              ? 'Mengimpor...'
-              : `Import ${validRows.length} Transaksi`}
+              ? t('transactions.importing')
+              : t('transactions.importBtn', { count: validRows.length })}
           </button>
         </div>
       </div>

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { motion, MotionConfig } from 'motion/react';
+import { useTranslation } from 'react-i18next';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import {
   ArrowLeftRight,
@@ -23,31 +24,36 @@ import {
 import { useTheme } from '@/app/providers/ThemeContext';
 import { useAuth } from '@/features/auth/AuthContext';
 import { usePwaInstall } from '@/hooks/usePwaInstall';
+import { setAppLanguage } from '@/i18n';
 import { apiRequest } from '@/lib/api-client';
 import { queryKeys } from '@/lib/query-keys';
 import type { FinancialProfile } from '@/types/api';
 import { NotificationBell } from './NotificationBell';
 
-const primaryNavItems = [
-  { to: '/', label: 'Dashboard', mobileLabel: 'Beranda', icon: LayoutDashboard, end: true },
-  { to: '/transactions', label: 'Transaksi', mobileLabel: 'Transaksi', icon: ArrowLeftRight },
-  { to: '/budget', label: 'Rencana Budget', mobileLabel: 'Budget', icon: PiggyBank },
-  { to: '/savings', label: 'Tabungan', mobileLabel: 'Tabungan', icon: Landmark },
-  { to: '/reports', label: 'Laporan', mobileLabel: 'Laporan', icon: BarChart3 },
-];
-
-const baseSecondaryNavItems = [
-  { to: '/recurring', label: 'Transaksi Rutin', icon: Repeat },
-  { to: '/categories', label: 'Kategori', icon: Tag },
-  { to: '/onboarding', label: 'Profil & Gajian', icon: Settings },
-];
-
 export function AppLayout() {
+  const { t, i18n } = useTranslation();
   const { user, logout } = useAuth();
   const { resolvedTheme, toggleTheme } = useTheme();
   const { canInstall, install } = usePwaInstall();
   const location = useLocation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  const currentLang = i18n.language === 'en' ? 'en' : 'id';
+  const toggleLanguage = () => setAppLanguage(currentLang === 'id' ? 'en' : 'id');
+
+  const primaryNavItems = [
+    { to: '/', label: t('nav.dashboard'), mobileLabel: t('nav.dashboardShort'), icon: LayoutDashboard, end: true },
+    { to: '/transactions', label: t('nav.transactions'), mobileLabel: t('nav.transactions'), icon: ArrowLeftRight },
+    { to: '/budget', label: t('nav.budget'), mobileLabel: t('nav.budgetShort'), icon: PiggyBank },
+    { to: '/savings', label: t('nav.savings'), mobileLabel: t('nav.savings'), icon: Landmark },
+    { to: '/reports', label: t('nav.reports'), mobileLabel: t('nav.reports'), icon: BarChart3 },
+  ];
+
+  const baseSecondaryNavItems = [
+    { to: '/recurring', label: t('nav.recurring'), icon: Repeat },
+    { to: '/categories', label: t('nav.categories'), icon: Tag },
+    { to: '/onboarding', label: t('nav.profile'), icon: Settings },
+  ];
 
   const { data: profileData } = useQuery({
     queryKey: queryKeys.financialProfile,
@@ -58,7 +64,7 @@ export function AppLayout() {
 
   const isDailyWage = profileData?.financial_profile.pay_scheme === 'daily';
   const secondaryNavItems = isDailyWage
-    ? [{ to: '/work-logs', label: 'Hari Kerja & Lembur', icon: Briefcase }, ...baseSecondaryNavItems]
+    ? [{ to: '/work-logs', label: t('nav.workLogs'), icon: Briefcase }, ...baseSecondaryNavItems]
     : baseSecondaryNavItems;
   const allNavItems = [...primaryNavItems, ...secondaryNavItems];
 
@@ -87,15 +93,24 @@ export function AppLayout() {
             </div>
             <div>
               <p className="font-bold leading-tight text-[#132A23]">FinTrack</p>
-              <p className="text-xs text-[#5B736B]">Payday Budgeting</p>
+              <p className="text-xs text-[#5B736B]">{t('nav.tagline')}</p>
             </div>
           </div>
           <div className="flex items-center gap-0.5">
             <button
               type="button"
+              onClick={toggleLanguage}
+              aria-label={t('common.switchLanguage')}
+              title={t('common.switchLanguage')}
+              className="rounded-xl px-2 py-1.5 text-[11px] font-bold uppercase tracking-wide text-[#5B736B] transition hover:bg-[#E6F7EF]/70 hover:text-[#132A23]"
+            >
+              {currentLang.toUpperCase()}
+            </button>
+            <button
+              type="button"
               onClick={toggleTheme}
-              aria-label={resolvedTheme === 'dark' ? 'Aktifkan mode terang' : 'Aktifkan mode gelap'}
-              title={resolvedTheme === 'dark' ? 'Mode Terang' : 'Mode Gelap'}
+              aria-label={resolvedTheme === 'dark' ? t('common.switchToLight') : t('common.switchToDark')}
+              title={resolvedTheme === 'dark' ? t('common.lightMode') : t('common.darkMode')}
               className="rounded-xl p-2 text-[#5B736B] transition hover:bg-[#E6F7EF]/70 hover:text-[#132A23]"
             >
               {resolvedTheme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
@@ -134,7 +149,7 @@ export function AppLayout() {
             className="mt-3 flex w-full shrink-0 items-center justify-center gap-2 rounded-2xl border border-emerald-200 bg-[#E6F7EF] px-3.5 py-2 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-100"
           >
             <Download className="h-3.5 w-3.5" />
-            Install FinTrack
+            {t('nav.installApp')}
           </button>
         )}
 
@@ -149,7 +164,7 @@ export function AppLayout() {
             className="flex w-full items-center gap-2 rounded-2xl px-3 py-2 text-sm font-medium text-[#5B736B] transition hover:bg-rose-50 hover:text-rose-600"
           >
             <LogOut className="h-4 w-4" />
-            Keluar
+            {t('nav.logout')}
           </button>
         </div>
       </aside>
@@ -168,9 +183,18 @@ export function AppLayout() {
           <div className="flex items-center gap-1">
             <button
               type="button"
+              onClick={toggleLanguage}
+              aria-label={t('common.switchLanguage')}
+              title={t('common.switchLanguage')}
+              className="rounded-xl px-2 py-1.5 text-[11px] font-bold uppercase tracking-wide text-[#5B736B] transition hover:bg-[#E6F7EF]/70 hover:text-[#132A23]"
+            >
+              {currentLang.toUpperCase()}
+            </button>
+            <button
+              type="button"
               onClick={toggleTheme}
-              aria-label={resolvedTheme === 'dark' ? 'Aktifkan mode terang' : 'Aktifkan mode gelap'}
-              title={resolvedTheme === 'dark' ? 'Mode Terang' : 'Mode Gelap'}
+              aria-label={resolvedTheme === 'dark' ? t('common.switchToLight') : t('common.switchToDark')}
+              title={resolvedTheme === 'dark' ? t('common.lightMode') : t('common.darkMode')}
               className="rounded-xl p-2 text-[#5B736B] transition hover:bg-[#E6F7EF]/70 hover:text-[#132A23]"
             >
               {resolvedTheme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
@@ -179,11 +203,11 @@ export function AppLayout() {
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
-              aria-label="Buka menu lainnya"
+              aria-label={t('nav.moreMenu')}
               className="inline-flex items-center gap-1.5 rounded-2xl border border-[#DCEBE4] bg-[#F5FBF8] px-3 py-1.5 text-xs font-semibold text-[#132A23] transition hover:bg-[#E6F7EF]"
             >
               <Menu className="h-4 w-4" />
-              Menu
+              {t('nav.menu')}
             </button>
           </div>
         </header>
@@ -211,9 +235,9 @@ export function AppLayout() {
                 </button>
               </div>
 
-              <nav className="flex-1 space-y-1 overflow-y-auto p-4" aria-label="Menu lainnya">
+              <nav className="flex-1 space-y-1 overflow-y-auto p-4" aria-label={t('nav.moreMenu')}>
                 <p className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-[#5B736B]">
-                  Menu Lainnya
+                  {t('nav.moreMenu')}
                 </p>
                 {secondaryNavItems.map((item) => {
                   const Icon = item.icon;
@@ -244,7 +268,7 @@ export function AppLayout() {
                     className="flex w-full items-center justify-center gap-2 rounded-2xl border border-emerald-200 bg-[#E6F7EF] px-4 py-2.5 text-sm font-semibold text-emerald-800 transition hover:bg-emerald-100"
                   >
                     <Download className="h-4 w-4" />
-                    Install FinTrack
+                    {t('nav.installApp')}
                   </button>
                 )}
                 <button
@@ -253,7 +277,7 @@ export function AppLayout() {
                   className="flex w-full items-center justify-center gap-2 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-sm font-semibold text-rose-700 transition hover:bg-rose-100"
                 >
                   <LogOut className="h-4 w-4" />
-                  Keluar dari Akun
+                  {t('nav.logoutFull')}
                 </button>
               </div>
             </div>
