@@ -1,6 +1,7 @@
 package config
 
 import (
+	"bufio"
 	"fmt"
 	"os"
 	"strings"
@@ -16,9 +17,14 @@ type Config struct {
 	AuthAccessTokenTTL time.Duration
 	AuthRefreshTTL     time.Duration
 	CORSAllowedOrigins []string
+	GeminiAPIKey       string
+	GeminiModel        string
 }
 
 func Load() (Config, error) {
+	// Load local .env files if present (never overwrites existing OS/Render env vars).
+	loadDotEnvIfPresent(".env", "backend/.env", "../.env")
+
 	accessTTL, err := parseDurationEnv("AUTH_ACCESS_TOKEN_TTL", 15*time.Minute)
 	if err != nil {
 		return Config{}, err
@@ -49,6 +55,8 @@ func Load() (Config, error) {
 		AuthAccessTokenTTL: accessTTL,
 		AuthRefreshTTL:     refreshTTL,
 		CORSAllowedOrigins: origins,
+		GeminiAPIKey:       getEnv("GEMINI_API_KEY", ""),
+		GeminiModel:        getEnv("GEMINI_MODEL", "gemini-3.5-flash-lite"),
 	}
 
 	// Production security guard: refuse to boot with weak or default JWT secret.
@@ -78,4 +86,34 @@ func parseDurationEnv(key string, fallback time.Duration) (time.Duration, error)
 		return 0, fmt.Errorf("invalid duration for %s: %w", key, err)
 	}
 	return d, nil
+}
+
+func loadDotEnvIfPresent(paths ...string) {
+	for _, p := range paths {
+		f, err := os.Open(p)
+		if err != nil {
+			continue
+		}
+		scanner := bufio.NewScanner(f)
+		for scanner.Scan() {
+			line := strings.TrimSpace(scanner.Text())
+			if line == "" || strings.HasPrefix(line, "#") {
+				continue
+			}
+			line = strings.TrimPrefix(line, "export ")
+			idx := strings.IndexByte(line, '=')
+			if idx <= 0 {
+				continue
+			}
+			key := strings.TrimSpace(line[:idx])
+			val := strings.TrimSpace(line[idx+1:])
+			if len(val) >= 2 && ((val[0] == '"' && val[len(val)-1] == '"') || (val[0] == '\'' && val[len(val)-1] == '\'')) {
+				val = val[1 : len(val)-1]
+			}
+			if key != "" && os.Getenv(key) == "" {
+				_ = os.Setenv(key, val)
+			}
+		}
+		_ = f.Close()
+	}
 }

@@ -23,14 +23,35 @@ type Repository interface {
 	BatchCreate(ctx context.Context, items []infrastructure.CreateParams) (infrastructure.BatchImportCounts, error)
 	RecordAuditLog(ctx context.Context, userID, txID uuid.UUID, action string, beforeTx domain.Transaction, afterTx *domain.Transaction) error
 	ListAuditLogs(ctx context.Context, userID uuid.UUID, limit int) ([]infrastructure.AuditLogEntry, error)
+	ListActiveCategoriesForScan(ctx context.Context, userID uuid.UUID) ([]infrastructure.ActiveCategoryOption, error)
+}
+
+type ReceiptScanner interface {
+	Scan(ctx context.Context, imageBase64, mimeType string, categories []infrastructure.ActiveCategoryOption) (infrastructure.ScannedReceipt, error)
 }
 
 type Service struct {
-	repo Repository
+	repo    Repository
+	scanner ReceiptScanner
 }
 
-func NewService(repo Repository) *Service {
-	return &Service{repo: repo}
+func NewService(repo Repository, scanner ...ReceiptScanner) *Service {
+	var sc ReceiptScanner
+	if len(scanner) > 0 {
+		sc = scanner[0]
+	}
+	return &Service{repo: repo, scanner: sc}
+}
+
+func (s *Service) ScanReceipt(ctx context.Context, userID uuid.UUID, imageBase64, mimeType string) (infrastructure.ScannedReceipt, error) {
+	if s.scanner == nil {
+		return infrastructure.ScannedReceipt{}, infrastructure.ErrScannerNotConfigured
+	}
+	cats, err := s.repo.ListActiveCategoriesForScan(ctx, userID)
+	if err != nil {
+		return infrastructure.ScannedReceipt{}, err
+	}
+	return s.scanner.Scan(ctx, imageBase64, mimeType, cats)
 }
 
 type CreateInput struct {

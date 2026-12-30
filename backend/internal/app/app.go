@@ -93,7 +93,8 @@ func NewWithPool(cfg config.Config, log *slog.Logger, pool *pgxpool.Pool) *App {
 
 	// Transaction module
 	txRepo := txInfra.NewRepository(pool)
-	txSvc := txApp.NewService(txRepo)
+	receiptScanner := txInfra.NewReceiptScanner(cfg.GeminiAPIKey, cfg.GeminiModel)
+	txSvc := txApp.NewService(txRepo, receiptScanner)
 	txHandler := txHTTP.NewHandler(txSvc)
 
 	// Budget & Payday module

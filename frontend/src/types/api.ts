@@ -125,6 +125,19 @@ export interface TransactionListResult {
   total_pages: number;
 }
 
+export interface ScannedReceipt {
+  transaction_type: CategoryType;
+  amount: number;
+  admin_fee: number;
+  occurred_date?: string;
+  payment_method?: PaymentMethod;
+  description: string;
+  category_id?: string | null;
+  category_name?: string | null;
+  suggested_category_name?: string;
+  confidence: 'high' | 'medium' | 'low';
+}
+
 export interface BudgetPeriod {
   id: string;
   user_id: string;

@@ -93,6 +93,7 @@ func (a *App) newRouter() http.Handler {
 				tx.Get("/", a.transactionHandler.List)
 				tx.Post("/", a.transactionHandler.Create)
 				tx.With(importRateLimiter.Middleware).Post("/import", a.transactionHandler.BatchImport)
+				tx.With(importRateLimiter.Middleware).Post("/scan-receipt", a.transactionHandler.ScanReceipt)
 				tx.Get("/audit-logs", a.transactionHandler.ListAuditLogs)
 				tx.Get("/{id}", a.transactionHandler.GetByID)
 				tx.Patch("/{id}", a.transactionHandler.Update)
