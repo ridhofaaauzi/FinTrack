@@ -51,6 +51,7 @@ export const id = {
     recurring: 'Transaksi Rutin',
     categories: 'Kategori',
     profile: 'Profil & Gajian',
+    guide: 'Panduan',
     moreMenu: 'Menu Lainnya',
     menu: 'Menu',
     installApp: 'Install FinTrack',

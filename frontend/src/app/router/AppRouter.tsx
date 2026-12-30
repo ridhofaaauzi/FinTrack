@@ -33,6 +33,9 @@ const OnboardingPage = lazy(() =>
 const WorkLogsPage = lazy(() =>
   import('@/features/worklogs/WorkLogsPage').then((m) => ({ default: m.WorkLogsPage })),
 );
+const GuidePage = lazy(() =>
+  import('@/features/guide/GuidePage').then((m) => ({ default: m.GuidePage })),
+);
 
 function RouteFallback() {
   return <RouteProgressBar />;
@@ -70,6 +73,7 @@ export function AppRouter() {
             <Route path="/reports" element={<ReportsPage />} />
             <Route path="/work-logs" element={<WorkLogsPage />} />
             <Route path="/onboarding" element={<OnboardingPage />} />
+            <Route path="/guide" element={<GuidePage />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

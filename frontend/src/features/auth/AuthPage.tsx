@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
+import NumberFlow from '@number-flow/react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   ArrowRight,
@@ -23,6 +24,7 @@ import {
 } from 'lucide-react';
 import { useTheme } from '@/app/providers/ThemeContext';
 import { ColdStartNotice } from '@/components/feedback/PageSkeleton';
+import { AnimatedIDR } from '@/components/ui/AnimatedIDR';
 import { PasswordInput, PasswordStrengthMeter } from '@/components/ui/PasswordInput';
 import { useAuth } from '@/features/auth/AuthContext';
 import { setAppLanguage } from '@/i18n';
@@ -71,6 +73,12 @@ const inputBaseClass =
 const passwordInputClass =
   'w-full rounded-xl border border-slate-300 py-2.5 pl-10 text-sm placeholder:text-slate-400 transition focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20';
 
+const PREVIEW_SCENARIOS = [
+  { limit: 165000, daysLeft: 12, progress: 74 },
+  { limit: 215000, daysLeft: 18, progress: 88 },
+  { limit: 128500, daysLeft: 6, progress: 56 },
+];
+
 export function AuthPage() {
   const { t, i18n } = useTranslation();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -82,11 +90,21 @@ export function AuthPage() {
         : 'login';
 
   const [mode, setMode] = useState<'login' | 'register' | 'forgot' | 'reset'>(initialMode);
+  const [previewIdx, setPreviewIdx] = useState(0);
   const [serverError, setServerError] = useState<string | null>(null);
   const [infoMessage, setInfoMessage] = useState<string | null>(null);
   const { login, register: registerUser } = useAuth();
   const { resolvedTheme, toggleTheme } = useTheme();
   const currentLang = i18n.language === 'en' ? 'en' : 'id';
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setPreviewIdx((prev) => (prev + 1) % PREVIEW_SCENARIOS.length);
+    }, 3800);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  const preview = PREVIEW_SCENARIOS[previewIdx];
 
   const loginForm = useForm<LoginForm>({ resolver: zodResolver(loginSchema) });
   const registerForm = useForm<RegisterForm>({ resolver: zodResolver(registerSchema) });
@@ -223,12 +241,21 @@ export function AuthPage() {
             </p>
           </div>
 
-          {/* Mini Dashboard Preview Card */}
+          {/* Mini Dashboard Preview Card (interactive & animated with NumberFlow) */}
           <motion.div
             initial={{ opacity: 0, y: 14 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-            className="rounded-3xl border border-white/15 bg-white/10 p-5 shadow-2xl shadow-black/20 backdrop-blur-md"
+            onClick={() => setPreviewIdx((prev) => (prev + 1) % PREVIEW_SCENARIOS.length)}
+            role="button"
+            tabIndex={0}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                setPreviewIdx((prev) => (prev + 1) % PREVIEW_SCENARIOS.length);
+              }
+            }}
+            className="cursor-pointer select-none rounded-3xl border border-white/15 bg-white/10 p-5 shadow-2xl shadow-black/20 backdrop-blur-md transition hover:border-white/25 hover:bg-white/[0.13]"
           >
             <div className="flex items-center justify-between gap-2">
               <span className="text-[11px] font-semibold uppercase tracking-wider text-emerald-200">
@@ -240,14 +267,24 @@ export function AuthPage() {
               </span>
             </div>
             <div className="mt-2.5 flex items-baseline gap-1.5">
-              <span className="text-3xl font-extrabold tracking-tight text-white">Rp 165.000</span>
+              <span className="text-3xl font-extrabold tracking-tight text-white tabular-nums">
+                <AnimatedIDR value={preview.limit} />
+              </span>
               <span className="text-xs font-medium text-emerald-200/80">{t('common.perDay')}</span>
             </div>
             <div className="mt-4 h-2 w-full overflow-hidden rounded-full bg-white/15">
-              <div className="h-full w-3/4 rounded-full bg-gradient-to-r from-emerald-300 to-teal-300" />
+              <motion.div
+                className="h-full rounded-full bg-gradient-to-r from-emerald-300 to-teal-300"
+                initial={{ width: '0%' }}
+                animate={{ width: `${preview.progress}%` }}
+                transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
+              />
             </div>
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-emerald-100/80">
-              <span>{t('auth.previewDaysLeft')}</span>
+              <span className="inline-flex items-center gap-1 tabular-nums">
+                <NumberFlow value={preview.daysLeft} />{' '}
+                {currentLang === 'en' ? 'days until payday' : 'hari menuju gajian'}
+              </span>
               <span className="font-medium text-emerald-200">{t('auth.previewSaved')}</span>
             </div>
           </motion.div>

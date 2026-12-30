@@ -4,6 +4,7 @@ Personal finance management web application focused on **payday-oriented budgeti
 
 ## Documentation
 
+- [GUIDEBOOK.md](docs/GUIDEBOOK.md) — **Panduan Pengguna Lengkap & Developer Deployment Guidebook**
 - [01-FinTrack-PRD.md](docs/01-FinTrack-PRD.md) — Product Requirements Document
 - [02-FinTrack-System-Design-Document.md](docs/02-FinTrack-System-Design-Document.md) — System Design Document (Modular Monolith)
 - [03-FinTrack-ERD.md](docs/03-FinTrack-ERD.md) — Entity Relationship Diagram & PostgreSQL Schema

@@ -51,6 +51,7 @@ export const en = {
     recurring: 'Recurring',
     categories: 'Categories',
     profile: 'Profile & Payday',
+    guide: 'Guidebook',
     moreMenu: 'More Menu',
     menu: 'Menu',
     installApp: 'Install FinTrack',
