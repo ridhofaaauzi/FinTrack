@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { Download, Printer } from 'lucide-react';
+import { ArrowDownLeft, ArrowUpRight, Download, Printer, Receipt, Scale } from 'lucide-react';
 import { CashFlowBarChart, CategoryDonutChart } from '@/components/charts/FinanceCharts';
 import { ReportsSkeleton } from '@/components/feedback/PageSkeleton';
 import { useToast } from '@/components/feedback/ToastContext';
@@ -242,9 +242,9 @@ export function ReportsPage() {
         },
       ).toFile(`fintrack-laporan-${summary.report_mode}-${summary.start_date}_${summary.end_date}.xlsx`);
 
-      toast.success('Laporan Excel (.xlsx) berwarna berhasil diunduh.');
+      toast.success(t('feedback.reportExcelSuccess'));
     } catch {
-      toast.error('Gagal membuat file Excel. Coba lagi.');
+      toast.error(t('feedback.reportExcelFailed'));
     } finally {
       setExportingExcel(false);
     }
@@ -403,9 +403,9 @@ export function ReportsPage() {
       });
 
       doc.save(`fintrack-laporan-${summary.report_mode}-${summary.start_date}_${summary.end_date}.pdf`);
-      toast.success('Laporan PDF berhasil diunduh.');
+      toast.success(t('feedback.reportPdfSuccess'));
     } catch {
-      toast.error('Gagal membuat file PDF. Coba lagi.');
+      toast.error(t('feedback.reportPdfFailed'));
     } finally {
       setExportingPDF(false);
     }
@@ -491,37 +491,81 @@ export function ReportsPage() {
             <span className="rounded-full bg-[#E6F7EF] px-2.5 py-0.5 font-semibold text-emerald-800">
               {summary.report_mode === 'payday_period' ? t('reports.paydayMode') : t('reports.calendarMode')}
             </span>
-            <span>• {summary.start_date} s/d {summary.end_date}</span>
+            <span>
+              • {summary.start_date} {t('reports.dateRangeSep')} {summary.end_date}
+            </span>
           </div>
 
           <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
             <div className="min-w-0 rounded-3xl border border-[#DCEBE4]/80 bg-white p-4 shadow-xs sm:p-5">
-              <p className="text-[11px] font-medium text-[#5B736B] sm:text-xs">{t('reports.totalIncome')}</p>
-              <p className="mt-1 truncate text-base font-extrabold text-emerald-700 sm:text-xl">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-[11px] font-medium text-[#5B736B] sm:text-xs">{t('reports.totalIncome')}</p>
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
+                  <ArrowDownLeft className="h-3.5 w-3.5" />
+                </span>
+              </div>
+              <p className="mt-2 truncate text-base font-extrabold text-emerald-700 sm:text-xl">
                 <AnimatedIDR value={summary.total_income} />
               </p>
             </div>
+
             <div className="min-w-0 rounded-3xl border border-[#DCEBE4]/80 bg-white p-4 shadow-xs sm:p-5">
-              <p className="text-[11px] font-medium text-[#5B736B] sm:text-xs">{t('reports.totalExpenses')}</p>
-              <p className="mt-1 truncate text-base font-extrabold text-rose-700 sm:text-xl">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-[11px] font-medium text-[#5B736B] sm:text-xs">{t('reports.totalExpenses')}</p>
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-rose-50 text-rose-600">
+                  <ArrowUpRight className="h-3.5 w-3.5" />
+                </span>
+              </div>
+              <p className="mt-2 truncate text-base font-extrabold text-rose-700 sm:text-xl">
                 <AnimatedIDR value={summary.total_expenses} />
               </p>
             </div>
+
             <div className="min-w-0 rounded-3xl border border-[#DCEBE4]/80 bg-white p-4 shadow-xs sm:p-5">
-              <p className="text-[11px] font-medium text-[#5B736B] sm:text-xs">{t('reports.variableExpenses')}</p>
-              <p className="mt-1 truncate text-base font-extrabold text-[#132A23] sm:text-xl">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-[11px] font-medium text-[#5B736B] sm:text-xs">{t('reports.variableExpenses')}</p>
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-600">
+                  <Receipt className="h-3.5 w-3.5" />
+                </span>
+              </div>
+              <p className="mt-2 truncate text-base font-extrabold text-[#132A23] sm:text-xl">
                 <AnimatedIDR value={summary.variable_expenses} />
               </p>
             </div>
-            <div className="min-w-0 rounded-3xl border border-[#DCEBE4]/80 bg-white p-4 shadow-xs sm:p-5">
-              <p className="text-[11px] font-medium text-[#5B736B] sm:text-xs">{t('reports.netCashFlow')}</p>
+
+            <div
+              className={`min-w-0 rounded-3xl border p-4 shadow-xs sm:p-5 ${
+                summary.net_cash_flow >= 0
+                  ? 'border-emerald-200/90 bg-emerald-50/40'
+                  : 'border-rose-200/90 bg-rose-50/40'
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-[11px] font-medium text-[#5B736B] sm:text-xs">{t('reports.netCashFlow')}</p>
+                <span
+                  className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-xl ${
+                    summary.net_cash_flow >= 0
+                      ? 'bg-emerald-100 text-emerald-700'
+                      : 'bg-rose-100 text-rose-700'
+                  }`}
+                >
+                  <Scale className="h-3.5 w-3.5" />
+                </span>
+              </div>
               <p
-                className={`mt-1 truncate text-base font-extrabold sm:text-xl ${
+                className={`mt-2 truncate text-base font-extrabold sm:text-xl ${
                   summary.net_cash_flow >= 0 ? 'text-emerald-700' : 'text-rose-700'
                 }`}
               >
                 <AnimatedIDR value={summary.net_cash_flow} />
               </p>
+              {summary.total_income > 0 && (
+                <p className="mt-1 text-[11px] font-medium text-[#5B736B]">
+                  {t('reports.savingsRate', {
+                    pct: Math.round((summary.net_cash_flow / summary.total_income) * 100),
+                  })}
+                </p>
+              )}
             </div>
           </div>
 

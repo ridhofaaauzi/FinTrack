@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { motion } from 'motion/react';
 import {
   Archive,
   ArrowDownLeft,
@@ -163,16 +164,16 @@ export function SavingsPage() {
       setCreateTarget('');
       setCreateTargetDate('');
       invalidateSavings();
-      toast.success('Target tabungan baru berhasil dibuat.');
+      toast.success(t('feedback.savingsCreated'));
     },
     onError: (err) => {
-      toast.error(err instanceof ApiError ? err.message : 'Gagal membuat target tabungan.');
+      toast.error(err instanceof ApiError ? err.message : t('feedback.savingsCreateFailed'));
     },
   });
 
   const contribMutation = useMutation({
     mutationFn: () => {
-      if (!contribGoal) throw new Error('Goal tidak dipilih');
+      if (!contribGoal) throw new Error('Goal not selected');
       return apiRequest<{ contribution: SavingsContribution; goal: SavingsGoal }>(
         `/savings-goals/${contribGoal.id}/contributions`,
         {
@@ -192,17 +193,17 @@ export function SavingsPage() {
       setContribNote('');
       invalidateSavings();
       if (res.goal.status === 'completed' && contribType === 'deposit') {
-        toast.success(`Setoran dicatat! Selamat, target "${res.goal.name}" sudah tercapai.`);
+        toast.success(t('feedback.savingsGoalCompleted', { name: res.goal.name }));
       } else {
         toast.success(
           contribType === 'deposit'
-            ? 'Setoran tabungan berhasil dicatat.'
-            : 'Pencairan tabungan berhasil dicatat.',
+            ? t('feedback.savingsDepositRecorded')
+            : t('feedback.savingsWithdrawRecorded'),
         );
       }
     },
     onError: (err) => {
-      toast.error(err instanceof ApiError ? err.message : 'Gagal mencatat kontribusi.');
+      toast.error(err instanceof ApiError ? err.message : t('feedback.savingsContribFailed'));
     },
   });
 
@@ -219,7 +220,7 @@ export function SavingsPage() {
       toast.success(successMsg);
     },
     onError: (err) => {
-      toast.error(err instanceof ApiError ? err.message : 'Gagal memperbarui target tabungan.');
+      toast.error(err instanceof ApiError ? err.message : t('feedback.savingsUpdateFailed'));
     },
   });
 
@@ -232,10 +233,10 @@ export function SavingsPage() {
     onSuccess: () => {
       setDeletingContrib(null);
       invalidateSavings();
-      toast.success('Riwayat kontribusi berhasil dihapus.');
+      toast.success(t('feedback.savingsContribDeleted'));
     },
     onError: (err) => {
-      toast.error(err instanceof ApiError ? err.message : 'Gagal menghapus riwayat kontribusi.');
+      toast.error(err instanceof ApiError ? err.message : t('feedback.savingsContribDeleteFailed'));
     },
   });
 
@@ -298,7 +299,7 @@ export function SavingsPage() {
       {/* Overview Summary Cards */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <div className="rounded-3xl border border-[#DCEBE4]/80 bg-white p-5 shadow-xs">
-          <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
+          <p className="text-xs font-medium text-slate-500">
             {t('savings.totalCollected')}
           </p>
           <p className="mt-2 text-2xl font-bold text-emerald-700">
@@ -310,7 +311,7 @@ export function SavingsPage() {
         </div>
 
         <div className="rounded-3xl border border-[#DCEBE4]/80 bg-white p-5 shadow-xs">
-          <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
+          <p className="text-xs font-medium text-slate-500">
             {t('savings.totalTarget')}
           </p>
           <p className="mt-2 text-2xl font-bold text-slate-900">
@@ -318,17 +319,19 @@ export function SavingsPage() {
           </p>
           <div className="mt-2 flex items-center gap-2">
             <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-100">
-              <div
-                className="h-full rounded-full bg-emerald-600 transition-all"
-                style={{ width: `${overallPercent}%` }}
+              <motion.div
+                initial={{ width: 0 }}
+                animate={{ width: `${Math.min(100, overallPercent)}%` }}
+                transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
+                className="h-full rounded-full bg-emerald-600"
               />
             </div>
             <span className="text-xs font-semibold text-slate-700">{overallPercent}%</span>
           </div>
         </div>
 
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:col-span-2 lg:col-span-1">
-          <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
+        <div className="rounded-3xl border border-[#DCEBE4]/80 bg-white p-5 shadow-xs sm:col-span-2 lg:col-span-1">
+          <p className="text-xs font-medium text-slate-500">
             {t('savings.instrumentSpread')}
           </p>
           {overview && overview.summary_by_instrument.length > 0 ? (
@@ -453,11 +456,13 @@ export function SavingsPage() {
                       </span>
                     </div>
                     <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
-                      <div
-                        className={`h-full rounded-full transition-all duration-500 ${
+                      <motion.div
+                        initial={{ width: 0 }}
+                        animate={{ width: `${Math.min(100, goal.progress_percent)}%` }}
+                        transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
+                        className={`h-full rounded-full ${
                           isCompleted ? 'bg-emerald-500' : 'bg-emerald-600'
                         }`}
-                        style={{ width: `${goal.progress_percent}%` }}
                       />
                     </div>
                   </div>
@@ -1026,9 +1031,9 @@ export function SavingsPage() {
       {/* Archive Goal Confirmation */}
       <ConfirmDialog
         open={Boolean(archivingGoal)}
-        title="Arsipkan Target Tabungan?"
-        description={`Target "${archivingGoal?.name ?? ''}" akan dipindahkan ke arsip. Data riwayat tetap tersimpan dan bisa diaktifkan kembali kapan saja.`}
-        confirmLabel="Arsipkan"
+        title={t('feedback.savingsArchiveTitle')}
+        description={t('feedback.savingsArchiveDesc', { name: archivingGoal?.name ?? '' })}
+        confirmLabel={t('categories.archiveBtn')}
         isLoading={updateMutation.isPending}
         onCancel={() => setArchivingGoal(null)}
         onConfirm={() => {
@@ -1036,7 +1041,7 @@ export function SavingsPage() {
           updateMutation.mutate({
             goalId: archivingGoal.id,
             body: { status: 'archived' },
-            successMsg: 'Target tabungan berhasil diarsipkan.',
+            successMsg: t('feedback.savingsArchived'),
           });
         }}
       />
@@ -1044,9 +1049,16 @@ export function SavingsPage() {
       {/* Delete Contribution Confirmation */}
       <ConfirmDialog
         open={Boolean(deletingContrib)}
-        title="Hapus Riwayat Kontribusi?"
-        description={`Catat ${deletingContrib?.contrib.contribution_type === 'deposit' ? 'setoran' : 'pencairan'} sebesar ${formatIDR(deletingContrib?.contrib.amount ?? 0)} pada ${deletingContrib?.contrib.contribution_date ?? ''} akan dihapus dan saldo target dihitung ulang.`}
-        confirmLabel="Hapus"
+        title={t('feedback.savingsDeleteContribTitle')}
+        description={t('feedback.savingsDeleteContribDesc', {
+          type:
+            deletingContrib?.contrib.contribution_type === 'deposit'
+              ? t('feedback.savingsDepositWord')
+              : t('feedback.savingsWithdrawWord'),
+          amount: formatIDR(deletingContrib?.contrib.amount ?? 0),
+          date: deletingContrib?.contrib.contribution_date ?? '',
+        })}
+        confirmLabel={t('common.delete')}
         isLoading={deleteContribMutation.isPending}
         onCancel={() => setDeletingContrib(null)}
         onConfirm={() => {

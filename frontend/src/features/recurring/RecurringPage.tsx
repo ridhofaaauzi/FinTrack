@@ -148,13 +148,11 @@ export function RecurringPage() {
       setModalOpen(false);
       invalidateAll();
       toast.success(
-        editingTpl
-          ? 'Template transaksi rutin berhasil diperbarui.'
-          : 'Template transaksi rutin baru berhasil dibuat.',
+        editingTpl ? t('feedback.recurringUpdated') : t('feedback.recurringCreated'),
       );
     },
     onError: (err) => {
-      toast.error(err instanceof ApiError ? err.message : 'Gagal menyimpan template.');
+      toast.error(err instanceof ApiError ? err.message : t('feedback.recurringSaveFailed'));
     },
   });
 
@@ -166,10 +164,10 @@ export function RecurringPage() {
       }),
     onSuccess: (_, tpl) => {
       invalidateAll();
-      toast.success(tpl.is_active ? 'Template dijeda.' : 'Template diaktifkan kembali.');
+      toast.success(tpl.is_active ? t('feedback.recurringPaused') : t('feedback.recurringResumed'));
     },
     onError: (err) => {
-      toast.error(err instanceof ApiError ? err.message : 'Gagal mengubah status template.');
+      toast.error(err instanceof ApiError ? err.message : t('feedback.recurringToggleFailed'));
     },
   });
 
@@ -181,15 +179,18 @@ export function RecurringPage() {
     onSuccess: (res) => {
       invalidateAll();
       if (res.already_exists) {
-        toast.info(`Transaksi untuk jadwal ${res.scheduled_date} sudah tercatat sebelumnya. Jadwal dimajukan.`);
+        toast.info(t('feedback.recurringAlreadyLogged', { date: res.scheduled_date }));
       } else {
         toast.success(
-          `Transaksi "${res.template.description}" (${res.scheduled_date}) berhasil dicatat!`,
+          t('feedback.recurringRecorded', {
+            name: res.template.description,
+            date: res.scheduled_date,
+          }),
         );
       }
     },
     onError: (err) => {
-      toast.error(err instanceof ApiError ? err.message : 'Gagal mencatat transaksi rutin.');
+      toast.error(err instanceof ApiError ? err.message : t('feedback.recurringRecordFailed'));
     },
   });
 
@@ -199,13 +200,13 @@ export function RecurringPage() {
     onSuccess: (res) => {
       invalidateAll();
       if (res.processed_count === 0) {
-        toast.info('Tidak ada transaksi rutin yang jatuh tempo hari ini.');
+        toast.info(t('feedback.recurringNoneDue'));
       } else {
-        toast.success(`${res.processed_count} transaksi rutin jatuh tempo berhasil diproses!`);
+        toast.success(t('feedback.recurringProcessedDue', { count: res.processed_count }));
       }
     },
     onError: (err) => {
-      toast.error(err instanceof ApiError ? err.message : 'Gagal memproses transaksi jatuh tempo.');
+      toast.error(err instanceof ApiError ? err.message : t('feedback.recurringProcessFailed'));
     },
   });
 
@@ -215,10 +216,10 @@ export function RecurringPage() {
     onSuccess: () => {
       setDeletingTpl(null);
       invalidateAll();
-      toast.success('Template transaksi rutin berhasil dihapus.');
+      toast.success(t('feedback.recurringDeleted'));
     },
     onError: (err) => {
-      toast.error(err instanceof ApiError ? err.message : 'Gagal menghapus template.');
+      toast.error(err instanceof ApiError ? err.message : t('feedback.recurringDeleteFailed'));
     },
   });
 
@@ -597,7 +598,7 @@ export function RecurringPage() {
                   disabled={saveMutation.isPending}
                   className="rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
                 >
-                  {saveMutation.isPending ? 'Menyimpan...' : 'Simpan Template'}
+                  {saveMutation.isPending ? t('common.saving') : t('feedback.recurringSaveBtn')}
                 </button>
               </div>
             </form>
@@ -608,9 +609,9 @@ export function RecurringPage() {
       {/* Delete Confirmation */}
       <ConfirmDialog
         open={Boolean(deletingTpl)}
-        title="Hapus Template Rutin?"
-        description={`Template "${deletingTpl?.description ?? ''}" akan dihapus. Transaksi yang sudah pernah tercatat sebelumnya tetap aman di riwayat transaksi.`}
-        confirmLabel="Hapus"
+        title={t('feedback.recurringDeleteTitle')}
+        description={t('feedback.recurringDeleteDesc', { name: deletingTpl?.description ?? '' })}
+        confirmLabel={t('common.delete')}
         isLoading={deleteMutation.isPending}
         onCancel={() => setDeletingTpl(null)}
         onConfirm={() => {

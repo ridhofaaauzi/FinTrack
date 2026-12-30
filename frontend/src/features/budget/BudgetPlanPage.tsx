@@ -139,11 +139,26 @@ export function BudgetPlanPage() {
   }
 
   const incomeVal = Math.max(0, Math.floor(Number(plannedIncome || '0')));
-  const protectedTotal = rows.reduce((sum, r) => sum + Math.max(0, Math.floor(Number(r.amount || '0'))), 0);
+  const fixedTotal = rows
+    .filter((r) => r.allocation_type === 'fixed')
+    .reduce((sum, r) => sum + Math.max(0, Math.floor(Number(r.amount || '0'))), 0);
+  const savingsTotal = rows
+    .filter((r) => r.allocation_type === 'savings')
+    .reduce((sum, r) => sum + Math.max(0, Math.floor(Number(r.amount || '0'))), 0);
+  const otherTotal = rows
+    .filter((r) => r.allocation_type === 'other')
+    .reduce((sum, r) => sum + Math.max(0, Math.floor(Number(r.amount || '0'))), 0);
+  const protectedTotal = fixedTotal + savingsTotal + otherTotal;
   const exceeds = protectedTotal > incomeVal;
   const previewVariable = Math.max(0, incomeVal - protectedTotal);
   const remainingDays = data?.metrics.remaining_days ?? 1;
   const previewDaily = remainingDays > 0 ? Math.floor(previewVariable / remainingDays) : 0;
+
+  const barDenom = Math.max(incomeVal, protectedTotal, 1);
+  const fixedPct = Math.round((fixedTotal / barDenom) * 100);
+  const savingsPct = Math.round((savingsTotal / barDenom) * 100);
+  const otherPct = Math.round((otherTotal / barDenom) * 100);
+  const variablePct = Math.max(0, 100 - fixedPct - savingsPct - otherPct);
 
   return (
     <div className="space-y-6">
@@ -264,7 +279,10 @@ export function BudgetPlanPage() {
 
           <div className="mt-3 space-y-2.5">
             {rows.map((row, idx) => (
-              <div key={idx} className="grid grid-cols-12 gap-2">
+              <div
+                key={idx}
+                className="grid grid-cols-12 gap-2 rounded-2xl border border-slate-100 bg-slate-50/60 p-2.5 sm:border-0 sm:bg-transparent sm:p-0"
+              >
                 <select
                   aria-label="Allocation type"
                   value={row.allocation_type}
@@ -273,7 +291,7 @@ export function BudgetPlanPage() {
                     next[idx] = { ...row, allocation_type: e.target.value as AllocationType };
                     setRows(next);
                   }}
-                  className="col-span-4 rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-xs sm:col-span-3"
+                  className="col-span-5 rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-xs sm:col-span-3"
                 >
                   <option value="fixed">{t('budget.allocationFixed')}</option>
                   <option value="savings">{t('budget.allocationSavings')}</option>
@@ -289,9 +307,9 @@ export function BudgetPlanPage() {
                     next[idx] = { ...row, name: e.target.value };
                     setRows(next);
                   }}
-                  className="col-span-4 rounded-xl border border-slate-300 px-3 py-2 text-xs sm:col-span-5"
+                  className="col-span-7 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs sm:col-span-5"
                 />
-                <div className="col-span-3">
+                <div className="col-span-10 sm:col-span-3">
                   <CurrencyInput
                     aria-label="Allocation amount"
                     value={row.amount}
@@ -300,14 +318,14 @@ export function BudgetPlanPage() {
                       next[idx] = { ...row, amount: val };
                       setRows(next);
                     }}
-                    className="w-full rounded-xl border border-slate-300 pr-2.5 py-2 text-xs"
+                    className="w-full rounded-xl border border-slate-300 bg-white pr-2.5 py-2 text-xs"
                   />
                 </div>
                 <button
                   type="button"
                   aria-label={t('common.delete')}
                   onClick={() => setRows(rows.filter((_, i) => i !== idx))}
-                  className="col-span-1 flex items-center justify-center rounded-xl text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                  className="col-span-2 flex items-center justify-center rounded-xl text-slate-400 hover:bg-rose-50 hover:text-rose-600 sm:col-span-1"
                 >
                   <Trash2 className="h-4 w-4" />
                 </button>
@@ -317,13 +335,78 @@ export function BudgetPlanPage() {
         </div>
 
         {/* Live Preview Summary */}
-        <div className={`rounded-xl border p-4 ${exceeds ? 'border-rose-200 bg-rose-50' : 'border-emerald-200 bg-emerald-50/70'}`}>
+        <div className={`rounded-2xl border p-4 sm:p-5 ${exceeds ? 'border-rose-200 bg-rose-50' : 'border-emerald-200 bg-emerald-50/70'}`}>
           {exceeds && (
             <div className="mb-3 flex items-center gap-2 text-xs font-semibold text-rose-700">
               <AlertTriangle className="h-4 w-4 shrink-0" />
               {t('budget.totalProtected')} ({formatIDR(protectedTotal)}) &gt; {formatIDR(incomeVal)}
             </div>
           )}
+
+          {/* Stacked Allocation Bar */}
+          {incomeVal > 0 && (
+            <div className="mb-4">
+              <div className="flex items-center justify-between text-xs font-medium text-slate-600">
+                <span>{t('budget.allocationBreakdown')}</span>
+                <span className="font-semibold text-[#132A23]">
+                  {Math.min(100, Math.round((protectedTotal / incomeVal) * 100))}% / {variablePct}%
+                </span>
+              </div>
+              <div className="mt-2 flex h-2.5 w-full overflow-hidden rounded-full bg-white/80 ring-1 ring-slate-200/70">
+                {fixedPct > 0 && (
+                  <div
+                    className="h-full bg-amber-500 transition-all duration-500"
+                    style={{ width: `${fixedPct}%` }}
+                  />
+                )}
+                {savingsPct > 0 && (
+                  <div
+                    className="h-full bg-sky-500 transition-all duration-500"
+                    style={{ width: `${savingsPct}%` }}
+                  />
+                )}
+                {otherPct > 0 && (
+                  <div
+                    className="h-full bg-violet-500 transition-all duration-500"
+                    style={{ width: `${otherPct}%` }}
+                  />
+                )}
+                {variablePct > 0 && !exceeds && (
+                  <div
+                    className="h-full bg-emerald-500 transition-all duration-500"
+                    style={{ width: `${variablePct}%` }}
+                  />
+                )}
+              </div>
+              <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] font-medium text-slate-600">
+                {fixedTotal > 0 && (
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="h-2 w-2 rounded-full bg-amber-500" />
+                    {t('budget.allocationFixed')} {fixedPct}%
+                  </span>
+                )}
+                {savingsTotal > 0 && (
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="h-2 w-2 rounded-full bg-sky-500" />
+                    {t('budget.allocationSavings')} {savingsPct}%
+                  </span>
+                )}
+                {otherTotal > 0 && (
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="h-2 w-2 rounded-full bg-violet-500" />
+                    {t('common.optional')} {otherPct}%
+                  </span>
+                )}
+                {!exceeds && (
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="h-2 w-2 rounded-full bg-emerald-500" />
+                    {t('budget.variableShare')} {variablePct}%
+                  </span>
+                )}
+              </div>
+            </div>
+          )}
+
           <div className="grid gap-3 sm:grid-cols-3">
             <div>
               <p className="text-xs text-slate-600">{t('budget.totalProtected')}</p>

@@ -258,7 +258,7 @@ export function AuthPage() {
             className="cursor-pointer select-none rounded-3xl border border-white/15 bg-white/10 p-5 shadow-2xl shadow-black/20 backdrop-blur-md transition hover:border-white/25 hover:bg-white/[0.13]"
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-emerald-200">
+              <span className="text-xs font-semibold text-emerald-200">
                 {t('auth.previewLimitLabel')}
               </span>
               <span className="inline-flex items-center gap-1 rounded-full bg-emerald-400/20 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-200 ring-1 ring-emerald-300/30">

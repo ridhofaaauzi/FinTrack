@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { useSearchParams } from 'react-router-dom';
 import { Download, History, Pencil, Plus, RotateCcw, ScanLine, SlidersHorizontal, Sparkles, Trash2, Upload, X } from 'lucide-react';
 import { ConfirmDialog } from '@/components/feedback/ConfirmDialog';
 import { TransactionsSkeleton } from '@/components/feedback/PageSkeleton';
@@ -35,6 +36,7 @@ const SORT_OPTIONS = [
 
 export function TransactionsPage() {
   const { t, i18n } = useTranslation();
+  const [searchParams, setSearchParams] = useSearchParams();
   const dateLocale = i18n.language === 'en' ? 'en-US' : 'id-ID';
   const queryClient = useQueryClient();
   const toast = useToast();
@@ -44,6 +46,13 @@ export function TransactionsPage() {
   const [showAuditModal, setShowAuditModal] = useState(false);
   const [showScanModal, setShowScanModal] = useState(false);
   const [scanNotice, setScanNotice] = useState<'high' | 'medium' | 'low' | null>(null);
+
+  useEffect(() => {
+    if (searchParams.get('scan') === '1') {
+      setShowScanModal(true);
+      setSearchParams({}, { replace: true });
+    }
+  }, [searchParams, setSearchParams]);
   const [showMobileFilters, setShowMobileFilters] = useState(false);
   const [filterType, setFilterType] = useState('');
   const [filterCategoryId, setFilterCategoryId] = useState('');
@@ -135,10 +144,10 @@ export function TransactionsPage() {
       setDescription('');
       setScanNotice(null);
       invalidateFinanceQueries();
-      toast.success('Transaksi berhasil disimpan.');
+      toast.success(t('feedback.txSaved'));
     },
     onError: (err) => {
-      const msg = err instanceof ApiError ? err.message : 'Gagal menyimpan transaksi.';
+      const msg = err instanceof ApiError ? err.message : t('feedback.txSaveFailed');
       setFormError(msg);
       toast.error(msg);
     },
@@ -146,7 +155,7 @@ export function TransactionsPage() {
 
   const updateMutation = useMutation({
     mutationFn: () => {
-      if (!editingTx) throw new Error('Transaksi tidak ditemukan');
+      if (!editingTx) throw new Error('Transaction not found');
       const numAmount = Math.floor(Number(editAmount));
       const numAdminFee = editingTx.transaction_type === 'expense' ? Math.max(0, Math.floor(Number(editAdminFee || '0'))) : 0;
       const isoTime = new Date(`${editDate}T12:00:00`).toISOString();
@@ -167,10 +176,10 @@ export function TransactionsPage() {
     onSuccess: () => {
       setEditingTx(null);
       invalidateFinanceQueries();
-      toast.success('Transaksi berhasil diperbarui.');
+      toast.success(t('feedback.txUpdated'));
     },
     onError: (err) => {
-      toast.error(err instanceof ApiError ? err.message : 'Gagal memperbarui transaksi.');
+      toast.error(err instanceof ApiError ? err.message : t('feedback.txUpdateFailed'));
     },
   });
 
@@ -179,10 +188,10 @@ export function TransactionsPage() {
     onSuccess: () => {
       setDeletingTx(null);
       invalidateFinanceQueries();
-      toast.success('Transaksi berhasil dihapus.');
+      toast.success(t('feedback.txDeleted'));
     },
     onError: (err) => {
-      toast.error(err instanceof ApiError ? err.message : 'Gagal menghapus transaksi.');
+      toast.error(err instanceof ApiError ? err.message : t('feedback.txDeleteFailed'));
     },
   });
 
@@ -233,7 +242,7 @@ export function TransactionsPage() {
       }
 
       if (allItems.length === 0) {
-        toast.info('Tidak ada transaksi untuk diekspor.');
+        toast.info(t('feedback.txNoneToExport'));
         return;
       }
 
@@ -466,7 +475,7 @@ export function TransactionsPage() {
           : `${allItems.length} transaksi berhasil diekspor ke Excel (.xlsx) berwarna.`,
       );
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : 'Gagal mengekspor transaksi.');
+      toast.error(err instanceof ApiError ? err.message : t('feedback.txExportFailed'));
     } finally {
       setIsExporting(false);
     }
@@ -851,6 +860,47 @@ export function TransactionsPage() {
           <p className="py-8 text-center text-sm text-slate-500">{t('transactions.emptyHistory')}</p>
         ) : (
           <>
+            {/* Filter Summary Strip */}
+            {(() => {
+              const shownIncome = txData.items
+                .filter((tx) => tx.transaction_type === 'income')
+                .reduce((sum, tx) => sum + tx.amount + (tx.admin_fee ?? 0), 0);
+              const shownExpense = txData.items
+                .filter((tx) => tx.transaction_type === 'expense')
+                .reduce((sum, tx) => sum + tx.amount + (tx.admin_fee ?? 0), 0);
+              const shownNet = shownIncome - shownExpense;
+              return (
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-[#DCEBE4]/80 bg-[#F5FBF8] px-4 py-2.5 text-xs">
+                  <span className="font-medium text-[#5B736B]">
+                    {t('transactions.filteredSummary', { count: txData.items.length })}
+                  </span>
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                    <span className="text-[#5B736B]">
+                      {t('transactions.filteredIn')}:{' '}
+                      <strong className="font-bold text-emerald-700">
+                        +<AnimatedIDR value={shownIncome} />
+                      </strong>
+                    </span>
+                    <span className="text-[#5B736B]">
+                      {t('transactions.filteredOut')}:{' '}
+                      <strong className="font-bold text-rose-700">
+                        -<AnimatedIDR value={shownExpense} />
+                      </strong>
+                    </span>
+                    <span className="text-[#5B736B]">
+                      {t('transactions.filteredNet')}:{' '}
+                      <strong
+                        className={`font-bold ${shownNet >= 0 ? 'text-emerald-700' : 'text-rose-700'}`}
+                      >
+                        {shownNet >= 0 ? '+' : ''}
+                        <AnimatedIDR value={shownNet} />
+                      </strong>
+                    </span>
+                  </div>
+                </div>
+              );
+            })()}
+
             {/* Mobile Card List (no horizontal scroll) */}
             <div className="mt-4 space-y-2.5 sm:hidden">
               {txData.items.map((tx) => (
@@ -1164,13 +1214,16 @@ export function TransactionsPage() {
       {/* Delete Confirmation Dialog */}
       <ConfirmDialog
         open={Boolean(deletingTx)}
-        title="Hapus Transaksi?"
+        title={t('transactions.deleteTitle')}
         description={
           deletingTx
-            ? `Transaksi "${deletingTx.description || deletingTx.category_name || 'Tanpa catatan'}" sebesar ${formatIDR(deletingTx.amount)} akan dihapus dan sisa budget akan dihitung ulang.`
+            ? t('feedback.txDeleteDesc', {
+                name: deletingTx.description || deletingTx.category_name || t('feedback.txNoNote'),
+                amount: formatIDR(deletingTx.amount),
+              })
             : ''
         }
-        confirmLabel="Ya, Hapus"
+        confirmLabel={t('transactions.deleteConfirm')}
         isLoading={deleteMutation.isPending}
         onCancel={() => setDeletingTx(null)}
         onConfirm={() => {
