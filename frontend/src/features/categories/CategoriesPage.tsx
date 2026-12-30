@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { Archive, Plus } from 'lucide-react';
+import { Archive, ArrowDownLeft, ArrowUpRight, Plus } from 'lucide-react';
 import { ConfirmDialog } from '@/components/feedback/ConfirmDialog';
 import { CategoriesSkeleton } from '@/components/feedback/PageSkeleton';
 import { PageHeader } from '@/components/layout/PageHeader';
@@ -33,10 +33,10 @@ export function CategoriesPage() {
       setErrMsg(null);
       setName('');
       void queryClient.invalidateQueries({ queryKey: ['categories'] });
-      toast.success('Kategori baru berhasil ditambahkan.');
+      toast.success(t('categories.createdToast'));
     },
     onError: (err) => {
-      const msg = err instanceof ApiError ? err.message : 'Gagal membuat kategori.';
+      const msg = err instanceof ApiError ? err.message : t('categories.createFailed');
       setErrMsg(msg);
       toast.error(msg);
     },
@@ -48,10 +48,10 @@ export function CategoriesPage() {
       setErrMsg(null);
       setArchivingCat(null);
       void queryClient.invalidateQueries({ queryKey: ['categories'] });
-      toast.success('Kategori berhasil diarsipkan.');
+      toast.success(t('categories.archivedToast'));
     },
     onError: (err) => {
-      const msg = err instanceof ApiError ? err.message : 'Gagal mengarsipkan kategori.';
+      const msg = err instanceof ApiError ? err.message : t('categories.archiveFailed');
       setErrMsg(msg);
       toast.error(msg);
     },
@@ -117,11 +117,31 @@ export function CategoriesPage() {
       ) : (
         <div className="grid gap-6 md:grid-cols-2">
           {[
-            { title: t('categories.expenseGroup'), items: expenseCategories },
-            { title: t('categories.incomeGroup'), items: incomeCategories },
+            { title: t('categories.expenseGroup'), items: expenseCategories, kind: 'expense' as const },
+            { title: t('categories.incomeGroup'), items: incomeCategories, kind: 'income' as const },
           ].map((group) => (
             <section key={group.title} className="rounded-3xl border border-[#DCEBE4]/80 bg-white p-5 shadow-xs">
-              <h2 className="text-base font-semibold text-slate-900">{group.title}</h2>
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5">
+                  <span
+                    className={`flex h-8 w-8 items-center justify-center rounded-xl ${
+                      group.kind === 'income'
+                        ? 'bg-emerald-50 text-emerald-600'
+                        : 'bg-rose-50 text-rose-600'
+                    }`}
+                  >
+                    {group.kind === 'income' ? (
+                      <ArrowDownLeft className="h-4 w-4" />
+                    ) : (
+                      <ArrowUpRight className="h-4 w-4" />
+                    )}
+                  </span>
+                  <h2 className="text-base font-semibold text-slate-900">{group.title}</h2>
+                </div>
+                <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600">
+                  {t('categories.countBadge', { count: group.items.length })}
+                </span>
+              </div>
               {group.items.length === 0 ? (
                 <p className="mt-3 text-sm text-slate-500">{t('categories.emptyGroup')}</p>
               ) : (
@@ -154,13 +174,11 @@ export function CategoriesPage() {
 
       <ConfirmDialog
         open={Boolean(archivingCat)}
-        title="Arsipkan Kategori?"
+        title={t('categories.archiveTitle')}
         description={
-          archivingCat
-            ? `Kategori "${archivingCat.name}" akan disembunyikan dari pilihan transaksi baru. Riwayat transaksi lama tetap aman.`
-            : ''
+          archivingCat ? t('categories.archiveDesc', { name: archivingCat.name }) : ''
         }
-        confirmLabel="Ya, Arsipkan"
+        confirmLabel={t('categories.archiveConfirm')}
         isLoading={archiveMutation.isPending}
         onCancel={() => setArchivingCat(null)}
         onConfirm={() => {

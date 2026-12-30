@@ -29,6 +29,11 @@
 }
 
 @layer base {
+  html,
+  body {
+    overflow-x: clip;
+  }
+
   body {
     font-family: var(--font-sans);
     background-color: var(--ft-bg);
@@ -41,6 +46,16 @@
   h3,
   h4 {
     font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  :is(a, button, input, select, textarea, [tabindex]):focus-visible {
+    outline: 2px solid var(--ft-primary);
+    outline-offset: 2px;
+  }
+
+  button:not(:disabled):active {
+    transform: scale(0.985);
   }
 }
 
@@ -222,7 +237,7 @@
 .dark .hover\:text-\[\#132A23\]:hover,
 .dark .hover\:text-slate-900:hover,
 .dark .hover\:text-slate-700:hover {
-  color: #ffffff;
+  color: #f2fbf7;
 }
 
 /* Form Inputs in Dark Mode */

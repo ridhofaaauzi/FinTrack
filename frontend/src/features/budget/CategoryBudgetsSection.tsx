@@ -80,10 +80,10 @@ export function CategoryBudgetsSection({
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.categoryBudgets(periodId) });
       void queryClient.invalidateQueries({ queryKey: queryKeys.categoryBudgetsRoot });
-      toast.success('Anggaran per kategori berhasil disimpan.');
+      toast.success(t('feedback.catBudgetsSaved'));
     },
     onError: (err) => {
-      toast.error(err instanceof ApiError ? err.message : 'Gagal menyimpan anggaran per kategori.');
+      toast.error(err instanceof ApiError ? err.message : t('feedback.catBudgetsSaveFailed'));
     },
   });
 

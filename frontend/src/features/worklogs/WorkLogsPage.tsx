@@ -218,10 +218,10 @@ export function WorkLogsPage() {
     onSuccess: (_, vars) => {
       setModalOpen(false);
       invalidateWorkQueries();
-      toast.success(`Catatan kerja ${formatDateID(vars.date)} berhasil disimpan.`);
+      toast.success(t('feedback.workLogSaved', { date: formatDateID(vars.date) }));
     },
     onError: (err) => {
-      toast.error(err instanceof ApiError ? err.message : 'Gagal menyimpan catatan kerja.');
+      toast.error(err instanceof ApiError ? err.message : t('feedback.workLogSaveFailed'));
     },
   });
 
@@ -230,10 +230,10 @@ export function WorkLogsPage() {
     onSuccess: () => {
       setDeletingDate(null);
       invalidateWorkQueries();
-      toast.success('Catatan kerja berhasil dihapus.');
+      toast.success(t('feedback.workLogDeleted'));
     },
     onError: (err) => {
-      toast.error(err instanceof ApiError ? err.message : 'Gagal menghapus catatan kerja.');
+      toast.error(err instanceof ApiError ? err.message : t('feedback.workLogDeleteFailed'));
     },
   });
 
@@ -250,10 +250,10 @@ export function WorkLogsPage() {
     onSuccess: (res) => {
       setBatchOpen(false);
       invalidateWorkQueries();
-      toast.success(`${res.saved_count} hari kerja berhasil dicatat sekaligus.`);
+      toast.success(t('feedback.workLogBatchSaved', { count: res.saved_count }));
     },
     onError: (err) => {
-      toast.error(err instanceof ApiError ? err.message : 'Gagal menyimpan banyak tanggal.');
+      toast.error(err instanceof ApiError ? err.message : t('feedback.workLogBatchFailed'));
     },
   });
 
@@ -292,10 +292,10 @@ export function WorkLogsPage() {
       void queryClient.invalidateQueries({ queryKey: queryKeys.transactionsRoot });
       void queryClient.invalidateQueries({ queryKey: queryKeys.budgetCurrent });
       void queryClient.invalidateQueries({ queryKey: queryKeys.reportsRoot });
-      toast.success('Gaji cair berhasil dicatat sebagai transaksi pemasukan.');
+      toast.success(t('feedback.workLogSettled'));
     },
     onError: (err) => {
-      toast.error(err instanceof ApiError ? err.message : 'Gagal mencatat gaji cair.');
+      toast.error(err instanceof ApiError ? err.message : t('feedback.workLogSettleFailed'));
     },
   });
 
@@ -1054,13 +1054,13 @@ export function WorkLogsPage() {
 
       <ConfirmDialog
         open={Boolean(deletingDate)}
-        title="Hapus Catatan Hari Kerja?"
+        title={t('feedback.workLogDeleteTitle')}
         description={
           deletingDate
-            ? `Catatan kehadiran tanggal ${formatDateID(deletingDate)} akan dihapus dari perhitungan estimasi gaji periode ini.`
+            ? t('feedback.workLogDeleteDesc', { date: formatDateID(deletingDate) })
             : ''
         }
-        confirmLabel="Hapus"
+        confirmLabel={t('common.delete')}
         isLoading={deleteMutation.isPending}
         onCancel={() => setDeletingDate(null)}
         onConfirm={() => {
