@@ -28,6 +28,7 @@ type createTransactionRequest struct {
 	CategoryID                 *uuid.UUID `json:"category_id"`
 	TransactionType            string     `json:"transaction_type"`
 	Amount                     int64      `json:"amount"`
+	AdminFee                   int64      `json:"admin_fee"`
 	Description                *string    `json:"description"`
 	OccurredAt                 time.Time  `json:"occurred_at"`
 	PaymentMethod              *string    `json:"payment_method"`
@@ -39,6 +40,7 @@ type updateTransactionRequest struct {
 	CategoryID                 *uuid.UUID `json:"category_id"`
 	ClearCategory              bool       `json:"clear_category"`
 	Amount                     *int64     `json:"amount"`
+	AdminFee                   *int64     `json:"admin_fee"`
 	Description                *string    `json:"description"`
 	OccurredAt                 *time.Time `json:"occurred_at"`
 	PaymentMethod              *string    `json:"payment_method"`
@@ -51,6 +53,7 @@ type transactionListItemResponse struct {
 	CategoryName               *string    `json:"category_name,omitempty"`
 	TransactionType            string     `json:"transaction_type"`
 	Amount                     int64      `json:"amount"`
+	AdminFee                   int64      `json:"admin_fee"`
 	Description                *string    `json:"description,omitempty"`
 	OccurredAt                 time.Time  `json:"occurred_at"`
 	PaymentMethod              *string    `json:"payment_method,omitempty"`
@@ -79,6 +82,7 @@ func toListItemDTO(tx domain.Transaction) transactionListItemResponse {
 		CategoryName:               tx.CategoryName,
 		TransactionType:            tx.TransactionType,
 		Amount:                     tx.Amount,
+		AdminFee:                   tx.AdminFee,
 		Description:                tx.Description,
 		OccurredAt:                 tx.OccurredAt,
 		PaymentMethod:              tx.PaymentMethod,
@@ -200,6 +204,7 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 		CategoryID:                 req.CategoryID,
 		TransactionType:            req.TransactionType,
 		Amount:                     req.Amount,
+		AdminFee:                   req.AdminFee,
 		Description:                req.Description,
 		OccurredAt:                 req.OccurredAt,
 		PaymentMethod:              req.PaymentMethod,
@@ -267,6 +272,7 @@ func (h *Handler) Update(w http.ResponseWriter, r *http.Request) {
 		CategoryID:                 req.CategoryID,
 		ClearCategory:              req.ClearCategory,
 		Amount:                     req.Amount,
+		AdminFee:                   req.AdminFee,
 		Description:                req.Description,
 		OccurredAt:                 req.OccurredAt,
 		PaymentMethod:              req.PaymentMethod,
@@ -336,6 +342,7 @@ func (h *Handler) BatchImport(w http.ResponseWriter, r *http.Request) {
 			CategoryID:                 item.CategoryID,
 			TransactionType:            item.TransactionType,
 			Amount:                     item.Amount,
+			AdminFee:                   item.AdminFee,
 			Description:                item.Description,
 			OccurredAt:                 item.OccurredAt,
 			PaymentMethod:              item.PaymentMethod,
@@ -381,6 +388,7 @@ func (h *Handler) handleError(w http.ResponseWriter, reqID string, err error) {
 	switch {
 	case errors.Is(err, domain.ErrInvalidTransactionType),
 		errors.Is(err, domain.ErrInvalidAmount),
+		errors.Is(err, domain.ErrInvalidAdminFee),
 		errors.Is(err, domain.ErrInvalidPaymentMethod),
 		errors.Is(err, domain.ErrInvalidOccurredAt),
 		errors.Is(err, domain.ErrInvalidDescription),

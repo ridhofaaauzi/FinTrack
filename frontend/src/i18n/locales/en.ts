@@ -227,6 +227,10 @@ export const en = {
   transactions: {
     newTitle: 'Record New Transaction',
     amountLabel: 'Amount (IDR)',
+    addAdminFee: '+ Admin / Service Fee',
+    adminFeeLabel: 'Admin / Service Fee (Optional)',
+    inclAdminFee: 'incl. {{fee}} fee',
+    totalDeducted: 'Total deducted:',
     categoryLabel: 'Category',
     selectCategory: 'Select category',
     paymentMethod: 'Payment Method',

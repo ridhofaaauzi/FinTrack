@@ -53,6 +53,7 @@ export function TransactionsPage() {
   // Create form state
   const [txType, setTxType] = useState<CategoryType>('expense');
   const [amount, setAmount] = useState('');
+  const [adminFee, setAdminFee] = useState('');
   const [categoryId, setCategoryId] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('qris');
   const [description, setDescription] = useState('');
@@ -63,6 +64,7 @@ export function TransactionsPage() {
   // Edit modal state
   const [editingTx, setEditingTx] = useState<Transaction | null>(null);
   const [editAmount, setEditAmount] = useState('');
+  const [editAdminFee, setEditAdminFee] = useState('');
   const [editCategoryId, setEditCategoryId] = useState('');
   const [editPaymentMethod, setEditPaymentMethod] = useState<PaymentMethod>('qris');
   const [editDescription, setEditDescription] = useState('');
@@ -106,6 +108,7 @@ export function TransactionsPage() {
   const createMutation = useMutation({
     mutationFn: () => {
       const numAmount = Math.floor(Number(amount));
+      const numAdminFee = txType === 'expense' ? Math.max(0, Math.floor(Number(adminFee || '0'))) : 0;
       const isoTime = new Date(`${occurredDate}T12:00:00`).toISOString();
       return apiRequest<{ transaction: Transaction }>('/transactions', {
         method: 'POST',
@@ -113,6 +116,7 @@ export function TransactionsPage() {
         body: JSON.stringify({
           transaction_type: txType,
           amount: numAmount,
+          admin_fee: numAdminFee,
           category_id: categoryId || null,
           description: description.trim() || null,
           payment_method: txType === 'expense' ? paymentMethod : null,
@@ -124,6 +128,7 @@ export function TransactionsPage() {
     onSuccess: () => {
       setFormError(null);
       setAmount('');
+      setAdminFee('');
       setDescription('');
       invalidateFinanceQueries();
       toast.success('Transaksi berhasil disimpan.');
@@ -139,11 +144,13 @@ export function TransactionsPage() {
     mutationFn: () => {
       if (!editingTx) throw new Error('Transaksi tidak ditemukan');
       const numAmount = Math.floor(Number(editAmount));
+      const numAdminFee = editingTx.transaction_type === 'expense' ? Math.max(0, Math.floor(Number(editAdminFee || '0'))) : 0;
       const isoTime = new Date(`${editDate}T12:00:00`).toISOString();
       return apiRequest<{ transaction: Transaction }>(`/transactions/${editingTx.id}`, {
         method: 'PATCH',
         body: JSON.stringify({
           amount: numAmount,
+          admin_fee: numAdminFee,
           category_id: editCategoryId || null,
           clear_category: editCategoryId === '',
           description: editDescription.trim(),
@@ -178,6 +185,7 @@ export function TransactionsPage() {
   const openEditModal = (tx: Transaction) => {
     setEditingTx(tx);
     setEditAmount(String(tx.amount));
+    setEditAdminFee(tx.admin_fee && tx.admin_fee > 0 ? String(tx.admin_fee) : '');
     setEditCategoryId(tx.category_id ?? '');
     setEditPaymentMethod(tx.payment_method ?? 'qris');
     setEditDescription(tx.description ?? '');
@@ -234,7 +242,7 @@ export function TransactionsPage() {
         .reduce((sum, tx) => sum + tx.amount, 0);
       const totalExpense = allItems
         .filter((tx) => tx.transaction_type === 'expense')
-        .reduce((sum, tx) => sum + tx.amount, 0);
+        .reduce((sum, tx) => sum + tx.amount + (tx.admin_fee ?? 0), 0);
       const netFlow = totalIncome - totalExpense;
 
       const today = new Date().toISOString().slice(0, 10);
@@ -360,7 +368,13 @@ export function TransactionsPage() {
         ...allItems.map((tx, idx): RowType => {
           const bg = idx % 2 === 1 ? '#F5FBF8' : '#FFFFFF';
           const isInc = tx.transaction_type === 'income';
-          const signedAmount = isInc ? tx.amount : -tx.amount;
+          const fee = isInc ? 0 : (tx.admin_fee ?? 0);
+          const totalVal = tx.amount + fee;
+          const signedAmount = isInc ? totalVal : -totalVal;
+          const noteText =
+            fee > 0
+              ? `${tx.description ? `${tx.description} ` : ''}(${t('transactions.inclAdminFee', { fee: formatIDR(fee) })})`
+              : (tx.description ?? '-');
           return [
             { value: idx + 1, type: Number, align: 'center', textColor: '#5B736B', backgroundColor: bg, ...BORDER },
             { value: new Date(tx.occurred_at).toLocaleDateString(dateLocale), type: String, textColor: '#132A23', backgroundColor: bg, ...BORDER },
@@ -374,7 +388,7 @@ export function TransactionsPage() {
               ...BORDER,
             },
             { value: tx.category_name ?? t('common.noCategory'), type: String, textColor: '#132A23', backgroundColor: bg, ...BORDER },
-            { value: tx.description ?? '-', type: String, textColor: '#132A23', backgroundColor: bg, ...BORDER },
+            { value: noteText, type: String, textColor: '#132A23', backgroundColor: bg, ...BORDER },
             {
               value: tx.payment_method
                 ? t(`transactions.methods.${tx.payment_method}`, { defaultValue: tx.payment_method })
@@ -514,7 +528,7 @@ export function TransactionsPage() {
           </div>
         )}
 
-        <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className={`mt-4 grid gap-4 sm:grid-cols-2 ${txType === 'expense' ? 'lg:grid-cols-5' : 'lg:grid-cols-3'}`}>
           <div>
             <label htmlFor="tx-amount" className="block text-xs font-medium text-slate-700">
               {t('transactions.amountLabel')}
@@ -528,6 +542,21 @@ export function TransactionsPage() {
               className="mt-1 w-full rounded-xl border border-slate-300 pr-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
             />
           </div>
+
+          {txType === 'expense' && (
+            <div>
+              <label htmlFor="tx-admin-fee" className="block text-xs font-medium text-slate-700">
+                {t('transactions.adminFeeLabel')}
+              </label>
+              <CurrencyInput
+                id="tx-admin-fee"
+                value={adminFee}
+                onValueChange={setAdminFee}
+                placeholder="0"
+                className="mt-1 w-full rounded-xl border border-slate-300 pr-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
+              />
+            </div>
+          )}
 
           <div>
             <label htmlFor="tx-category" className="block text-xs font-medium text-slate-700">
@@ -562,7 +591,7 @@ export function TransactionsPage() {
             />
           </div>
 
-          {txType === 'expense' ? (
+          {txType === 'expense' && (
             <div>
               <label htmlFor="tx-pm" className="block text-xs font-medium text-slate-700">
                 {t('transactions.paymentMethod')}
@@ -580,8 +609,6 @@ export function TransactionsPage() {
                 ))}
               </select>
             </div>
-          ) : (
-            <div />
           )}
         </div>
 
@@ -604,6 +631,13 @@ export function TransactionsPage() {
               />
               {t('transactions.countsVariable')}
             </label>
+          )}
+
+          {txType === 'expense' && Number(amount || 0) > 0 && Number(adminFee || 0) > 0 && (
+            <span className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800">
+              {t('transactions.totalDeducted')}{' '}
+              {formatIDR(Math.floor(Number(amount || 0)) + Math.floor(Number(adminFee || 0)))}
+            </span>
           )}
 
           <button
@@ -786,14 +820,21 @@ export function TransactionsPage() {
                           : ''}
                       </p>
                     </div>
-                    <span
-                      className={`shrink-0 text-sm font-bold ${
-                        tx.transaction_type === 'income' ? 'text-emerald-700' : 'text-[#132A23]'
-                      }`}
-                    >
-                      {tx.transaction_type === 'income' ? '+' : '-'}
-                      <AnimatedIDR value={tx.amount} />
-                    </span>
+                    <div className="shrink-0 text-right">
+                      <span
+                        className={`text-sm font-bold ${
+                          tx.transaction_type === 'income' ? 'text-emerald-700' : 'text-[#132A23]'
+                        }`}
+                      >
+                        {tx.transaction_type === 'income' ? '+' : '-'}
+                        <AnimatedIDR value={tx.amount + (tx.admin_fee ?? 0)} />
+                      </span>
+                      {(tx.admin_fee ?? 0) > 0 && (
+                        <p className="text-[10px] text-slate-400">
+                          {t('transactions.inclAdminFee', { fee: formatIDR(tx.admin_fee ?? 0) })}
+                        </p>
+                      )}
+                    </div>
                   </div>
                   <div className="mt-2.5 flex justify-end gap-2 border-t border-slate-200/60 pt-2">
                     <button
@@ -848,8 +889,15 @@ export function TransactionsPage() {
                           tx.transaction_type === 'income' ? 'text-emerald-700' : 'text-[#132A23]'
                         }`}
                       >
-                        {tx.transaction_type === 'income' ? '+' : '-'}
-                        <AnimatedIDR value={tx.amount} />
+                        <div>
+                          {tx.transaction_type === 'income' ? '+' : '-'}
+                          <AnimatedIDR value={tx.amount + (tx.admin_fee ?? 0)} />
+                        </div>
+                        {(tx.admin_fee ?? 0) > 0 && (
+                          <div className="text-[10px] font-normal text-slate-400">
+                            {t('transactions.inclAdminFee', { fee: formatIDR(tx.admin_fee ?? 0) })}
+                          </div>
+                        )}
                       </td>
                       <td className="whitespace-nowrap py-3 text-right">
                         <button
@@ -922,11 +970,11 @@ export function TransactionsPage() {
           >
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <h3 id="edit-tx-title" className="text-base font-semibold text-slate-900">
-                Edit Transaksi ({editingTx.transaction_type === 'income' ? 'Pemasukan' : 'Pengeluaran'})
+                {t('transactions.editTitle')} ({editingTx.transaction_type === 'income' ? t('common.income') : t('common.expense')})
               </h3>
               <button
                 type="button"
-                aria-label="Tutup"
+                aria-label={t('common.close')}
                 onClick={() => setEditingTx(null)}
                 className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
               >
@@ -937,7 +985,7 @@ export function TransactionsPage() {
             <div className="mt-4 grid gap-4 sm:grid-cols-2">
               <div>
                 <label htmlFor="edit-amount" className="block text-xs font-medium text-slate-700">
-                  Nominal (IDR)
+                  {t('transactions.amountLabel')}
                 </label>
                 <CurrencyInput
                   id="edit-amount"
@@ -948,9 +996,24 @@ export function TransactionsPage() {
                 />
               </div>
 
+              {editingTx.transaction_type === 'expense' && (
+                <div>
+                  <label htmlFor="edit-admin-fee" className="block text-xs font-medium text-slate-700">
+                    {t('transactions.adminFeeLabel')}
+                  </label>
+                  <CurrencyInput
+                    id="edit-admin-fee"
+                    value={editAdminFee}
+                    onValueChange={setEditAdminFee}
+                    placeholder="0"
+                    className="mt-1 w-full rounded-xl border border-slate-300 pr-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
+                  />
+                </div>
+              )}
+
               <div>
                 <label htmlFor="edit-date" className="block text-xs font-medium text-slate-700">
-                  Tanggal
+                  {t('common.date')}
                 </label>
                 <input
                   id="edit-date"
@@ -964,7 +1027,7 @@ export function TransactionsPage() {
 
               <div>
                 <label htmlFor="edit-category" className="block text-xs font-medium text-slate-700">
-                  Kategori
+                  {t('transactions.categoryLabel')}
                 </label>
                 <select
                   id="edit-category"
@@ -972,7 +1035,7 @@ export function TransactionsPage() {
                   onChange={(e) => setEditCategoryId(e.target.value)}
                   className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
                 >
-                  <option value="">-- Tanpa Kategori --</option>
+                  <option value="">-- {t('common.noCategory')} --</option>
                   {editCategories.map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.name}
@@ -984,7 +1047,7 @@ export function TransactionsPage() {
               {editingTx.transaction_type === 'expense' && (
                 <div>
                   <label htmlFor="edit-pm" className="block text-xs font-medium text-slate-700">
-                    Metode Bayar
+                    {t('transactions.paymentMethod')}
                   </label>
                   <select
                     id="edit-pm"
@@ -994,7 +1057,7 @@ export function TransactionsPage() {
                   >
                     {PAYMENT_METHODS.map((pm) => (
                       <option key={pm.value} value={pm.value}>
-                        {pm.label}
+                        {t(`transactions.methods.${pm.value}`, { defaultValue: pm.label })}
                       </option>
                     ))}
                   </select>
@@ -1004,7 +1067,7 @@ export function TransactionsPage() {
 
             <div className="mt-4">
               <label htmlFor="edit-desc" className="block text-xs font-medium text-slate-700">
-                Catatan
+                {t('common.note')}
               </label>
               <input
                 id="edit-desc"
@@ -1023,7 +1086,7 @@ export function TransactionsPage() {
                   onChange={(e) => setEditCountsVariable(e.target.checked)}
                   className="rounded border-slate-300 text-emerald-600"
                 />
-                Hitung ke variable budget
+                {t('transactions.countsVariable')}
               </label>
             )}
 
@@ -1033,14 +1096,14 @@ export function TransactionsPage() {
                 onClick={() => setEditingTx(null)}
                 className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
               >
-                Batal
+                {t('common.cancel')}
               </button>
               <button
                 type="submit"
                 disabled={updateMutation.isPending}
                 className="rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
               >
-                {updateMutation.isPending ? 'Menyimpan...' : 'Simpan Perubahan'}
+                {updateMutation.isPending ? t('common.saving') : t('common.save')}
               </button>
             </div>
           </form>

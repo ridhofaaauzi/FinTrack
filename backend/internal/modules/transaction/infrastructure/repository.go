@@ -86,7 +86,7 @@ func (r *Repository) FindByIdempotencyKey(ctx context.Context, userID uuid.UUID,
 	var tx domain.Transaction
 	err := r.db.QueryRow(ctx, `
 		SELECT t.id, t.user_id, t.budget_period_id, t.category_id, c.name,
-		       t.transaction_type, t.amount, t.description, t.occurred_at,
+		       t.transaction_type, t.amount, t.admin_fee, t.description, t.occurred_at,
 		       t.payment_method, t.counts_toward_variable_budget, t.status,
 		       t.idempotency_key, t.created_at, t.updated_at
 		FROM transactions t
@@ -94,7 +94,7 @@ func (r *Repository) FindByIdempotencyKey(ctx context.Context, userID uuid.UUID,
 		WHERE t.user_id = $1 AND t.idempotency_key = $2
 	`, userID, key).Scan(
 		&tx.ID, &tx.UserID, &tx.BudgetPeriodID, &tx.CategoryID, &tx.CategoryName,
-		&tx.TransactionType, &tx.Amount, &tx.Description, &tx.OccurredAt,
+		&tx.TransactionType, &tx.Amount, &tx.AdminFee, &tx.Description, &tx.OccurredAt,
 		&tx.PaymentMethod, &tx.CountsTowardVariableBudget, &tx.Status,
 		&tx.IdempotencyKey, &tx.CreatedAt, &tx.UpdatedAt,
 	)
@@ -113,6 +113,7 @@ type CreateParams struct {
 	CategoryID                 *uuid.UUID
 	TransactionType            string
 	Amount                     int64
+	AdminFee                   int64
 	Description                *string
 	OccurredAt                 time.Time
 	PaymentMethod              *string
@@ -125,14 +126,14 @@ func (r *Repository) Create(ctx context.Context, p CreateParams) (domain.Transac
 	err := r.db.QueryRow(ctx, `
 		INSERT INTO transactions (
 			user_id, budget_period_id, category_id, transaction_type,
-			amount, description, occurred_at, payment_method,
+			amount, admin_fee, description, occurred_at, payment_method,
 			counts_toward_variable_budget, status, idempotency_key
 		)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'posted', $10)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'posted', $11)
 		RETURNING id
 	`,
 		p.UserID, p.BudgetPeriodID, p.CategoryID, p.TransactionType,
-		p.Amount, p.Description, p.OccurredAt.UTC(), p.PaymentMethod,
+		p.Amount, p.AdminFee, p.Description, p.OccurredAt.UTC(), p.PaymentMethod,
 		p.CountsTowardVariableBudget, p.IdempotencyKey,
 	).Scan(&id)
 	if err != nil {
@@ -145,7 +146,7 @@ func (r *Repository) FindByID(ctx context.Context, userID, txID uuid.UUID) (doma
 	var tx domain.Transaction
 	err := r.db.QueryRow(ctx, `
 		SELECT t.id, t.user_id, t.budget_period_id, t.category_id, c.name,
-		       t.transaction_type, t.amount, t.description, t.occurred_at,
+		       t.transaction_type, t.amount, t.admin_fee, t.description, t.occurred_at,
 		       t.payment_method, t.counts_toward_variable_budget, t.status,
 		       t.idempotency_key, t.created_at, t.updated_at
 		FROM transactions t
@@ -153,7 +154,7 @@ func (r *Repository) FindByID(ctx context.Context, userID, txID uuid.UUID) (doma
 		WHERE t.id = $1 AND t.user_id = $2 AND t.deleted_at IS NULL
 	`, txID, userID).Scan(
 		&tx.ID, &tx.UserID, &tx.BudgetPeriodID, &tx.CategoryID, &tx.CategoryName,
-		&tx.TransactionType, &tx.Amount, &tx.Description, &tx.OccurredAt,
+		&tx.TransactionType, &tx.Amount, &tx.AdminFee, &tx.Description, &tx.OccurredAt,
 		&tx.PaymentMethod, &tx.CountsTowardVariableBudget, &tx.Status,
 		&tx.IdempotencyKey, &tx.CreatedAt, &tx.UpdatedAt,
 	)
@@ -211,15 +212,15 @@ func (r *Repository) List(ctx context.Context, f domain.ListFilter) (domain.List
 	case "occurred_at_asc":
 		orderBy = "t.occurred_at ASC, t.created_at ASC"
 	case "amount_desc":
-		orderBy = "t.amount DESC, t.occurred_at DESC"
+		orderBy = "(t.amount + t.admin_fee) DESC, t.occurred_at DESC"
 	case "amount_asc":
-		orderBy = "t.amount ASC, t.occurred_at DESC"
+		orderBy = "(t.amount + t.admin_fee) ASC, t.occurred_at DESC"
 	}
 
 	offset := (f.Page - 1) * f.PageSize
 	listQuery := fmt.Sprintf(`
 		SELECT t.id, t.user_id, t.budget_period_id, t.category_id, c.name,
-		       t.transaction_type, t.amount, t.description, t.occurred_at,
+		       t.transaction_type, t.amount, t.admin_fee, t.description, t.occurred_at,
 		       t.payment_method, t.counts_toward_variable_budget, t.status,
 		       t.idempotency_key, t.created_at, t.updated_at
 		FROM transactions t
@@ -241,7 +242,7 @@ func (r *Repository) List(ctx context.Context, f domain.ListFilter) (domain.List
 		var tx domain.Transaction
 		if err := rows.Scan(
 			&tx.ID, &tx.UserID, &tx.BudgetPeriodID, &tx.CategoryID, &tx.CategoryName,
-			&tx.TransactionType, &tx.Amount, &tx.Description, &tx.OccurredAt,
+			&tx.TransactionType, &tx.Amount, &tx.AdminFee, &tx.Description, &tx.OccurredAt,
 			&tx.PaymentMethod, &tx.CountsTowardVariableBudget, &tx.Status,
 			&tx.IdempotencyKey, &tx.CreatedAt, &tx.UpdatedAt,
 		); err != nil {
@@ -269,6 +270,7 @@ type UpdateParams struct {
 	BudgetPeriodID             *uuid.UUID
 	CategoryID                 *uuid.UUID
 	Amount                     int64
+	AdminFee                   int64
 	Description                *string
 	OccurredAt                 time.Time
 	PaymentMethod              *string
@@ -281,14 +283,15 @@ func (r *Repository) Update(ctx context.Context, p UpdateParams) (domain.Transac
 		SET budget_period_id = $3,
 		    category_id = $4,
 		    amount = $5,
-		    description = $6,
-		    occurred_at = $7,
-		    payment_method = $8,
-		    counts_toward_variable_budget = $9,
+		    admin_fee = $6,
+		    description = $7,
+		    occurred_at = $8,
+		    payment_method = $9,
+		    counts_toward_variable_budget = $10,
 		    updated_at = now()
 		WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL
 	`,
-		p.ID, p.UserID, p.BudgetPeriodID, p.CategoryID, p.Amount,
+		p.ID, p.UserID, p.BudgetPeriodID, p.CategoryID, p.Amount, p.AdminFee,
 		p.Description, p.OccurredAt.UTC(), p.PaymentMethod, p.CountsTowardVariableBudget,
 	)
 	if err != nil {

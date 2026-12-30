@@ -108,6 +108,7 @@ export interface Transaction {
   category_name?: string | null;
   transaction_type: CategoryType;
   amount: number;
+  admin_fee?: number;
   description?: string | null;
   occurred_at: string;
   payment_method?: PaymentMethod | null;
@@ -232,6 +233,7 @@ export interface DashboardResponse {
     category_name?: string | null;
     transaction_type: CategoryType;
     amount: number;
+    admin_fee?: number;
     description?: string | null;
     payment_method?: PaymentMethod | null;
     occurred_at: string;

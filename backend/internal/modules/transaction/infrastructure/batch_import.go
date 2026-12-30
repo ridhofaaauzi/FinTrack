@@ -23,13 +23,13 @@ func (r *Repository) BatchCreate(ctx context.Context, items []CreateParams) (Bat
 	for _, p := range items {
 		tag, err := tx.Exec(ctx, `
 			INSERT INTO transactions (
-				user_id, budget_period_id, category_id, transaction_type, amount,
+				user_id, budget_period_id, category_id, transaction_type, amount, admin_fee,
 				description, occurred_at, payment_method, counts_toward_variable_budget, idempotency_key
 			)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
 			ON CONFLICT (user_id, idempotency_key) WHERE idempotency_key IS NOT NULL DO NOTHING
 		`,
-			p.UserID, p.BudgetPeriodID, p.CategoryID, p.TransactionType, p.Amount,
+			p.UserID, p.BudgetPeriodID, p.CategoryID, p.TransactionType, p.Amount, p.AdminFee,
 			p.Description, p.OccurredAt, p.PaymentMethod, p.CountsTowardVariableBudget, p.IdempotencyKey,
 		)
 		if err != nil {

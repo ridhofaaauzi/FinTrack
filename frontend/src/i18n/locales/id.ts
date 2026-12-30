@@ -227,6 +227,10 @@ export const id = {
   transactions: {
     newTitle: 'Catat Transaksi Baru',
     amountLabel: 'Nominal (IDR)',
+    addAdminFee: '+ Biaya Admin / Layanan',
+    adminFeeLabel: 'Biaya Admin / Layanan (Opsional)',
+    inclAdminFee: 'termasuk admin {{fee}}',
+    totalDeducted: 'Total terpotong:',
     categoryLabel: 'Kategori',
     selectCategory: 'Pilih kategori',
     paymentMethod: 'Metode Pembayaran',
