@@ -1,7 +1,10 @@
 package http
 
 import (
+	"encoding/json"
 	"errors"
+	"io"
+	"log/slog"
 	"net/http"
 	"strconv"
 	"strings"
@@ -13,6 +16,7 @@ import (
 	"fintrack/backend/internal/middleware"
 	"fintrack/backend/internal/modules/transaction/application"
 	"fintrack/backend/internal/modules/transaction/domain"
+	"fintrack/backend/internal/modules/transaction/infrastructure"
 	"fintrack/backend/internal/platform/httpx"
 )
 
@@ -384,6 +388,35 @@ func (h *Handler) ListAuditLogs(w http.ResponseWriter, r *http.Request) {
 	httpx.JSON(w, http.StatusOK, map[string]any{"audit_logs": entries})
 }
 
+type scanReceiptRequest struct {
+	ImageBase64 string `json:"image_base64"`
+	MimeType    string `json:"mime_type"`
+}
+
+func (h *Handler) ScanReceipt(w http.ResponseWriter, r *http.Request) {
+	reqID := middleware.GetRequestID(r.Context())
+	userID, ok := middleware.GetUserID(r.Context())
+	if !ok {
+		httpx.Error(w, http.StatusUnauthorized, "UNAUTHORIZED", "Authentication required.", reqID)
+		return
+	}
+
+	var req scanReceiptRequest
+	dec := json.NewDecoder(io.LimitReader(r.Body, 6<<20))
+	if err := dec.Decode(&req); err != nil {
+		httpx.Error(w, http.StatusBadRequest, "INVALID_JSON", "Malformed receipt payload.", reqID)
+		return
+	}
+
+	res, err := h.service.ScanReceipt(r.Context(), userID, req.ImageBase64, req.MimeType)
+	if err != nil {
+		h.handleError(w, reqID, err)
+		return
+	}
+
+	httpx.JSON(w, http.StatusOK, map[string]any{"scan": res})
+}
+
 func (h *Handler) handleError(w http.ResponseWriter, reqID string, err error) {
 	switch {
 	case errors.Is(err, domain.ErrInvalidTransactionType),
@@ -396,11 +429,20 @@ func (h *Handler) handleError(w http.ResponseWriter, reqID string, err error) {
 		errors.Is(err, domain.ErrCategoryMismatch),
 		errors.Is(err, domain.ErrCategoryArchived),
 		errors.Is(err, domain.ErrCategoryNotAccessible),
-		errors.Is(err, domain.ErrInvalidSort):
+		errors.Is(err, domain.ErrInvalidSort),
+		errors.Is(err, infrastructure.ErrInvalidReceiptImage),
+		errors.Is(err, infrastructure.ErrReceiptUnreadable):
 		httpx.Error(w, http.StatusBadRequest, "VALIDATION_ERROR", err.Error(), reqID)
+	case errors.Is(err, infrastructure.ErrScannerNotConfigured):
+		httpx.Error(w, http.StatusServiceUnavailable, "SCANNER_UNAVAILABLE", err.Error(), reqID)
+	case errors.Is(err, infrastructure.ErrScannerRateLimited):
+		httpx.Error(w, http.StatusTooManyRequests, "RATE_LIMITED", err.Error(), reqID)
+	case errors.Is(err, infrastructure.ErrScannerUpstream):
+		httpx.Error(w, http.StatusBadGateway, "SCANNER_ERROR", err.Error(), reqID)
 	case errors.Is(err, domain.ErrTransactionNotFound):
 		httpx.Error(w, http.StatusNotFound, "NOT_FOUND", err.Error(), reqID)
 	default:
+		slog.Error("transaction handler internal error", slog.String("request_id", reqID), slog.Any("error", err))
 		httpx.Error(w, http.StatusInternalServerError, "INTERNAL_ERROR", "An internal error occurred.", reqID)
 	}
 }

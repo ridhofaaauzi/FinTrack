@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { Download, History, Pencil, Plus, RotateCcw, SlidersHorizontal, Trash2, Upload, X } from 'lucide-react';
+import { Download, History, Pencil, Plus, RotateCcw, ScanLine, SlidersHorizontal, Sparkles, Trash2, Upload, X } from 'lucide-react';
 import { ConfirmDialog } from '@/components/feedback/ConfirmDialog';
 import { TransactionsSkeleton } from '@/components/feedback/PageSkeleton';
 import { PageHeader } from '@/components/layout/PageHeader';
@@ -11,9 +11,10 @@ import { CurrencyInput } from '@/components/ui/CurrencyInput';
 import { apiRequest, ApiError } from '@/lib/api-client';
 import { formatIDRForCSV } from '@/lib/csv';
 import { formatIDR } from '@/lib/money';
-import type { Category, CategoryType, PaymentMethod, Transaction, TransactionListResult } from '@/types/api';
+import type { Category, CategoryType, PaymentMethod, ScannedReceipt, Transaction, TransactionListResult } from '@/types/api';
 import { AuditLogModal } from './AuditLogModal';
 import { CsvImportModal } from './CsvImportModal';
+import { ReceiptScanModal } from './ReceiptScanModal';
 
 const PAYMENT_METHODS: Array<{ value: PaymentMethod; label: string }> = [
   { value: 'qris', label: 'QRIS' },
@@ -41,6 +42,8 @@ export function TransactionsPage() {
   // Filters & pagination
   const [showImportModal, setShowImportModal] = useState(false);
   const [showAuditModal, setShowAuditModal] = useState(false);
+  const [showScanModal, setShowScanModal] = useState(false);
+  const [scanNotice, setScanNotice] = useState<'high' | 'medium' | 'low' | null>(null);
   const [showMobileFilters, setShowMobileFilters] = useState(false);
   const [filterType, setFilterType] = useState('');
   const [filterCategoryId, setFilterCategoryId] = useState('');
@@ -130,6 +133,7 @@ export function TransactionsPage() {
       setAmount('');
       setAdminFee('');
       setDescription('');
+      setScanNotice(null);
       invalidateFinanceQueries();
       toast.success('Transaksi berhasil disimpan.');
     },
@@ -472,6 +476,24 @@ export function TransactionsPage() {
     filterType || filterCategoryId || filterPaymentMethod || filterFrom || filterTo || sortBy !== 'occurred_at_desc',
   );
 
+  const handleReceiptScanned = (scan: ScannedReceipt) => {
+    setFormError(null);
+    setTxType(scan.transaction_type);
+    setAmount(scan.amount > 0 ? String(scan.amount) : '');
+    setAdminFee(scan.transaction_type === 'expense' && scan.admin_fee > 0 ? String(scan.admin_fee) : '');
+    setCategoryId(scan.category_id ?? '');
+    if (scan.occurred_date) {
+      setOccurredDate(scan.occurred_date);
+    }
+    if (scan.payment_method) {
+      setPaymentMethod(scan.payment_method);
+    }
+    if (scan.description) {
+      setDescription(scan.description);
+    }
+    setScanNotice(scan.confidence);
+  };
+
   const allCategories = catData?.categories ?? [];
   const createCategories = allCategories.filter((c) => c.category_type === txType);
   const editCategories = editingTx ? allCategories.filter((c) => c.category_type === editingTx.transaction_type) : [];
@@ -494,33 +516,62 @@ export function TransactionsPage() {
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-base font-semibold text-slate-900">{t('transactions.newTitle')}</h2>
-          <div className="inline-flex rounded-xl bg-slate-100 p-1">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={() => {
-                setTxType('expense');
-                setCategoryId('');
-              }}
-              className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold ${
-                txType === 'expense' ? 'bg-white text-rose-700 shadow-xs' : 'text-slate-600'
-              }`}
+              onClick={() => setShowScanModal(true)}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-[#E6F7EF] px-3 py-1.5 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-100"
             >
-              {t('common.expense')}
+              <ScanLine className="h-3.5 w-3.5" />
+              {t('transactions.scanReceipt')}
             </button>
-            <button
-              type="button"
-              onClick={() => {
-                setTxType('income');
-                setCategoryId('');
-              }}
-              className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold ${
-                txType === 'income' ? 'bg-white text-emerald-700 shadow-xs' : 'text-slate-600'
-              }`}
-            >
-              {t('common.income')}
-            </button>
+            <div className="inline-flex rounded-xl bg-slate-100 p-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setTxType('expense');
+                  setCategoryId('');
+                }}
+                className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold ${
+                  txType === 'expense' ? 'bg-white text-rose-700 shadow-xs' : 'text-slate-600'
+                }`}
+              >
+                {t('common.expense')}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setTxType('income');
+                  setCategoryId('');
+                }}
+                className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold ${
+                  txType === 'income' ? 'bg-white text-emerald-700 shadow-xs' : 'text-slate-600'
+                }`}
+              >
+                {t('common.income')}
+              </button>
+            </div>
           </div>
         </div>
+
+        {scanNotice && (
+          <div className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs text-emerald-800">
+            <span className="flex items-center gap-2">
+              <Sparkles className="h-4 w-4 shrink-0 text-emerald-600" />
+              <span>
+                {scanNotice === 'low' ? t('transactions.scanLowConfidence') : t('transactions.scanSuccessBanner')}
+              </span>
+            </span>
+            <button
+              type="button"
+              onClick={() => setScanNotice(null)}
+              aria-label={t('common.close')}
+              className="rounded-lg p-1 text-emerald-700 hover:bg-emerald-100"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        )}
 
         {formError && (
           <div role="alert" className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-sm text-rose-700">
@@ -1139,6 +1190,13 @@ export function TransactionsPage() {
       <AuditLogModal
         open={showAuditModal}
         onClose={() => setShowAuditModal(false)}
+      />
+
+      {/* AI Receipt Scanner Modal */}
+      <ReceiptScanModal
+        open={showScanModal}
+        onClose={() => setShowScanModal(false)}
+        onScanned={handleReceiptScanned}
       />
     </div>
   );
