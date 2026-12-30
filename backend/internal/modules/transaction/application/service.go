@@ -38,6 +38,7 @@ type CreateInput struct {
 	CategoryID                 *uuid.UUID
 	TransactionType            string
 	Amount                     int64
+	AdminFee                   int64
 	Description                *string
 	OccurredAt                 time.Time
 	PaymentMethod              *string
@@ -54,6 +55,13 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (domain.Transactio
 	}
 	if err := domain.ValidateAmount(in.Amount); err != nil {
 		return domain.Transaction{}, false, err
+	}
+	if in.AdminFee < 0 {
+		return domain.Transaction{}, false, domain.ErrInvalidAdminFee
+	}
+	adminFee := in.AdminFee
+	if txType != domain.TypeExpense {
+		adminFee = 0
 	}
 	if in.OccurredAt.IsZero() {
 		return domain.Transaction{}, false, domain.ErrInvalidOccurredAt
@@ -113,6 +121,7 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (domain.Transactio
 		CategoryID:                 in.CategoryID,
 		TransactionType:            txType,
 		Amount:                     in.Amount,
+		AdminFee:                   adminFee,
 		Description:                desc,
 		OccurredAt:                 in.OccurredAt,
 		PaymentMethod:              pm,
@@ -172,6 +181,7 @@ type UpdateInput struct {
 	CategoryID                 *uuid.UUID
 	ClearCategory              bool
 	Amount                     *int64
+	AdminFee                   *int64
 	Description                *string
 	OccurredAt                 *time.Time
 	PaymentMethod              *string
@@ -190,6 +200,16 @@ func (s *Service) Update(ctx context.Context, in UpdateInput) (domain.Transactio
 			return domain.Transaction{}, err
 		}
 		amount = *in.Amount
+	}
+
+	adminFee := existing.AdminFee
+	if existing.TransactionType != domain.TypeExpense {
+		adminFee = 0
+	} else if in.AdminFee != nil {
+		if *in.AdminFee < 0 {
+			return domain.Transaction{}, domain.ErrInvalidAdminFee
+		}
+		adminFee = *in.AdminFee
 	}
 
 	categoryID := existing.CategoryID
@@ -254,6 +274,7 @@ func (s *Service) Update(ctx context.Context, in UpdateInput) (domain.Transactio
 		BudgetPeriodID:             periodID,
 		CategoryID:                 categoryID,
 		Amount:                     amount,
+		AdminFee:                   adminFee,
 		Description:                desc,
 		OccurredAt:                 occurredAt,
 		PaymentMethod:              pm,
@@ -303,6 +324,13 @@ func (s *Service) BatchImport(ctx context.Context, userID uuid.UUID, inputs []Cr
 		}
 		if err := domain.ValidateAmount(in.Amount); err != nil {
 			return infrastructure.BatchImportCounts{}, err
+		}
+		if in.AdminFee < 0 {
+			return infrastructure.BatchImportCounts{}, domain.ErrInvalidAdminFee
+		}
+		adminFee := in.AdminFee
+		if txType != domain.TypeExpense {
+			adminFee = 0
 		}
 		if in.OccurredAt.IsZero() {
 			return infrastructure.BatchImportCounts{}, domain.ErrInvalidOccurredAt
@@ -357,6 +385,7 @@ func (s *Service) BatchImport(ctx context.Context, userID uuid.UUID, inputs []Cr
 			CategoryID:                 in.CategoryID,
 			TransactionType:            txType,
 			Amount:                     in.Amount,
+			AdminFee:                   adminFee,
 			Description:                desc,
 			OccurredAt:                 in.OccurredAt,
 			PaymentMethod:              pm,

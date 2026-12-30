@@ -26,7 +26,7 @@ func (r *Repository) ListCategoryBudgets(ctx context.Context, userID, periodID u
 		FROM category_budgets cb
 		INNER JOIN categories c ON c.id = cb.category_id
 		LEFT JOIN (
-			SELECT category_id, COALESCE(SUM(amount), 0) AS actual_spend
+			SELECT category_id, COALESCE(SUM(amount + admin_fee), 0) AS actual_spend
 			FROM transactions
 			WHERE user_id = $1
 			  AND budget_period_id = $2

@@ -25,7 +25,7 @@ func (r *Repository) GetCashPosition(ctx context.Context, userID uuid.UUID) (dom
 		SELECT
 			COALESCE((SELECT opening_balance FROM financial_profiles WHERE user_id = $1), 0),
 			COALESCE(SUM(CASE WHEN transaction_type = 'income' THEN amount ELSE 0 END), 0),
-			COALESCE(SUM(CASE WHEN transaction_type = 'expense' THEN amount ELSE 0 END), 0)
+			COALESCE(SUM(CASE WHEN transaction_type = 'expense' THEN amount + admin_fee ELSE 0 END), 0)
 		FROM transactions
 		WHERE user_id = $1
 		  AND status = 'posted'
@@ -43,7 +43,7 @@ func (r *Repository) GetRecentTransactions(ctx context.Context, userID uuid.UUID
 		limit = 5
 	}
 	rows, err := r.db.Query(ctx, `
-		SELECT t.id, t.category_id, c.name, t.transaction_type, t.amount,
+		SELECT t.id, t.category_id, c.name, t.transaction_type, t.amount, t.admin_fee,
 		       t.description, t.payment_method, t.occurred_at
 		FROM transactions t
 		LEFT JOIN categories c ON c.id = t.category_id
@@ -63,7 +63,7 @@ func (r *Repository) GetRecentTransactions(ctx context.Context, userID uuid.UUID
 		var item domain.RecentTransaction
 		if err := rows.Scan(
 			&item.ID, &item.CategoryID, &item.CategoryName, &item.TransactionType,
-			&item.Amount, &item.Description, &item.PaymentMethod, &item.OccurredAt,
+			&item.Amount, &item.AdminFee, &item.Description, &item.PaymentMethod, &item.OccurredAt,
 		); err != nil {
 			return nil, fmt.Errorf("scan recent transaction: %w", err)
 		}
@@ -84,8 +84,8 @@ func (r *Repository) GetRangeAggregates(ctx context.Context, userID uuid.UUID, s
 	err := r.db.QueryRow(ctx, `
 		SELECT
 			COALESCE(SUM(CASE WHEN transaction_type = 'income' THEN amount ELSE 0 END), 0),
-			COALESCE(SUM(CASE WHEN transaction_type = 'expense' THEN amount ELSE 0 END), 0),
-			COALESCE(SUM(CASE WHEN transaction_type = 'expense' AND counts_toward_variable_budget = true THEN amount ELSE 0 END), 0),
+			COALESCE(SUM(CASE WHEN transaction_type = 'expense' THEN amount + admin_fee ELSE 0 END), 0),
+			COALESCE(SUM(CASE WHEN transaction_type = 'expense' AND counts_toward_variable_budget = true THEN amount + admin_fee ELSE 0 END), 0),
 			COUNT(*)
 		FROM transactions
 		WHERE user_id = $1
@@ -110,7 +110,7 @@ func (r *Repository) GetBreakdownByCategory(ctx context.Context, userID uuid.UUI
 		SELECT
 			t.category_id,
 			COALESCE(c.name, 'Uncategorized') AS category_name,
-			SUM(t.amount) AS total_amount,
+			SUM(t.amount + t.admin_fee) AS total_amount,
 			COUNT(*) AS tx_count
 		FROM transactions t
 		LEFT JOIN categories c ON c.id = t.category_id
@@ -153,7 +153,7 @@ func (r *Repository) GetTrends(ctx context.Context, userID uuid.UUID, tz, granul
 		SELECT
 			to_char(date_trunc('%s', occurred_at AT TIME ZONE $2)::date, 'YYYY-MM-DD') AS bucket_date,
 			COALESCE(SUM(CASE WHEN transaction_type = 'income' THEN amount ELSE 0 END), 0) AS total_income,
-			COALESCE(SUM(CASE WHEN transaction_type = 'expense' THEN amount ELSE 0 END), 0) AS total_expenses
+			COALESCE(SUM(CASE WHEN transaction_type = 'expense' THEN amount + admin_fee ELSE 0 END), 0) AS total_expenses
 		FROM transactions
 		WHERE user_id = $1
 		  AND occurred_at >= $3

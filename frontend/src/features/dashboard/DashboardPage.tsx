@@ -437,14 +437,21 @@ export function DashboardPage() {
                       </p>
                     </div>
                   </div>
-                  <span
-                    className={`text-sm font-semibold ${
-                      tx.transaction_type === 'income' ? 'text-emerald-700' : 'text-slate-900'
-                    }`}
-                  >
-                    {tx.transaction_type === 'income' ? '+' : '-'}
-                    {formatIDR(tx.amount)}
-                  </span>
+                  <div className="text-right">
+                    <span
+                      className={`text-sm font-semibold ${
+                        tx.transaction_type === 'income' ? 'text-emerald-700' : 'text-slate-900'
+                      }`}
+                    >
+                      {tx.transaction_type === 'income' ? '+' : '-'}
+                      {formatIDR(tx.amount + (tx.admin_fee ?? 0))}
+                    </span>
+                    {(tx.admin_fee ?? 0) > 0 && (
+                      <p className="text-[10px] text-slate-400">
+                        {t('transactions.inclAdminFee', { fee: formatIDR(tx.admin_fee ?? 0) })}
+                      </p>
+                    )}
+                  </div>
                 </li>
               ))}
             </ul>

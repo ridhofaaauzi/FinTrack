@@ -29,6 +29,7 @@ var validPaymentMethods = map[string]struct{}{
 var (
 	ErrInvalidTransactionType = errors.New("transaction_type must be 'income' or 'expense'")
 	ErrInvalidAmount          = errors.New("amount must be greater than zero")
+	ErrInvalidAdminFee        = errors.New("admin_fee must be zero or greater")
 	ErrInvalidPaymentMethod   = errors.New("payment_method must be one of cash, debit, credit, transfer, e-wallet, qris, other")
 	ErrInvalidOccurredAt      = errors.New("occurred_at is required")
 	ErrInvalidDescription     = errors.New("description must be at most 500 characters")
@@ -48,6 +49,7 @@ type Transaction struct {
 	CategoryName               *string    `json:"category_name,omitempty"`
 	TransactionType            string     `json:"transaction_type"`
 	Amount                     int64      `json:"amount"`
+	AdminFee                   int64      `json:"admin_fee"`
 	Description                *string    `json:"description,omitempty"`
 	OccurredAt                 time.Time  `json:"occurred_at"`
 	PaymentMethod              *string    `json:"payment_method,omitempty"`

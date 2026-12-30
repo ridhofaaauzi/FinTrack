@@ -61,7 +61,7 @@ func (r *Repository) SyncLiveAlerts(ctx context.Context, userID uuid.UUID, now t
 				c.name AS category_name,
 				cb.limit_amount,
 				cb.warning_threshold_percent,
-				COALESCE(SUM(t.amount), 0) AS actual_spend
+				COALESCE(SUM(t.amount + t.admin_fee), 0) AS actual_spend
 			FROM category_budgets cb
 			INNER JOIN budget_periods bp ON bp.id = cb.budget_period_id AND bp.user_id = cb.user_id AND bp.status = 'active'
 			INNER JOIN categories c ON c.id = cb.category_id

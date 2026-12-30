@@ -81,6 +81,7 @@ type RecentTransaction struct {
 	CategoryName    *string    `json:"category_name,omitempty"`
 	TransactionType string     `json:"transaction_type"`
 	Amount          int64      `json:"amount"`
+	AdminFee        int64      `json:"admin_fee"`
 	Description     *string    `json:"description,omitempty"`
 	PaymentMethod   *string    `json:"payment_method,omitempty"`
 	OccurredAt      time.Time  `json:"occurred_at"`
