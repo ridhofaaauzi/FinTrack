@@ -6,6 +6,7 @@ import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import {
   ArrowLeftRight,
   BarChart3,
+  BookOpen,
   Briefcase,
   Download,
   Landmark,
@@ -53,6 +54,7 @@ export function AppLayout() {
     { to: '/recurring', label: t('nav.recurring'), icon: Repeat },
     { to: '/categories', label: t('nav.categories'), icon: Tag },
     { to: '/onboarding', label: t('nav.profile'), icon: Settings },
+    { to: '/guide', label: t('nav.guide'), icon: BookOpen },
   ];
 
   const { data: profileData } = useQuery({
