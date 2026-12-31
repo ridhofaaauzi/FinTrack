@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { AlertTriangle, Briefcase, CheckCircle2, Plus, Trash2 } from 'lucide-react';
+import { AlertTriangle, Briefcase, CheckCircle2, Plus, Repeat, Trash2 } from 'lucide-react';
 import { BudgetSkeleton } from '@/components/feedback/PageSkeleton';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { AnimatedIDR } from '@/components/ui/AnimatedIDR';
@@ -11,7 +11,7 @@ import { apiRequest, ApiError } from '@/lib/api-client';
 import { formatDisplayDate } from '@/lib/date';
 import { formatIDR } from '@/lib/money';
 import { queryKeys } from '@/lib/query-keys';
-import type { AllocationType, FinancialProfile, PeriodDetail, PeriodWorkSummary } from '@/types/api';
+import type { AllocationType, FinancialProfile, PeriodDetail, PeriodWorkSummary, RecurringTemplate } from '@/types/api';
 import { CategoryBudgetsSection } from './CategoryBudgetsSection';
 
 interface AllocationRow {
@@ -33,6 +33,13 @@ export function BudgetPlanPage() {
   const { data: profileData } = useQuery({
     queryKey: queryKeys.financialProfile,
     queryFn: () => apiRequest<{ financial_profile: FinancialProfile }>('/financial-profile'),
+    staleTime: 60_000,
+    retry: false,
+  });
+
+  const { data: recurringData } = useQuery({
+    queryKey: queryKeys.recurringTemplates,
+    queryFn: () => apiRequest<{ templates: RecurringTemplate[] }>('/recurring-templates'),
     staleTime: 60_000,
     retry: false,
   });
@@ -67,8 +74,17 @@ export function BudgetPlanPage() {
           amount: String(a.amount),
         })),
       );
+    } else if (data && workSummary?.pay_scheme === 'daily') {
+      const autoAmount =
+        workSummary.totals.accrued_total_pay > 0
+          ? workSummary.totals.accrued_total_pay
+          : workSummary.totals.projected_total_pay;
+      setBasis('actual_funds');
+      if (autoAmount > 0) {
+        setPlannedIncome(String(autoAmount));
+      }
     }
-  }, [data]);
+  }, [data, workSummary]);
 
   const mutation = useMutation({
     mutationFn: () => {
@@ -168,6 +184,39 @@ export function BudgetPlanPage() {
   const otherPct = Math.round((otherTotal / barDenom) * 100);
   const variablePct = Math.max(0, 100 - fixedPct - savingsPct - otherPct);
 
+  const toPeriodAmount = (tpl: RecurringTemplate): number => {
+    if (tpl.frequency === 'weekly') return tpl.amount * 4;
+    if (tpl.frequency === 'biweekly') return tpl.amount * 2;
+    return tpl.amount;
+  };
+  const activeRecurring = (recurringData?.templates ?? []).filter((tpl) => tpl.is_active);
+  const activeRecurringExpenses = activeRecurring.filter((tpl) => tpl.transaction_type === 'expense');
+  const activeRecurringIncomes = activeRecurring.filter((tpl) => tpl.transaction_type === 'income');
+  const recurringExpensesTotal = activeRecurringExpenses.reduce((sum, tpl) => sum + toPeriodAmount(tpl), 0);
+  const recurringIncomesTotal = activeRecurringIncomes.reduce((sum, tpl) => sum + toPeriodAmount(tpl), 0);
+
+  const handlePullRecurringExpenses = () => {
+    if (activeRecurringExpenses.length === 0) return;
+    setRows((prev) => {
+      const cleaned = prev.filter((r) => r.name.trim() !== '' || Number(r.amount || '0') > 0);
+      const next = [...cleaned];
+      for (const tpl of activeRecurringExpenses) {
+        const label = tpl.description.trim() || tpl.category_name || t('budget.allocationFixed');
+        const periodAmt = String(toPeriodAmount(tpl));
+        const existingIdx = next.findIndex(
+          (r) => r.allocation_type === 'fixed' && r.name.trim().toLowerCase() === label.toLowerCase(),
+        );
+        if (existingIdx >= 0) {
+          next[existingIdx] = { ...next[existingIdx], amount: periodAmt };
+        } else {
+          next.push({ allocation_type: 'fixed', name: label, amount: periodAmt });
+        }
+      }
+      return next;
+    });
+    setStatusMsg(t('budget.pulledFixedToast', { count: activeRecurringExpenses.length }));
+  };
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -245,6 +294,58 @@ export function BudgetPlanPage() {
           </div>
         )}
 
+        {(activeRecurringExpenses.length > 0 || activeRecurringIncomes.length > 0) && (
+          <div className="flex flex-col gap-3 rounded-2xl border border-[#DCEBE4] bg-[#F5FBF8]/80 p-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-3">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-600">
+                <Repeat className="h-4 w-4" />
+              </div>
+              <div className="text-xs">
+                <p className="font-semibold text-[#132A23]">{t('budget.recurringSyncTitle')}</p>
+                <p className="mt-0.5 text-[#5B736B]">
+                  {activeRecurringExpenses.length > 0 && (
+                    <span>
+                      {t('budget.recurringExpenseMeta', {
+                        count: activeRecurringExpenses.length,
+                        total: formatIDR(recurringExpensesTotal),
+                      })}
+                    </span>
+                  )}
+                  {activeRecurringExpenses.length > 0 && activeRecurringIncomes.length > 0 && ' · '}
+                  {activeRecurringIncomes.length > 0 && (
+                    <span>
+                      {t('budget.recurringIncomeMeta', {
+                        count: activeRecurringIncomes.length,
+                        total: formatIDR(recurringIncomesTotal),
+                      })}
+                    </span>
+                  )}
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {activeRecurringIncomes.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setPlannedIncome(String(recurringIncomesTotal))}
+                  className="rounded-xl border border-[#DCEBE4] bg-white px-3 py-1.5 text-xs font-semibold text-[#132A23] transition hover:bg-[#E6F7EF]"
+                >
+                  {t('budget.useRecurringIncome')}
+                </button>
+              )}
+              {activeRecurringExpenses.length > 0 && (
+                <button
+                  type="button"
+                  onClick={handlePullRecurringExpenses}
+                  className="rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-700"
+                >
+                  {t('budget.pullFixedBills')}
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
         <div className="grid gap-5 sm:grid-cols-2">
           <div>
             <label htmlFor="planned-income" className="block text-sm font-medium text-slate-700">
@@ -269,7 +370,17 @@ export function BudgetPlanPage() {
             <select
               id="calc-basis"
               value={basis}
-              onChange={(e) => setBasis(e.target.value as 'planned_income' | 'actual_funds')}
+              onChange={(e) => {
+                const nextBasis = e.target.value as 'planned_income' | 'actual_funds';
+                setBasis(nextBasis);
+                if (workSummary?.pay_scheme === 'daily') {
+                  if (nextBasis === 'actual_funds' && workSummary.totals.accrued_total_pay > 0) {
+                    setPlannedIncome(String(workSummary.totals.accrued_total_pay));
+                  } else if (nextBasis === 'planned_income' && workSummary.totals.projected_total_pay > 0) {
+                    setPlannedIncome(String(workSummary.totals.projected_total_pay));
+                  }
+                }
+              }}
               className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
             >
               <option value="planned_income">{t('budget.basisPlanned')}</option>

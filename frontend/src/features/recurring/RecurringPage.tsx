@@ -574,7 +574,7 @@ export function RecurringPage() {
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700">
-                  Jadwal Eksekusi Berikutnya
+                  {t('recurring.nextRunLabel')}
                 </label>
                 <input
                   type="date"
@@ -583,6 +583,9 @@ export function RecurringPage() {
                   onChange={(e) => setNextRunDate(e.target.value)}
                   className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
                 />
+                <p className="mt-1 text-[11px] text-slate-500">
+                  {t('recurring.nextRunHint')}
+                </p>
               </div>
 
               <div className="flex justify-end gap-2 pt-2">
