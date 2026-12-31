@@ -1,9 +1,12 @@
 package middleware
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"testing"
+
+	"github.com/google/uuid"
 )
 
 func TestRequireTrustedOrigin(t *testing.T) {
@@ -76,5 +79,45 @@ func TestRateLimiter_UsesXForwardedFor(t *testing.T) {
 	handler.ServeHTTP(rec3, req3)
 	if rec3.Code != http.StatusOK {
 		t.Fatalf("expected 200 for different client IP behind proxy, got %d", rec3.Code)
+	}
+}
+
+func TestRateLimiter_ByUserOrIP(t *testing.T) {
+	rl := NewRateLimiter(1, 1)
+	handler := rl.MiddlewareByUserOrIP(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	}))
+
+	userA := uuid.New()
+	userB := uuid.New()
+
+	// User A first scan succeeds
+	req1 := httptest.NewRequest(http.MethodPost, "/api/v1/transactions/scan-receipt", nil)
+	req1 = req1.WithContext(context.WithValue(req1.Context(), UserIDKey, userA))
+	req1.Header.Set("X-Forwarded-For", "1.1.1.1")
+	rec1 := httptest.NewRecorder()
+	handler.ServeHTTP(rec1, req1)
+	if rec1.Code != http.StatusOK {
+		t.Fatalf("expected 200 for user A first scan, got %d", rec1.Code)
+	}
+
+	// User A second immediate scan from a DIFFERENT IP is still blocked (keyed by user ID)
+	req2 := httptest.NewRequest(http.MethodPost, "/api/v1/transactions/scan-receipt", nil)
+	req2 = req2.WithContext(context.WithValue(req2.Context(), UserIDKey, userA))
+	req2.Header.Set("X-Forwarded-For", "2.2.2.2")
+	rec2 := httptest.NewRecorder()
+	handler.ServeHTTP(rec2, req2)
+	if rec2.Code != http.StatusTooManyRequests {
+		t.Fatalf("expected 429 for user A second scan, got %d", rec2.Code)
+	}
+
+	// User B on the SAME shared Wi-Fi IP as User A still succeeds
+	req3 := httptest.NewRequest(http.MethodPost, "/api/v1/transactions/scan-receipt", nil)
+	req3 = req3.WithContext(context.WithValue(req3.Context(), UserIDKey, userB))
+	req3.Header.Set("X-Forwarded-For", "1.1.1.1")
+	rec3 := httptest.NewRecorder()
+	handler.ServeHTTP(rec3, req3)
+	if rec3.Code != http.StatusOK {
+		t.Fatalf("expected 200 for user B on shared IP, got %d", rec3.Code)
 	}
 }

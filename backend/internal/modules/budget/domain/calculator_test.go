@@ -118,21 +118,30 @@ func TestResolvePeriodBounds_EdgeCases(t *testing.T) {
 		t.Fatalf("expected remaining_days=1, got %d err=%v", rem, err)
 	}
 
-	// Payday day 31 in non-leap February 2026 -> [2026-01-31, 2026-02-28)
+	// Payday day 31 (end-of-month) on Dec 31 -> stays in December [2026-12-01, 2027-01-01)
+	bDec31, err := ResolvePeriodBounds(time.Date(2026, 12, 31, 0, 0, 0, 0, time.UTC), &day31, nil)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if bDec31.Start.Format("2006-01-02") != "2026-12-01" || bDec31.End.Format("2006-01-02") != "2027-01-01" {
+		t.Fatalf("expected 2026-12-01..2027-01-01, got %s..%s", bDec31.Start.Format("2006-01-02"), bDec31.End.Format("2006-01-02"))
+	}
+
+	// Payday day 31 in non-leap February 2026 -> full calendar month [2026-02-01, 2026-03-01)
 	b3, err := ResolvePeriodBounds(time.Date(2026, 2, 10, 0, 0, 0, 0, time.UTC), &day31, nil)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if b3.Start.Format("2006-01-02") != "2026-01-31" || b3.End.Format("2006-01-02") != "2026-02-28" {
-		t.Fatalf("expected 2026-01-31..2026-02-28, got %s..%s", b3.Start.Format("2006-01-02"), b3.End.Format("2006-01-02"))
+	if b3.Start.Format("2006-01-02") != "2026-02-01" || b3.End.Format("2006-01-02") != "2026-03-01" {
+		t.Fatalf("expected 2026-02-01..2026-03-01, got %s..%s", b3.Start.Format("2006-01-02"), b3.End.Format("2006-01-02"))
 	}
 
-	// Payday day 31 in leap February 2024 -> [2024-01-31, 2024-02-29)
+	// Payday day 31 in leap February 2024 -> full calendar month [2024-02-01, 2024-03-01)
 	b4, err := ResolvePeriodBounds(time.Date(2024, 2, 10, 0, 0, 0, 0, time.UTC), &day31, nil)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if b4.Start.Format("2006-01-02") != "2024-01-31" || b4.End.Format("2006-01-02") != "2024-02-29" {
-		t.Fatalf("expected 2024-01-31..2024-02-29, got %s..%s", b4.Start.Format("2006-01-02"), b4.End.Format("2006-01-02"))
+	if b4.Start.Format("2006-01-02") != "2024-02-01" || b4.End.Format("2006-01-02") != "2024-03-01" {
+		t.Fatalf("expected 2024-02-01..2024-03-01, got %s..%s", b4.Start.Format("2006-01-02"), b4.End.Format("2006-01-02"))
 	}
 }

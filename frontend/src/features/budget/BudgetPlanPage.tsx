@@ -8,9 +8,10 @@ import { PageHeader } from '@/components/layout/PageHeader';
 import { AnimatedIDR } from '@/components/ui/AnimatedIDR';
 import { CurrencyInput } from '@/components/ui/CurrencyInput';
 import { apiRequest, ApiError } from '@/lib/api-client';
+import { formatDisplayDate } from '@/lib/date';
 import { formatIDR } from '@/lib/money';
 import { queryKeys } from '@/lib/query-keys';
-import type { AllocationType, PeriodDetail, PeriodWorkSummary } from '@/types/api';
+import type { AllocationType, FinancialProfile, PeriodDetail, PeriodWorkSummary } from '@/types/api';
 import { CategoryBudgetsSection } from './CategoryBudgetsSection';
 
 interface AllocationRow {
@@ -20,12 +21,19 @@ interface AllocationRow {
 }
 
 export function BudgetPlanPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const queryClient = useQueryClient();
 
   const { data, isPending, isFetching, error, refetch } = useQuery({
     queryKey: ['budget-current'],
     queryFn: () => apiRequest<PeriodDetail>('/budget-periods/current'),
+    retry: false,
+  });
+
+  const { data: profileData } = useQuery({
+    queryKey: queryKeys.financialProfile,
+    queryFn: () => apiRequest<{ financial_profile: FinancialProfile }>('/financial-profile'),
+    staleTime: 60_000,
     retry: false,
   });
 
@@ -167,10 +175,15 @@ export function BudgetPlanPage() {
         description={
           data
             ? t('pages.budgetDesc', {
-                start: data.period.start_date,
-                end: data.period.end_date,
+                start: formatDisplayDate(data.period.start_date, i18n.language),
+                end: formatDisplayDate(data.period.end_date, i18n.language),
                 days: data.metrics.remaining_days,
-                next: data.period.next_payday,
+                next: formatDisplayDate(
+                  profileData?.financial_profile.payday_day === 31
+                    ? data.period.end_date
+                    : data.period.next_payday,
+                  i18n.language,
+                ),
               })
             : undefined
         }

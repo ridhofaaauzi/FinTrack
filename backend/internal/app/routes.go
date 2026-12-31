@@ -51,6 +51,7 @@ func (a *App) newRouter() http.Handler {
 
 	authRateLimiter := middleware.NewRateLimiter(20, 10)
 	importRateLimiter := middleware.NewRateLimiter(10, 5)
+	receiptScanRateLimiter := middleware.NewRateLimiter(6, 3)
 
 	r.Route("/api/v1", func(api chi.Router) {
 		api.Get("/ping", func(w http.ResponseWriter, r *http.Request) {
@@ -93,7 +94,7 @@ func (a *App) newRouter() http.Handler {
 				tx.Get("/", a.transactionHandler.List)
 				tx.Post("/", a.transactionHandler.Create)
 				tx.With(importRateLimiter.Middleware).Post("/import", a.transactionHandler.BatchImport)
-				tx.With(importRateLimiter.Middleware).Post("/scan-receipt", a.transactionHandler.ScanReceipt)
+				tx.With(receiptScanRateLimiter.MiddlewareByUserOrIP).Post("/scan-receipt", a.transactionHandler.ScanReceipt)
 				tx.Get("/audit-logs", a.transactionHandler.ListAuditLogs)
 				tx.Get("/{id}", a.transactionHandler.GetByID)
 				tx.Patch("/{id}", a.transactionHandler.Update)

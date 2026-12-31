@@ -8,12 +8,13 @@ import { useToast } from '@/components/feedback/ToastContext';
 import { AnimatedIDR } from '@/components/ui/AnimatedIDR';
 import { apiRequest } from '@/lib/api-client';
 import { formatIDRForCSV } from '@/lib/csv';
+import { formatDisplayDate } from '@/lib/date';
 import { formatIDR } from '@/lib/money';
 import { queryKeys } from '@/lib/query-keys';
 import type { ReportsOverview } from '@/types/api';
 
 export function ReportsPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const toast = useToast();
   const [mode, setMode] = useState<'payday_period' | 'calendar_month'>('payday_period');
   const [month, setMonth] = useState(() => new Date().toISOString().slice(0, 7));
@@ -492,7 +493,8 @@ export function ReportsPage() {
               {summary.report_mode === 'payday_period' ? t('reports.paydayMode') : t('reports.calendarMode')}
             </span>
             <span>
-              • {summary.start_date} {t('reports.dateRangeSep')} {summary.end_date}
+              • {formatDisplayDate(summary.start_date, i18n.language)} {t('reports.dateRangeSep')}{' '}
+              {formatDisplayDate(summary.end_date, i18n.language)}
             </span>
           </div>
 

@@ -70,6 +70,14 @@ func ResolvePeriodBounds(todayLocal time.Time, paydayDay *int16, nextPaydayOverr
 	}
 
 	day := int(*paydayDay)
+	// End-of-month payday (day == 31): align to full calendar month [YYYY-MM-01, next-month-01)
+	// so the active period covers 1st through 28/29/30/31 and only rolls over on the 1st of next month.
+	if day == 31 {
+		start := time.Date(today.Year(), today.Month(), 1, 0, 0, 0, 0, time.UTC)
+		end := start.AddDate(0, 1, 0)
+		return PeriodBounds{Start: start, End: end}, nil
+	}
+
 	thisMonthPayday := ClampDayOfMonth(today.Year(), today.Month(), day)
 
 	if !today.Before(thisMonthPayday) {
