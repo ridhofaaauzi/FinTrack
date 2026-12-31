@@ -36,6 +36,7 @@ import type {
   PeriodWorkSummary,
   RecurringTemplate,
   SavingsOverview,
+  WalletsOverview,
 } from '@/types/api';
 
 function StatusBadge({ status, inverted = false }: { status: 'safe' | 'warning' | 'exceeded'; inverted?: boolean }) {
@@ -99,6 +100,12 @@ export function DashboardPage() {
   const { data: savingsOverview } = useQuery({
     queryKey: queryKeys.savingsGoals(false),
     queryFn: () => apiRequest<SavingsOverview>('/savings-goals'),
+    enabled: Boolean(data),
+  });
+
+  const { data: walletsOverview } = useQuery({
+    queryKey: queryKeys.wallets(false),
+    queryFn: () => apiRequest<WalletsOverview>('/wallets'),
     enabled: Boolean(data),
   });
 
@@ -569,6 +576,64 @@ export function DashboardPage() {
                   </div>
                 );
               })}
+          </div>
+        </section>
+      )}
+
+      {/* Multi-Wallet Quick Strip */}
+      {walletsOverview && walletsOverview.wallets.length > 0 && (
+        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Wallet className="h-4 w-4 text-emerald-600" />
+              <h2 className="text-sm font-bold text-slate-900">{t('wallets.dashboardTitle')}</h2>
+            </div>
+            <Link to="/wallets" className="text-xs font-semibold text-emerald-700 hover:underline">
+              {t('wallets.manageWallets')}
+            </Link>
+          </div>
+          <div className="mt-3 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+            {walletsOverview.wallets.slice(0, 4).map((w) => {
+              const dotHex =
+                /^#[0-9a-fA-F]{6}$/.test(w.color)
+                  ? w.color
+                  : ({
+                      emerald: '#10b981',
+                      sky: '#0ea5e9',
+                      violet: '#8b5cf6',
+                      amber: '#f59e0b',
+                      rose: '#f43f5e',
+                      slate: '#64748b',
+                    }[w.color] ?? '#10b981');
+              return (
+                <Link
+                  key={w.id}
+                  to="/wallets"
+                  className="flex items-center justify-between gap-2 rounded-xl border border-[#DCEBE4]/80 bg-[#F5FBF8]/70 px-3.5 py-2.5 transition hover:border-emerald-300"
+                >
+                  <div className="flex min-w-0 items-center gap-2">
+                    <span
+                      className="h-2.5 w-2.5 shrink-0 rounded-full"
+                      style={{ backgroundColor: dotHex }}
+                      aria-hidden="true"
+                    />
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-bold text-[#132A23]">{w.name}</p>
+                      <p className="text-[10px] font-medium text-[#5B736B]">
+                        {t(`wallets.types.${w.wallet_type}`, { defaultValue: w.wallet_type })}
+                      </p>
+                    </div>
+                  </div>
+                  <span
+                    className={`shrink-0 text-xs font-extrabold tabular-nums ${
+                      w.current_balance < 0 ? 'text-rose-600' : 'text-emerald-700'
+                    }`}
+                  >
+                    <AnimatedIDR value={w.current_balance} />
+                  </span>
+                </Link>
+              );
+            })}
           </div>
         </section>
       )}

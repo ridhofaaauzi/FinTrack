@@ -7,6 +7,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"fintrack/backend/db"
 	"fintrack/backend/internal/config"
 	"fintrack/backend/internal/middleware"
 	budgetApp "fintrack/backend/internal/modules/budget/application"
@@ -36,6 +37,9 @@ import (
 	txApp "fintrack/backend/internal/modules/transaction/application"
 	txHTTP "fintrack/backend/internal/modules/transaction/delivery/http"
 	txInfra "fintrack/backend/internal/modules/transaction/infrastructure"
+	walletApp "fintrack/backend/internal/modules/wallet/application"
+	walletHTTP "fintrack/backend/internal/modules/wallet/delivery/http"
+	walletInfra "fintrack/backend/internal/modules/wallet/infrastructure"
 	worklogApp "fintrack/backend/internal/modules/worklog/application"
 	worklogHTTP "fintrack/backend/internal/modules/worklog/delivery/http"
 	worklogInfra "fintrack/backend/internal/modules/worklog/infrastructure"
@@ -60,11 +64,16 @@ type App struct {
 	recurringHandler   *recurringHTTP.Handler
 	notifHandler       *notifHTTP.Handler
 	worklogHandler     *worklogHTTP.Handler
+	walletHandler      *walletHTTP.Handler
 }
 
 func New(ctx context.Context, cfg config.Config, log *slog.Logger) (*App, error) {
 	pool, err := database.NewPool(ctx, cfg.DatabaseURL)
 	if err != nil {
+		return nil, err
+	}
+	if err := database.RunMigrations(ctx, pool, db.MigrationsFS, log); err != nil {
+		pool.Close()
 		return nil, err
 	}
 	return NewWithPool(cfg, log, pool), nil
@@ -127,6 +136,11 @@ func NewWithPool(cfg config.Config, log *slog.Logger, pool *pgxpool.Pool) *App {
 	worklogSvc := worklogApp.NewService(worklogRepo, budgetSvc, clk)
 	worklogHandler := worklogHTTP.NewHandler(worklogSvc)
 
+	// Multi-Wallet & Accounts module
+	walletRepo := walletInfra.NewRepository(pool)
+	walletSvc := walletApp.NewService(walletRepo)
+	walletHandler := walletHTTP.NewHandler(walletSvc)
+
 	a := &App{
 		Config:             cfg,
 		Logger:             log,
@@ -143,6 +157,7 @@ func NewWithPool(cfg config.Config, log *slog.Logger, pool *pgxpool.Pool) *App {
 		recurringHandler:   recurringHandler,
 		notifHandler:       notifHandler,
 		worklogHandler:     worklogHandler,
+		walletHandler:      walletHandler,
 	}
 	a.Router = a.newRouter()
 

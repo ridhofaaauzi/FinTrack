@@ -55,6 +55,7 @@ export function AppLayout() {
   ];
 
   const baseSecondaryNavItems = [
+    { to: '/wallets', label: t('nav.wallets'), icon: Wallet },
     { to: '/recurring', label: t('nav.recurring'), icon: Repeat },
     { to: '/categories', label: t('nav.categories'), icon: Tag },
     { to: '/onboarding', label: t('nav.profile'), icon: Settings },

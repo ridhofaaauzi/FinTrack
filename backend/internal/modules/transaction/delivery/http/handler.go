@@ -30,6 +30,8 @@ func NewHandler(service *application.Service) *Handler {
 
 type createTransactionRequest struct {
 	CategoryID                 *uuid.UUID `json:"category_id"`
+	WalletID                   *uuid.UUID `json:"wallet_id"`
+	DestinationWalletID        *uuid.UUID `json:"destination_wallet_id"`
 	TransactionType            string     `json:"transaction_type"`
 	Amount                     int64      `json:"amount"`
 	AdminFee                   int64      `json:"admin_fee"`
@@ -43,6 +45,9 @@ type createTransactionRequest struct {
 type updateTransactionRequest struct {
 	CategoryID                 *uuid.UUID `json:"category_id"`
 	ClearCategory              bool       `json:"clear_category"`
+	WalletID                   *uuid.UUID `json:"wallet_id"`
+	ClearWallet                bool       `json:"clear_wallet"`
+	DestinationWalletID        *uuid.UUID `json:"destination_wallet_id"`
 	Amount                     *int64     `json:"amount"`
 	AdminFee                   *int64     `json:"admin_fee"`
 	Description                *string    `json:"description"`
@@ -55,6 +60,10 @@ type transactionListItemResponse struct {
 	ID                         uuid.UUID  `json:"id"`
 	CategoryID                 *uuid.UUID `json:"category_id,omitempty"`
 	CategoryName               *string    `json:"category_name,omitempty"`
+	WalletID                   *uuid.UUID `json:"wallet_id,omitempty"`
+	WalletName                 *string    `json:"wallet_name,omitempty"`
+	DestinationWalletID        *uuid.UUID `json:"destination_wallet_id,omitempty"`
+	DestinationWalletName      *string    `json:"destination_wallet_name,omitempty"`
 	TransactionType            string     `json:"transaction_type"`
 	Amount                     int64      `json:"amount"`
 	AdminFee                   int64      `json:"admin_fee"`
@@ -84,6 +93,10 @@ func toListItemDTO(tx domain.Transaction) transactionListItemResponse {
 		ID:                         tx.ID,
 		CategoryID:                 tx.CategoryID,
 		CategoryName:               tx.CategoryName,
+		WalletID:                   tx.WalletID,
+		WalletName:                 tx.WalletName,
+		DestinationWalletID:        tx.DestinationWalletID,
+		DestinationWalletName:      tx.DestinationWalletName,
 		TransactionType:            tx.TransactionType,
 		Amount:                     tx.Amount,
 		AdminFee:                   tx.AdminFee,
@@ -126,6 +139,15 @@ func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		filter.CategoryID = &id
+	}
+
+	if walletRaw := strings.TrimSpace(q.Get("wallet_id")); walletRaw != "" {
+		id, err := uuid.Parse(walletRaw)
+		if err != nil {
+			httpx.Error(w, http.StatusBadRequest, "VALIDATION_ERROR", "Invalid wallet_id parameter.", reqID)
+			return
+		}
+		filter.WalletID = &id
 	}
 
 	if fromRaw := strings.TrimSpace(q.Get("from")); fromRaw != "" {
@@ -206,6 +228,8 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 	tx, createdNew, err := h.service.Create(r.Context(), application.CreateInput{
 		UserID:                     userID,
 		CategoryID:                 req.CategoryID,
+		WalletID:                   req.WalletID,
+		DestinationWalletID:        req.DestinationWalletID,
 		TransactionType:            req.TransactionType,
 		Amount:                     req.Amount,
 		AdminFee:                   req.AdminFee,
@@ -275,6 +299,9 @@ func (h *Handler) Update(w http.ResponseWriter, r *http.Request) {
 		TransactionID:              txID,
 		CategoryID:                 req.CategoryID,
 		ClearCategory:              req.ClearCategory,
+		WalletID:                   req.WalletID,
+		ClearWallet:                req.ClearWallet,
+		DestinationWalletID:        req.DestinationWalletID,
 		Amount:                     req.Amount,
 		AdminFee:                   req.AdminFee,
 		Description:                req.Description,
@@ -420,6 +447,7 @@ func (h *Handler) ScanReceipt(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) handleError(w http.ResponseWriter, reqID string, err error) {
 	switch {
 	case errors.Is(err, domain.ErrInvalidTransactionType),
+		errors.Is(err, domain.ErrInvalidTransferWallets),
 		errors.Is(err, domain.ErrInvalidAmount),
 		errors.Is(err, domain.ErrInvalidAdminFee),
 		errors.Is(err, domain.ErrInvalidPaymentMethod),

@@ -9,8 +9,9 @@ import (
 )
 
 const (
-	TypeIncome  = "income"
-	TypeExpense = "expense"
+	TypeIncome   = "income"
+	TypeExpense  = "expense"
+	TypeTransfer = "transfer"
 
 	StatusPosted = "posted"
 	StatusVoided = "voided"
@@ -27,7 +28,8 @@ var validPaymentMethods = map[string]struct{}{
 }
 
 var (
-	ErrInvalidTransactionType = errors.New("transaction_type must be 'income' or 'expense'")
+	ErrInvalidTransactionType = errors.New("transaction_type must be 'income', 'expense', or 'transfer'")
+	ErrInvalidTransferWallets = errors.New("transfer requires two different wallets (wallet_id and destination_wallet_id)")
 	ErrInvalidAmount          = errors.New("amount must be greater than zero")
 	ErrInvalidAdminFee        = errors.New("admin_fee must be zero or greater")
 	ErrInvalidPaymentMethod   = errors.New("payment_method must be one of cash, debit, credit, transfer, e-wallet, qris, other")
@@ -47,6 +49,10 @@ type Transaction struct {
 	BudgetPeriodID             *uuid.UUID `json:"budget_period_id,omitempty"`
 	CategoryID                 *uuid.UUID `json:"category_id,omitempty"`
 	CategoryName               *string    `json:"category_name,omitempty"`
+	WalletID                   *uuid.UUID `json:"wallet_id,omitempty"`
+	WalletName                 *string    `json:"wallet_name,omitempty"`
+	DestinationWalletID        *uuid.UUID `json:"destination_wallet_id,omitempty"`
+	DestinationWalletName      *string    `json:"destination_wallet_name,omitempty"`
 	TransactionType            string     `json:"transaction_type"`
 	Amount                     int64      `json:"amount"`
 	AdminFee                   int64      `json:"admin_fee"`
@@ -64,6 +70,7 @@ type ListFilter struct {
 	UserID          uuid.UUID
 	TransactionType string
 	CategoryID      *uuid.UUID
+	WalletID        *uuid.UUID
 	PaymentMethod   string
 	From            *time.Time
 	To              *time.Time
@@ -82,7 +89,7 @@ type ListResult struct {
 
 func ValidateType(raw string) (string, error) {
 	t := strings.ToLower(strings.TrimSpace(raw))
-	if t != TypeIncome && t != TypeExpense {
+	if t != TypeIncome && t != TypeExpense && t != TypeTransfer {
 		return "", ErrInvalidTransactionType
 	}
 	return t, nil
