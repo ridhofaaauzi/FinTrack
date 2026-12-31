@@ -305,6 +305,7 @@ export const en = {
     filteredIn: 'In',
     filteredOut: 'Out',
     filteredNet: 'Net',
+    allTime: 'All Time',
     methods: {
       qris: 'QRIS',
       'e-wallet': 'E-Wallet',
@@ -346,6 +347,12 @@ export const en = {
     catBudgetsTitle: 'Category Budgets (This Period)',
     catBudgetsDesc: 'Set spending limits per expense category without double-deducting from Variable Budget.',
     saveCatBudgets: 'Save Category Budgets',
+    recurringSyncTitle: 'Sync from Recurring Transactions',
+    recurringExpenseMeta: '{{count}} active fixed bills ({{total}}/period)',
+    recurringIncomeMeta: '{{count}} recurring income ({{total}}/period)',
+    pullFixedBills: 'Pull Fixed Bills',
+    useRecurringIncome: 'Use Recurring Income',
+    pulledFixedToast: 'Pulled {{count}} fixed bills from Recurring Transactions. Click Save to apply.',
   },
   savings: {
     showArchived: 'Show archived',
@@ -378,7 +385,9 @@ export const en = {
     newTemplate: 'New Template',
     emptyTitle: 'No recurring schedules yet',
     emptyDesc: 'Add your monthly salary or fixed bills like rent, electricity, and internet for 1-click processing each cycle.',
-    nextSchedule: 'Next scheduled:',
+    nextSchedule: 'Next record date:',
+    nextRunLabel: 'Next Record Date',
+    nextRunHint: 'The next date this recurring item becomes due to record.',
     generateNow: 'Record Now',
     freq: {
       monthly: 'Monthly',

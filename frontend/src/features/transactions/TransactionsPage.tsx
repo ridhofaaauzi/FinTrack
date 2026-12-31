@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
-import { Download, History, Pencil, Plus, RotateCcw, ScanLine, SlidersHorizontal, Sparkles, Trash2, Upload, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Download, History, Pencil, Plus, RotateCcw, ScanLine, SlidersHorizontal, Sparkles, Trash2, Upload, X } from 'lucide-react';
 import { ConfirmDialog } from '@/components/feedback/ConfirmDialog';
 import { TransactionsSkeleton } from '@/components/feedback/PageSkeleton';
 import { PageHeader } from '@/components/layout/PageHeader';
@@ -34,6 +34,37 @@ const SORT_OPTIONS = [
   { value: 'amount_asc', label: 'Nominal Terkecil' },
 ];
 
+const MONTHS_ID = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+const MONTHS_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+function getCurrentYearMonth(): string {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+}
+
+function getMonthBounds(ym: string): { from: string; to: string } {
+  const [y, m] = ym.split('-').map(Number);
+  if (!y || !m) return { from: '', to: '' };
+  const lastDay = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  return {
+    from: `${y}-${String(m).padStart(2, '0')}-01`,
+    to: `${y}-${String(m).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`,
+  };
+}
+
+function shiftMonth(ym: string, delta: number): string {
+  const [y, m] = ym.split('-').map(Number);
+  if (!y || !m) return ym;
+  const d = new Date(Date.UTC(y, m - 1 + delta, 1));
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+}
+
+function formatMonthLabel(ym: string, isEn: boolean): string {
+  const [y, m] = ym.split('-').map(Number);
+  if (!y || !m || m < 1 || m > 12) return ym;
+  return `${(isEn ? MONTHS_EN : MONTHS_ID)[m - 1]} ${y}`;
+}
+
 export function TransactionsPage() {
   const { t, i18n } = useTranslation();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -57,10 +88,28 @@ export function TransactionsPage() {
   const [filterType, setFilterType] = useState('');
   const [filterCategoryId, setFilterCategoryId] = useState('');
   const [filterPaymentMethod, setFilterPaymentMethod] = useState('');
-  const [filterFrom, setFilterFrom] = useState('');
-  const [filterTo, setFilterTo] = useState('');
+  const defaultMonth = getCurrentYearMonth();
+  const defaultBounds = getMonthBounds(defaultMonth);
+  const [activeMonth, setActiveMonth] = useState<string | null>(defaultMonth);
+  const [filterFrom, setFilterFrom] = useState(() => defaultBounds.from);
+  const [filterTo, setFilterTo] = useState(() => defaultBounds.to);
   const [sortBy, setSortBy] = useState('occurred_at_desc');
   const [page, setPage] = useState(1);
+
+  const selectMonthFilter = (ym: string) => {
+    const b = getMonthBounds(ym);
+    setActiveMonth(ym);
+    setFilterFrom(b.from);
+    setFilterTo(b.to);
+    setPage(1);
+  };
+
+  const selectAllTime = () => {
+    setActiveMonth(null);
+    setFilterFrom('');
+    setFilterTo('');
+    setPage(1);
+  };
 
   // Create form state
   const [txType, setTxType] = useState<CategoryType>('expense');
@@ -210,8 +259,9 @@ export function TransactionsPage() {
     setFilterType('');
     setFilterCategoryId('');
     setFilterPaymentMethod('');
-    setFilterFrom('');
-    setFilterTo('');
+    setActiveMonth(defaultMonth);
+    setFilterFrom(defaultBounds.from);
+    setFilterTo(defaultBounds.to);
     setSortBy('occurred_at_desc');
     setPage(1);
   };
@@ -482,7 +532,12 @@ export function TransactionsPage() {
   };
 
   const hasActiveFilters = Boolean(
-    filterType || filterCategoryId || filterPaymentMethod || filterFrom || filterTo || sortBy !== 'occurred_at_desc',
+    filterType ||
+      filterCategoryId ||
+      filterPaymentMethod ||
+      filterFrom !== defaultBounds.from ||
+      filterTo !== defaultBounds.to ||
+      sortBy !== 'occurred_at_desc',
   );
 
   const handleReceiptScanned = (scan: ScannedReceipt) => {
@@ -714,7 +769,51 @@ export function TransactionsPage() {
       {/* Filter Bar & List */}
       <div className="rounded-3xl border border-[#DCEBE4]/80 bg-white p-4 shadow-xs sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-2.5">
-          <h2 className="text-base font-semibold text-slate-900">{t('transactions.historyTitle')}</h2>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h2 className="text-base font-semibold text-slate-900">{t('transactions.historyTitle')}</h2>
+            {/* Quick Month Switcher + All Time toggle */}
+            <div className="inline-flex items-center gap-1 rounded-xl border border-[#DCEBE4] bg-[#F5FBF8] p-0.5">
+              <button
+                type="button"
+                aria-label="Previous month"
+                onClick={() => selectMonthFilter(shiftMonth(activeMonth ?? defaultMonth, -1))}
+                className="rounded-lg p-1 text-[#5B736B] transition hover:bg-white hover:text-[#132A23]"
+              >
+                <ChevronLeft className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => selectMonthFilter(activeMonth ?? defaultMonth)}
+                className={`min-w-[82px] rounded-lg px-2 py-1 text-center text-xs font-bold transition ${
+                  activeMonth
+                    ? 'bg-white text-[#132A23] shadow-2xs'
+                    : 'text-[#5B736B] hover:text-[#132A23]'
+                }`}
+              >
+                {formatMonthLabel(activeMonth ?? defaultMonth, i18n.language === 'en')}
+              </button>
+              <button
+                type="button"
+                aria-label="Next month"
+                onClick={() => selectMonthFilter(shiftMonth(activeMonth ?? defaultMonth, 1))}
+                className="rounded-lg p-1 text-[#5B736B] transition hover:bg-white hover:text-[#132A23]"
+              >
+                <ChevronRight className="h-3.5 w-3.5" />
+              </button>
+              <span className="h-4 w-px bg-[#DCEBE4]" aria-hidden="true" />
+              <button
+                type="button"
+                onClick={selectAllTime}
+                className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
+                  !activeMonth && !filterFrom && !filterTo
+                    ? 'bg-emerald-600 text-white shadow-2xs'
+                    : 'text-[#5B736B] hover:bg-white hover:text-[#132A23]'
+                }`}
+              >
+                {t('transactions.allTime')}
+              </button>
+            </div>
+          </div>
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
@@ -820,6 +919,7 @@ export function TransactionsPage() {
             aria-label="From date"
             value={filterFrom}
             onChange={(e) => {
+              setActiveMonth(null);
               setFilterFrom(e.target.value);
               setPage(1);
             }}
@@ -831,6 +931,7 @@ export function TransactionsPage() {
             aria-label="To date"
             value={filterTo}
             onChange={(e) => {
+              setActiveMonth(null);
               setFilterTo(e.target.value);
               setPage(1);
             }}

@@ -305,6 +305,7 @@ export const id = {
     filteredIn: 'Masuk',
     filteredOut: 'Keluar',
     filteredNet: 'Selisih',
+    allTime: 'Semua Waktu',
     methods: {
       qris: 'QRIS',
       'e-wallet': 'E-Wallet',
@@ -346,6 +347,12 @@ export const id = {
     catBudgetsTitle: 'Anggaran per Kategori (Periode Ini)',
     catBudgetsDesc: 'Tetapkan batas belanja per kategori pengeluaran. Tidak mengurangi ulang Variable Budget utama.',
     saveCatBudgets: 'Simpan Anggaran Kategori',
+    recurringSyncTitle: 'Sinkronisasi dari Transaksi Rutin',
+    recurringExpenseMeta: '{{count}} tagihan tetap aktif ({{total}}/periode)',
+    recurringIncomeMeta: '{{count}} pemasukan rutin ({{total}}/periode)',
+    pullFixedBills: 'Tarik Tagihan Tetap',
+    useRecurringIncome: 'Pakai Pemasukan Rutin',
+    pulledFixedToast: '{{count}} tagihan tetap ditarik dari Transaksi Rutin. Klik Simpan untuk menerapkan.',
   },
   savings: {
     showArchived: 'Tampilkan arsip',
@@ -378,7 +385,9 @@ export const id = {
     newTemplate: 'Template Baru',
     emptyTitle: 'Belum ada jadwal transaksi rutin',
     emptyDesc: 'Tambahkan gaji bulanan atau tagihan tetap seperti kos, listrik, dan internet agar tinggal proses 1 klik tiap bulan.',
-    nextSchedule: 'Jadwal berikutnya:',
+    nextSchedule: 'Tanggal catat berikutnya:',
+    nextRunLabel: 'Tanggal Catat Berikutnya',
+    nextRunHint: 'Tanggal terdekat transaksi ini jatuh tempo dan siap dicatat.',
     generateNow: 'Catat Sekarang',
     freq: {
       monthly: 'Bulanan',
