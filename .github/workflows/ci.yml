@@ -45,7 +45,13 @@ jobs:
         env:
           PGPASSWORD: fintrack_dev_password
         run: |
-          for f in migrations/*.up.sql; do
+          shopt -s nullglob
+          files=(db/migrations/*.up.sql)
+          if [ ${#files[@]} -eq 0 ]; then
+            echo "No migration files found in db/migrations!"
+            exit 1
+          fi
+          for f in "${files[@]}"; do
             echo "Applying $f..."
             psql -h localhost -U fintrack -d fintrack -v ON_ERROR_STOP=1 -f "$f"
           done
