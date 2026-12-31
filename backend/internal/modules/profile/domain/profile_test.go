@@ -3,6 +3,7 @@ package domain
 import (
 	"errors"
 	"testing"
+	"time"
 )
 
 func TestValidateCurrency(t *testing.T) {
@@ -55,5 +56,34 @@ func TestValidateOpeningBalance(t *testing.T) {
 	}
 	if err := ValidateOpeningBalance(-1); !errors.Is(err, ErrNegativeBalance) {
 		t.Fatalf("expected ErrNegativeBalance, got %v", err)
+	}
+}
+
+func TestValidateWorkDaysScheduleAndCount(t *testing.T) {
+	if s, err := ValidateWorkDaysSchedule(""); err != nil || s != WorkScheduleMonFri {
+		t.Fatalf("empty schedule -> got %q err=%v, want %q", s, err, WorkScheduleMonFri)
+	}
+	if s, err := ValidateWorkDaysSchedule("mon_sat"); err != nil || s != WorkScheduleMonSat {
+		t.Fatalf("mon_sat -> got %q err=%v", s, err)
+	}
+	if s, err := ValidateWorkDaysSchedule("manual"); err != nil || s != WorkScheduleManual {
+		t.Fatalf("manual -> got %q err=%v", s, err)
+	}
+	if _, err := ValidateWorkDaysSchedule("weekend"); !errors.Is(err, ErrInvalidWorkDaysSchedule) {
+		t.Fatalf("expected ErrInvalidWorkDaysSchedule, got %v", err)
+	}
+
+	// Jan 2027: 21 Mon-Fri, 26 Mon-Sat; Feb 2027: 20 Mon-Fri, 24 Mon-Sat; Mar 2027: 23 Mon-Fri
+	if got := CountWorkingDaysInMonth(2027, time.January, WorkScheduleMonFri); got != 21 {
+		t.Errorf("Jan 2027 Mon-Fri = %d, want 21", got)
+	}
+	if got := CountWorkingDaysInMonth(2027, time.February, WorkScheduleMonFri); got != 20 {
+		t.Errorf("Feb 2027 Mon-Fri = %d, want 20", got)
+	}
+	if got := CountWorkingDaysInMonth(2027, time.March, WorkScheduleMonFri); got != 23 {
+		t.Errorf("Mar 2027 Mon-Fri = %d, want 23", got)
+	}
+	if got := CountWorkingDaysInMonth(2027, time.February, WorkScheduleMonSat); got != 24 {
+		t.Errorf("Feb 2027 Mon-Sat = %d, want 24", got)
 	}
 }

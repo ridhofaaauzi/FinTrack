@@ -17,14 +17,19 @@ var (
 	ErrPaydayRequired         = errors.New("at least one of payday_day or next_payday_override must be provided")
 	ErrNegativeBalance        = errors.New("opening_balance must be zero or greater")
 	ErrInvalidPayScheme       = errors.New("pay_scheme must be 'monthly' or 'daily'")
-	ErrNegativeDailyRate      = errors.New("daily_rate must be zero or greater")
-	ErrNegativeOvertimeRate   = errors.New("overtime_hourly_rate must be zero or greater")
-	ErrInvalidTargetWorkDays  = errors.New("target_work_days must be between 1 and 31")
+	ErrNegativeDailyRate       = errors.New("daily_rate must be zero or greater")
+	ErrNegativeOvertimeRate    = errors.New("overtime_hourly_rate must be zero or greater")
+	ErrInvalidTargetWorkDays   = errors.New("target_work_days must be between 1 and 31")
+	ErrInvalidWorkDaysSchedule = errors.New("work_days_schedule must be 'mon_fri', 'mon_sat', or 'manual'")
 )
 
 const (
 	PaySchemeMonthly = "monthly"
 	PaySchemeDaily   = "daily"
+
+	WorkScheduleMonFri = "mon_fri"
+	WorkScheduleMonSat = "mon_sat"
+	WorkScheduleManual = "manual"
 )
 
 type FinancialProfile struct {
@@ -39,6 +44,7 @@ type FinancialProfile struct {
 	DailyRate          int64     `json:"daily_rate"`
 	OvertimeHourlyRate int64     `json:"overtime_hourly_rate"`
 	TargetWorkDays     int16     `json:"target_work_days"`
+	WorkDaysSchedule   string    `json:"work_days_schedule"`
 	SetupCompletedAt   *string   `json:"setup_completed_at"`
 	CreatedAt          time.Time `json:"created_at"`
 	UpdatedAt          time.Time `json:"updated_at"`
@@ -116,4 +122,46 @@ func ValidateTargetWorkDays(days *int16) (int16, error) {
 		return 0, ErrInvalidTargetWorkDays
 	}
 	return *days, nil
+}
+
+func ValidateWorkDaysSchedule(raw string) (string, error) {
+	s := strings.ToLower(strings.TrimSpace(raw))
+	if s == "" {
+		return WorkScheduleMonFri, nil
+	}
+	switch s {
+	case WorkScheduleMonFri, WorkScheduleMonSat, WorkScheduleManual:
+		return s, nil
+	default:
+		return "", ErrInvalidWorkDaysSchedule
+	}
+}
+
+// CountWorkingDaysInRange counts scheduled working days in [startInclusive, endExclusive).
+func CountWorkingDaysInRange(startInclusive, endExclusive time.Time, schedule string) int16 {
+	var count int16
+	for d := startInclusive; d.Before(endExclusive); d = d.AddDate(0, 0, 1) {
+		wd := d.Weekday()
+		switch schedule {
+		case WorkScheduleMonFri:
+			if wd >= time.Monday && wd <= time.Friday {
+				count++
+			}
+		case WorkScheduleMonSat:
+			if wd >= time.Monday && wd <= time.Saturday {
+				count++
+			}
+		}
+	}
+	if count < 1 {
+		return 1
+	}
+	return count
+}
+
+// CountWorkingDaysInMonth returns the number of scheduled working days in a calendar month.
+func CountWorkingDaysInMonth(year int, month time.Month, schedule string) int16 {
+	start := time.Date(year, month, 1, 0, 0, 0, 0, time.UTC)
+	end := start.AddDate(0, 1, 0)
+	return CountWorkingDaysInRange(start, end, schedule)
 }

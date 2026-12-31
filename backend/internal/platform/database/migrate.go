@@ -190,6 +190,7 @@ func detectExistingBaseline(ctx context.Context, conn *pgxpool.Conn) (int64, err
 		version int64
 		query   string
 	}{
+		{14, `SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'financial_profiles' AND column_name = 'work_days_schedule')`},
 		{13, `SELECT to_regclass('public.wallets') IS NOT NULL`},
 		{12, `SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'transactions' AND column_name = 'admin_fee')`},
 		{11, `SELECT to_regclass('public.work_logs') IS NOT NULL`},

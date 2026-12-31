@@ -78,10 +78,41 @@ type PeriodWorkSummary struct {
 	DailyRate          int64         `json:"daily_rate"`
 	OvertimeHourlyRate int64         `json:"overtime_hourly_rate"`
 	TargetWorkDays     int16         `json:"target_work_days"`
+	WorkDaysSchedule   string        `json:"work_days_schedule"`
 	Currency           string        `json:"currency"`
 	Totals             SummaryTotals `json:"totals"`
 	Settlement         *Settlement   `json:"settlement"`
 	Logs               []WorkLog     `json:"logs"`
+}
+
+// ResolveTargetWorkDays computes the effective target working days for [startInclusive, endExclusive)
+// based on the user's work schedule ('mon_fri', 'mon_sat', or 'manual').
+func ResolveTargetWorkDays(startInclusive, endExclusive time.Time, schedule string, manualTarget int16) int16 {
+	if schedule == "manual" {
+		if manualTarget < 1 {
+			return 22
+		}
+		return manualTarget
+	}
+
+	var count int16
+	for d := startInclusive; d.Before(endExclusive); d = d.AddDate(0, 0, 1) {
+		wd := d.Weekday()
+		switch schedule {
+		case "mon_sat":
+			if wd >= time.Monday && wd <= time.Saturday {
+				count++
+			}
+		default: // "mon_fri" (default automatic schedule)
+			if wd >= time.Monday && wd <= time.Friday {
+				count++
+			}
+		}
+	}
+	if count < 1 {
+		return 1
+	}
+	return count
 }
 
 func NormalizeAttendanceStatus(raw string) (string, error) {

@@ -29,7 +29,19 @@ func NewService(repo Repository, clk clock.Clock) *Service {
 }
 
 func (s *Service) GetProfile(ctx context.Context, userID uuid.UUID) (domain.FinancialProfile, error) {
-	return s.repo.FindByUserID(ctx, userID)
+	p, err := s.repo.FindByUserID(ctx, userID)
+	if err != nil {
+		return domain.FinancialProfile{}, err
+	}
+	if p.WorkDaysSchedule == domain.WorkScheduleMonFri || p.WorkDaysSchedule == domain.WorkScheduleMonSat {
+		loc, locErr := time.LoadLocation(p.Timezone)
+		if locErr != nil || p.Timezone == "" {
+			loc = time.UTC
+		}
+		todayLocal := s.clock.Now().In(loc)
+		p.TargetWorkDays = domain.CountWorkingDaysInMonth(todayLocal.Year(), todayLocal.Month(), p.WorkDaysSchedule)
+	}
+	return p, nil
 }
 
 type UpdateProfileInput struct {
@@ -42,6 +54,7 @@ type UpdateProfileInput struct {
 	DailyRate          int64
 	OvertimeHourlyRate int64
 	TargetWorkDays     *int16
+	WorkDaysSchedule   string
 }
 
 func (s *Service) UpdateProfile(ctx context.Context, userID uuid.UUID, input UpdateProfileInput) (domain.FinancialProfile, error) {
@@ -76,7 +89,7 @@ func (s *Service) UpdateProfile(ctx context.Context, userID uuid.UUID, input Upd
 		return domain.FinancialProfile{}, domain.ErrNegativeOvertimeRate
 	}
 
-	targetWorkDays, err := domain.ValidateTargetWorkDays(input.TargetWorkDays)
+	workSchedule, err := domain.ValidateWorkDaysSchedule(input.WorkDaysSchedule)
 	if err != nil {
 		return domain.FinancialProfile{}, err
 	}
@@ -84,6 +97,16 @@ func (s *Service) UpdateProfile(ctx context.Context, userID uuid.UUID, input Upd
 	loc, _ := time.LoadLocation(tz)
 	todayLocal := s.clock.Now().In(loc)
 	setupDate := time.Date(todayLocal.Year(), todayLocal.Month(), todayLocal.Day(), 0, 0, 0, 0, time.UTC)
+
+	var targetWorkDays int16
+	if workSchedule == domain.WorkScheduleManual {
+		targetWorkDays, err = domain.ValidateTargetWorkDays(input.TargetWorkDays)
+		if err != nil {
+			return domain.FinancialProfile{}, err
+		}
+	} else {
+		targetWorkDays = domain.CountWorkingDaysInMonth(todayLocal.Year(), todayLocal.Month(), workSchedule)
+	}
 
 	return s.repo.UpdateByUserID(ctx, infrastructure.UpdateParams{
 		UserID:             userID,
@@ -96,6 +119,7 @@ func (s *Service) UpdateProfile(ctx context.Context, userID uuid.UUID, input Upd
 		DailyRate:          input.DailyRate,
 		OvertimeHourlyRate: input.OvertimeHourlyRate,
 		TargetWorkDays:     targetWorkDays,
+		WorkDaysSchedule:   workSchedule,
 		SetupCompletedAt:   &setupDate,
 	})
 }

@@ -14,6 +14,7 @@ export interface AuthResponse {
 }
 
 export type PayScheme = 'monthly' | 'daily';
+export type WorkDaysSchedule = 'mon_fri' | 'mon_sat' | 'manual';
 
 export interface FinancialProfile {
   id: string;
@@ -27,6 +28,7 @@ export interface FinancialProfile {
   daily_rate: number;
   overtime_hourly_rate: number;
   target_work_days: number;
+  work_days_schedule: WorkDaysSchedule;
   setup_completed_at: string | null;
   created_at: string;
   updated_at: string;
@@ -83,6 +85,7 @@ export interface PeriodWorkSummary {
   daily_rate: number;
   overtime_hourly_rate: number;
   target_work_days: number;
+  work_days_schedule?: WorkDaysSchedule;
   currency: string;
   totals: WorkSummaryTotals;
   settlement: WorkSettlement | null;

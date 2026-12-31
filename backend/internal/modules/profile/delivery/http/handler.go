@@ -28,6 +28,7 @@ type updateProfileRequest struct {
 	DailyRate          int64   `json:"daily_rate"`
 	OvertimeHourlyRate int64   `json:"overtime_hourly_rate"`
 	TargetWorkDays     *int16  `json:"target_work_days"`
+	WorkDaysSchedule   string  `json:"work_days_schedule"`
 }
 
 func (h *Handler) GetProfile(w http.ResponseWriter, r *http.Request) {
@@ -71,6 +72,7 @@ func (h *Handler) UpdateProfile(w http.ResponseWriter, r *http.Request) {
 		DailyRate:          req.DailyRate,
 		OvertimeHourlyRate: req.OvertimeHourlyRate,
 		TargetWorkDays:     req.TargetWorkDays,
+		WorkDaysSchedule:   req.WorkDaysSchedule,
 	})
 	if err != nil {
 		h.handleError(w, reqID, err)
@@ -91,7 +93,8 @@ func (h *Handler) handleError(w http.ResponseWriter, reqID string, err error) {
 		errors.Is(err, domain.ErrInvalidPayScheme),
 		errors.Is(err, domain.ErrNegativeDailyRate),
 		errors.Is(err, domain.ErrNegativeOvertimeRate),
-		errors.Is(err, domain.ErrInvalidTargetWorkDays):
+		errors.Is(err, domain.ErrInvalidTargetWorkDays),
+		errors.Is(err, domain.ErrInvalidWorkDaysSchedule):
 		httpx.Error(w, http.StatusBadRequest, "VALIDATION_ERROR", err.Error(), reqID)
 	case errors.Is(err, domain.ErrProfileNotFound):
 		httpx.Error(w, http.StatusNotFound, "NOT_FOUND", err.Error(), reqID)
