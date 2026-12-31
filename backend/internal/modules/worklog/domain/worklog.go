@@ -6,6 +6,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+
+	"fintrack/backend/internal/shared/workdays"
 )
 
 const (
@@ -90,31 +92,13 @@ type PeriodWorkSummary struct {
 // ResolveTargetWorkDays computes the effective target working days for [startInclusive, endExclusive)
 // based on the user's work schedule ('mon_fri', 'mon_sat', or 'manual').
 func ResolveTargetWorkDays(startInclusive, endExclusive time.Time, schedule string, manualTarget int16) int16 {
-	if schedule == "manual" {
+	if schedule == workdays.ScheduleManual {
 		if manualTarget < 1 {
 			return 22
 		}
 		return manualTarget
 	}
-
-	var count int16
-	for d := startInclusive; d.Before(endExclusive); d = d.AddDate(0, 0, 1) {
-		wd := d.Weekday()
-		switch schedule {
-		case "mon_sat":
-			if wd >= time.Monday && wd <= time.Saturday {
-				count++
-			}
-		default: // "mon_fri" (default automatic schedule)
-			if wd >= time.Monday && wd <= time.Friday {
-				count++
-			}
-		}
-	}
-	if count < 1 {
-		return 1
-	}
-	return count
+	return workdays.CountInRange(startInclusive, endExclusive, schedule)
 }
 
 // ResolveEffectiveTargetWorkDays computes the target working days for [startInclusive, endExclusive)
@@ -132,7 +116,7 @@ func ResolveEffectiveTargetWorkDays(
 		if l.AttendanceStatus != StatusHoliday {
 			continue
 		}
-		if schedule == "manual" {
+		if schedule == workdays.ScheduleManual {
 			holidayOnWorkday++
 			continue
 		}
@@ -140,15 +124,8 @@ func ResolveEffectiveTargetWorkDays(
 		if err != nil {
 			continue
 		}
-		wd := d.Weekday()
-		if schedule == "mon_sat" {
-			if wd >= time.Monday && wd <= time.Saturday {
-				holidayOnWorkday++
-			}
-		} else {
-			if wd >= time.Monday && wd <= time.Friday {
-				holidayOnWorkday++
-			}
+		if workdays.IsScheduledDay(d.Weekday(), schedule) {
+			holidayOnWorkday++
 		}
 	}
 	effective := base - holidayOnWorkday

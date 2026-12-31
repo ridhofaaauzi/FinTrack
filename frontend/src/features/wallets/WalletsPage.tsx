@@ -20,8 +20,15 @@ import { PageHeader } from '@/components/layout/PageHeader';
 import { AnimatedIDR } from '@/components/ui/AnimatedIDR';
 import { CurrencyInput } from '@/components/ui/CurrencyInput';
 import { apiRequest, ApiError } from '@/lib/api-client';
+import { getLocalTodayISO } from '@/lib/date';
 import { formatIDR } from '@/lib/money';
 import { queryKeys } from '@/lib/query-keys';
+import {
+  isCustomHex,
+  resolveWalletHex as toPickerHex,
+  WALLET_COLOR_STYLES as COLOR_STYLES,
+  WALLET_PRESET_COLORS as WALLET_COLORS,
+} from '@/lib/wallet-colors';
 import type { WalletColor, WalletItem, WalletsOverview, WalletType } from '@/types/api';
 
 const WALLET_TYPE_META: Record<WalletType, { icon: LucideIcon }> = {
@@ -30,40 +37,6 @@ const WALLET_TYPE_META: Record<WalletType, { icon: LucideIcon }> = {
   cash: { icon: Banknote },
   other: { icon: Wallet },
 };
-
-const PRESET_COLOR_HEX: Record<string, string> = {
-  emerald: '#10b981',
-  sky: '#0ea5e9',
-  violet: '#8b5cf6',
-  amber: '#f59e0b',
-  rose: '#f43f5e',
-  slate: '#64748b',
-};
-
-const COLOR_STYLES: Record<string, { badge: string; dot: string; accent: string }> = {
-  emerald: { badge: 'bg-emerald-50 text-emerald-700', dot: 'bg-emerald-500', accent: 'border-emerald-200/80' },
-  sky: { badge: 'bg-sky-50 text-sky-700', dot: 'bg-sky-500', accent: 'border-sky-200/80' },
-  violet: { badge: 'bg-violet-50 text-violet-700', dot: 'bg-violet-500', accent: 'border-violet-200/80' },
-  amber: { badge: 'bg-amber-50 text-amber-700', dot: 'bg-amber-500', accent: 'border-amber-200/80' },
-  rose: { badge: 'bg-rose-50 text-rose-700', dot: 'bg-rose-500', accent: 'border-rose-200/80' },
-  slate: { badge: 'bg-slate-100 text-slate-700', dot: 'bg-slate-500', accent: 'border-slate-200/80' },
-};
-
-const WALLET_COLORS = ['emerald', 'sky', 'violet', 'amber', 'rose', 'slate'] as const;
-
-function isCustomHex(c: string): boolean {
-  return /^#[0-9a-fA-F]{6}$/.test(c);
-}
-
-function toPickerHex(c: string): string {
-  if (isCustomHex(c)) return c;
-  return PRESET_COLOR_HEX[c] ?? '#10b981';
-}
-
-function getLocalTodayISO(): string {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-}
 
 export function WalletsPage() {
   const { t } = useTranslation();

@@ -17,3 +17,11 @@ export function formatDisplayDate(iso: string, lang: string = 'id'): string {
   }
   return `${day} ${MONTHS_ID[monthIdx]} ${year}`;
 }
+
+/**
+ * Returns today's local calendar date formatted as YYYY-MM-DD.
+ */
+export function getLocalTodayISO(): string {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+}
