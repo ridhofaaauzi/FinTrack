@@ -16,6 +16,7 @@ import {
   Moon,
   PiggyBank,
   Repeat,
+  Search,
   Settings,
   Sun,
   Tag,
@@ -23,6 +24,7 @@ import {
   X,
 } from 'lucide-react';
 import { useTheme } from '@/app/providers/ThemeContext';
+import { OfflineBanner } from '@/components/feedback/OfflineBanner';
 import { useAuth } from '@/features/auth/AuthContext';
 import { usePwaInstall } from '@/hooks/usePwaInstall';
 import { setAppLanguage } from '@/i18n';
@@ -30,6 +32,7 @@ import { apiRequest } from '@/lib/api-client';
 import { queryKeys } from '@/lib/query-keys';
 import type { FinancialProfile } from '@/types/api';
 import { NotificationBell } from './NotificationBell';
+import { QuickActions } from './QuickActions';
 
 export function AppLayout() {
   const { t, i18n } = useTranslation();
@@ -38,6 +41,7 @@ export function AppLayout() {
   const { canInstall, install } = usePwaInstall();
   const location = useLocation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
 
   const currentLang = i18n.language === 'en' ? 'en' : 'id';
   const toggleLanguage = () => setAppLanguage(currentLang === 'id' ? 'en' : 'id');
@@ -120,6 +124,20 @@ export function AppLayout() {
             <NotificationBell align="left" />
           </div>
         </div>
+
+        <button
+          type="button"
+          onClick={() => setPaletteOpen(true)}
+          className="mb-3 flex shrink-0 items-center justify-between gap-2 rounded-2xl border border-[#DCEBE4] bg-[#F5FBF8] px-3 py-2 text-xs font-medium text-[#5B736B] transition hover:border-emerald-300 hover:text-[#132A23]"
+        >
+          <span className="flex items-center gap-2 truncate">
+            <Search className="h-3.5 w-3.5 shrink-0" />
+            <span className="truncate">{t('ux.quickSearchTrigger')}</span>
+          </span>
+          <kbd className="shrink-0 rounded-md border border-[#DCEBE4] bg-white px-1.5 py-0.5 font-sans text-[10px] font-semibold text-[#5B736B]">
+            Ctrl K
+          </kbd>
+        </button>
 
         <nav className="flex flex-1 flex-col gap-1 overflow-y-auto pr-1" aria-label="Navigasi utama">
           {allNavItems.map((item) => {
@@ -286,6 +304,9 @@ export function AppLayout() {
           </div>
         )}
 
+        {/* PWA Offline Status Banner */}
+        <OfflineBanner />
+
         {/* Main Content */}
         <main className="px-4 py-5 pb-24 sm:px-6 lg:px-8 lg:py-8 lg:pb-10">
           <motion.div
@@ -299,6 +320,16 @@ export function AppLayout() {
           </motion.div>
         </main>
       </div>
+
+      {/* Quick-Add FAB (Mobile) & Command Palette (Ctrl+K) */}
+      <QuickActions
+        navItems={allNavItems}
+        paletteOpen={paletteOpen}
+        onPaletteOpenChange={setPaletteOpen}
+        resolvedTheme={resolvedTheme}
+        onToggleTheme={toggleTheme}
+        onToggleLanguage={toggleLanguage}
+      />
 
       {/* Mobile Bottom Nav */}
       <nav

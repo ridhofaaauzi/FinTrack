@@ -26,11 +26,13 @@ import { PageHeader } from '@/components/layout/PageHeader';
 import { AnimatedIDR } from '@/components/ui/AnimatedIDR';
 import { useAuth } from '@/features/auth/AuthContext';
 import { apiRequest, ApiError } from '@/lib/api-client';
+import { formatDisplayDate } from '@/lib/date';
 import { formatIDR } from '@/lib/money';
 import { queryKeys } from '@/lib/query-keys';
 import type {
   CategoryBudgetsSummary,
   DashboardResponse,
+  FinancialProfile,
   PeriodWorkSummary,
   RecurringTemplate,
   SavingsOverview,
@@ -106,6 +108,13 @@ export function DashboardPage() {
     enabled: Boolean(data),
   });
 
+  const { data: profileData } = useQuery({
+    queryKey: queryKeys.financialProfile,
+    queryFn: () => apiRequest<{ financial_profile: FinancialProfile }>('/financial-profile'),
+    staleTime: 60_000,
+    retry: false,
+  });
+
   const { data: workSummary } = useQuery({
     queryKey: queryKeys.workLogsSummary(activePeriodId),
     queryFn: () =>
@@ -165,11 +174,21 @@ export function DashboardPage() {
   const startMs = Date.parse(`${data.period.start_date}T00:00:00Z`);
   const endMs = Date.parse(`${data.period.end_date}T00:00:00Z`);
   const totalPeriodDays =
-    Number.isFinite(startMs) && Number.isFinite(endMs) && endMs > startMs
-      ? Math.max(1, Math.round((endMs - startMs) / 86_400_000))
+    Number.isFinite(startMs) && Number.isFinite(endMs) && endMs >= startMs
+      ? Math.max(1, Math.round((endMs - startMs) / 86_400_000) + 1)
       : Math.max(1, data.period.remaining_days);
   const elapsedDays = Math.min(totalPeriodDays, Math.max(1, totalPeriodDays - data.period.remaining_days + 1));
   const cycleProgressPct = Math.min(100, Math.max(4, Math.round((elapsedDays / totalPeriodDays) * 100)));
+  const isEndOfMonthPayday = profileData?.financial_profile.payday_day === 31;
+  const displayNextPayday = isEndOfMonthPayday ? data.period.end_date : data.period.next_payday;
+  const nowLocal = new Date();
+  const todayLocalISO = `${nowLocal.getFullYear()}-${String(nowLocal.getMonth() + 1).padStart(2, '0')}-${String(nowLocal.getDate()).padStart(2, '0')}`;
+  const isPaydayToday = todayLocalISO === displayNextPayday;
+  const displayCountdownDays = isEndOfMonthPayday
+    ? Math.max(0, data.period.remaining_days - 1)
+    : isPaydayToday
+      ? 0
+      : data.period.remaining_days;
 
   const todayLimitPct =
     data.budget.daily_safe_limit > 0
@@ -194,7 +213,10 @@ export function DashboardPage() {
       {/* Header */}
       <PageHeader
         title={`${t('dashboard.hello')}${user?.display_name ? `, ${user.display_name.split(' ')[0]}` : ''}!`}
-        description={t('dashboard.paydayPeriod', { start: data.period.start_date, end: data.period.end_date })}
+        description={t('dashboard.paydayPeriod', {
+          start: formatDisplayDate(data.period.start_date, i18n.language),
+          end: formatDisplayDate(data.period.end_date, i18n.language),
+        })}
         actions={
           <>
             <Link
@@ -281,10 +303,22 @@ export function DashboardPage() {
 
           <div className="my-3">
             <p className="text-4xl font-extrabold text-slate-900 tabular-nums">
-              <NumberFlow value={data.period.remaining_days} />{' '}
+              <NumberFlow value={displayCountdownDays} />{' '}
               <span className="text-lg font-medium text-slate-500">{t('common.days')}</span>
             </p>
-            <p className="mt-1 text-xs text-slate-500">{t('dashboard.nextPayday', { date: data.period.next_payday })}</p>
+            <p
+              className={`mt-1 text-xs ${
+                isPaydayToday ? 'font-semibold text-emerald-700' : 'text-slate-500'
+              }`}
+            >
+              {isPaydayToday
+                ? t('dashboard.paydayToday', {
+                    date: formatDisplayDate(displayNextPayday, i18n.language),
+                  })
+                : t('dashboard.nextPayday', {
+                    date: formatDisplayDate(displayNextPayday, i18n.language),
+                  })}
+            </p>
 
             {/* Payday Cycle Progress Timeline */}
             <div className="mt-3.5 space-y-1.5">

@@ -47,10 +47,28 @@ func NewRateLimiter(requestsPerMinute int, burst int) *RateLimiter {
 func (rl *RateLimiter) Middleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ip := extractClientIP(r)
-		if !rl.allow(ip) {
+		if !rl.allow("ip:" + ip) {
 			reqID := GetRequestID(r.Context())
 			w.Header().Set("Retry-After", "60")
 			httpx.Error(w, http.StatusTooManyRequests, "RATE_LIMITED", "Too many requests. Please try again later.", reqID)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+// MiddlewareByUserOrIP rate-limits by authenticated user ID when present in context,
+// falling back to client IP. Ideal for expensive AI/external API endpoints like receipt scanning.
+func (rl *RateLimiter) MiddlewareByUserOrIP(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		key := "ip:" + extractClientIP(r)
+		if userID, ok := GetUserID(r.Context()); ok {
+			key = "user:" + userID.String()
+		}
+		if !rl.allow(key) {
+			reqID := GetRequestID(r.Context())
+			w.Header().Set("Retry-After", "60")
+			httpx.Error(w, http.StatusTooManyRequests, "RATE_LIMITED", "Too many scan requests. Please wait a minute and try again.", reqID)
 			return
 		}
 		next.ServeHTTP(w, r)

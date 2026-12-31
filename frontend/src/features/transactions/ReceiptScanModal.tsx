@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { AlertCircle, Camera, ImagePlus, Loader2, Sparkles, X } from 'lucide-react';
+import { AlertCircle, Camera, ImagePlus, Loader2, Sparkles, SwitchCamera, X } from 'lucide-react';
 import { apiRequest, ApiError } from '@/lib/api-client';
 import { compressReceiptImage } from '@/lib/image';
 import type { ScannedReceipt } from '@/types/api';
@@ -16,10 +16,79 @@ export function ReceiptScanModal({ open, onClose, onScanned }: ReceiptScanModalP
   const { t } = useTranslation();
   const cameraInputRef = useRef<HTMLInputElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const streamRef = useRef<MediaStream | null>(null);
 
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
+
+  // Live webcam / camera viewfinder state
+  const [cameraActive, setCameraActive] = useState(false);
+  const [cameraLoading, setCameraLoading] = useState(false);
+  const [facingMode, setFacingMode] = useState<'environment' | 'user'>('environment');
+
+  const stopCamera = useCallback(() => {
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((track) => track.stop());
+      streamRef.current = null;
+    }
+    if (videoRef.current) {
+      videoRef.current.srcObject = null;
+    }
+    setCameraActive(false);
+    setCameraLoading(false);
+  }, []);
+
+  const startCamera = useCallback(
+    async (mode: 'environment' | 'user') => {
+      // Fallback to native file/camera input if getUserMedia is unavailable
+      if (!navigator.mediaDevices?.getUserMedia) {
+        cameraInputRef.current?.click();
+        return;
+      }
+
+      stopCamera();
+      setErrorMsg(null);
+      setPreviewUrl(null);
+      setCameraActive(true);
+      setCameraLoading(true);
+
+      try {
+        let stream: MediaStream;
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: { ideal: mode }, width: { ideal: 1280 }, height: { ideal: 720 } },
+            audio: false,
+          });
+        } catch {
+          // Fallback for desktop webcams that reject facingMode constraints
+          stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+        }
+
+        streamRef.current = stream;
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+          await videoRef.current.play().catch(() => {});
+        }
+        setCameraLoading(false);
+      } catch {
+        stopCamera();
+        setErrorMsg(t('transactions.scanCameraDenied'));
+      }
+    },
+    [stopCamera, t],
+  );
+
+  // Ensure camera stream stops when modal closes or unmounts
+  useEffect(() => {
+    if (!open) {
+      stopCamera();
+    }
+    return () => {
+      stopCamera();
+    };
+  }, [open, stopCamera]);
 
   const scanMutation = useMutation({
     mutationFn: async (file: File) => {
@@ -36,6 +105,7 @@ export function ReceiptScanModal({ open, onClose, onScanned }: ReceiptScanModalP
     },
     onSuccess: (scan) => {
       setErrorMsg(null);
+      stopCamera();
       onScanned(scan);
       setPreviewUrl(null);
       onClose();
@@ -48,8 +118,38 @@ export function ReceiptScanModal({ open, onClose, onScanned }: ReceiptScanModalP
 
   const handleFile = (file: File | null | undefined) => {
     if (!file || scanMutation.isPending) return;
+    stopCamera();
     setErrorMsg(null);
     scanMutation.mutate(file);
+  };
+
+  const handleCaptureFrame = () => {
+    const video = videoRef.current;
+    if (!video || video.videoWidth === 0 || video.videoHeight === 0) return;
+
+    const canvas = document.createElement('canvas');
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    canvas.toBlob(
+      (blob) => {
+        if (!blob) return;
+        const capturedFile = new File([blob], `receipt-${Date.now()}.jpg`, { type: 'image/jpeg' });
+        stopCamera();
+        handleFile(capturedFile);
+      },
+      'image/jpeg',
+      0.92,
+    );
+  };
+
+  const handleSwitchCamera = () => {
+    const next = facingMode === 'environment' ? 'user' : 'environment';
+    setFacingMode(next);
+    void startCamera(next);
   };
 
   // Allow Ctrl+V paste of screenshots while modal is open
@@ -77,6 +177,7 @@ export function ReceiptScanModal({ open, onClose, onScanned }: ReceiptScanModalP
 
   const handleClose = () => {
     if (scanMutation.isPending) return;
+    stopCamera();
     setPreviewUrl(null);
     setErrorMsg(null);
     onClose();
@@ -134,7 +235,60 @@ export function ReceiptScanModal({ open, onClose, onScanned }: ReceiptScanModalP
         />
 
         <div className="mt-5 space-y-4">
-          {previewUrl ? (
+          {cameraActive ? (
+            <div className="space-y-3">
+              <div className="relative overflow-hidden rounded-2xl border border-[#DCEBE4] bg-slate-950">
+                <video
+                  ref={videoRef}
+                  autoPlay
+                  playsInline
+                  muted
+                  className="aspect-[4/3] w-full object-cover"
+                />
+                {/* Subtle receipt framing guide */}
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-4 rounded-xl border-2 border-dashed border-emerald-400/60"
+                />
+                {cameraLoading && (
+                  <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-slate-950/75 text-white">
+                    <Loader2 className="h-6 w-6 animate-spin text-emerald-400" />
+                    <p className="text-xs font-medium">{t('transactions.scanCameraStarting')}</p>
+                  </div>
+                )}
+              </div>
+
+              <div className="flex items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={stopCamera}
+                  className="rounded-xl border border-[#DCEBE4] bg-white px-3.5 py-2 text-xs font-semibold text-[#5B736B] transition hover:bg-[#F5FBF8]"
+                >
+                  {t('common.cancel')}
+                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleSwitchCamera}
+                    title={t('transactions.scanSwitchCamera')}
+                    aria-label={t('transactions.scanSwitchCamera')}
+                    className="inline-flex items-center justify-center rounded-xl border border-[#DCEBE4] bg-white p-2 text-[#132A23] transition hover:bg-[#E6F7EF]"
+                  >
+                    <SwitchCamera className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    disabled={cameraLoading}
+                    onClick={handleCaptureFrame}
+                    className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-emerald-700 disabled:opacity-50"
+                  >
+                    <Camera className="h-4 w-4" />
+                    {t('transactions.scanCaptureBtn')}
+                  </button>
+                </div>
+              </div>
+            </div>
+          ) : previewUrl ? (
             <div className="relative overflow-hidden rounded-2xl border border-[#DCEBE4] bg-slate-50">
               <img
                 src={previewUrl}
@@ -169,7 +323,7 @@ export function ReceiptScanModal({ open, onClose, onScanned }: ReceiptScanModalP
               <div className="grid gap-2.5 sm:grid-cols-2">
                 <button
                   type="button"
-                  onClick={() => cameraInputRef.current?.click()}
+                  onClick={() => void startCamera(facingMode)}
                   className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-3.5 py-2.5 text-xs font-semibold text-white shadow-xs transition hover:bg-emerald-700"
                 >
                   <Camera className="h-4 w-4" />

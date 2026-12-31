@@ -43,38 +43,86 @@ func NewService(repo Repository, budgetPeriod BudgetPeriodResolver, clk clock.Cl
 	}
 }
 
-func (s *Service) resolvePeriod(ctx context.Context, userID uuid.UUID, periodID *uuid.UUID) (uuid.UUID, time.Time, time.Time, error) {
+func (s *Service) resolvePeriodID(ctx context.Context, userID uuid.UUID, periodID *uuid.UUID) (uuid.UUID, error) {
 	if periodID != nil {
 		row, err := s.repo.FindPeriodByID(ctx, userID, *periodID)
 		if err != nil {
-			return uuid.Nil, time.Time{}, time.Time{}, err
+			return uuid.Nil, err
 		}
-		return row.ID, row.StartDate, row.EndDate, nil
+		return row.ID, nil
 	}
 
 	cur, err := s.budgetPeriod.GetCurrentPeriod(ctx, userID)
 	if err != nil {
-		return uuid.Nil, time.Time{}, time.Time{}, err
+		return uuid.Nil, err
 	}
-
-	start, err := time.Parse("2006-01-02", cur.Period.PeriodStart)
-	if err != nil {
-		return uuid.Nil, time.Time{}, time.Time{}, fmt.Errorf("parse period start: %w", err)
-	}
-	end, err := time.Parse("2006-01-02", cur.Period.NextPayday)
-	if err != nil {
-		return uuid.Nil, time.Time{}, time.Time{}, fmt.Errorf("parse period end: %w", err)
-	}
-	return cur.Period.ID, start, end, nil
+	return cur.Period.ID, nil
 }
 
-func (s *Service) GetSummary(ctx context.Context, userID uuid.UUID, periodID *uuid.UUID) (domain.PeriodWorkSummary, error) {
+// resolveWorkLogRange resolves [startInclusive, endExclusive) for work logs.
+// Priority:
+//  1. Explicit start_date & end_date (inclusive calendar dates, max 366 days)
+//  2. Explicit month (YYYY-MM -> full calendar month 1st to last day)
+//  3. Current calendar month in user's timezone (1st to 28/29/30/31)
+func resolveWorkLogRange(nowUTC time.Time, tz, monthParam, startParam, endParam string) (time.Time, time.Time, error) {
+	sTrim := strings.TrimSpace(startParam)
+	eTrim := strings.TrimSpace(endParam)
+	if sTrim != "" || eTrim != "" {
+		if sTrim == "" || eTrim == "" {
+			return time.Time{}, time.Time{}, domain.ErrInvalidWorkDate
+		}
+		start, _, err := domain.ParseWorkDate(sTrim)
+		if err != nil {
+			return time.Time{}, time.Time{}, err
+		}
+		end, _, err := domain.ParseWorkDate(eTrim)
+		if err != nil {
+			return time.Time{}, time.Time{}, err
+		}
+		if end.Before(start) || end.Sub(start) > 366*24*time.Hour {
+			return time.Time{}, time.Time{}, domain.ErrInvalidWorkDate
+		}
+		return start, end.AddDate(0, 0, 1), nil
+	}
+
+	trimmed := strings.TrimSpace(monthParam)
+	if trimmed != "" {
+		parsed, err := time.Parse("2006-01", trimmed)
+		if err != nil {
+			return time.Time{}, time.Time{}, domain.ErrInvalidWorkDate
+		}
+		start := time.Date(parsed.Year(), parsed.Month(), 1, 0, 0, 0, 0, time.UTC)
+		return start, start.AddDate(0, 1, 0), nil
+	}
+
+	loc, err := time.LoadLocation(tz)
+	if err != nil || tz == "" {
+		loc = time.UTC
+	}
+	localNow := nowUTC.In(loc)
+	start := time.Date(localNow.Year(), localNow.Month(), 1, 0, 0, 0, 0, time.UTC)
+	return start, start.AddDate(0, 1, 0), nil
+}
+
+type SummaryFilter struct {
+	PeriodID  *uuid.UUID
+	Month     string
+	StartDate string
+	EndDate   string
+}
+
+func (s *Service) GetSummary(ctx context.Context, userID uuid.UUID, filter SummaryFilter) (domain.PeriodWorkSummary, error) {
 	cfg, err := s.repo.GetProfileWageConfig(ctx, userID)
 	if err != nil {
 		return domain.PeriodWorkSummary{}, err
 	}
 
-	pID, startDate, endExclusive, err := s.resolvePeriod(ctx, userID, periodID)
+	pID, err := s.resolvePeriodID(ctx, userID, filter.PeriodID)
+	if err != nil {
+		return domain.PeriodWorkSummary{}, err
+	}
+
+	startDate, endExclusive, err := resolveWorkLogRange(s.clock.Now(), cfg.Timezone, filter.Month, filter.StartDate, filter.EndDate)
 	if err != nil {
 		return domain.PeriodWorkSummary{}, err
 	}
@@ -230,13 +278,21 @@ func (s *Service) DeleteLog(ctx context.Context, userID uuid.UUID, rawDate strin
 
 type SettlePeriodInput struct {
 	PeriodID      *uuid.UUID
+	Month         string
+	StartDate     string
+	EndDate       string
 	CategoryID    *uuid.UUID
 	SettledAmount *int64
 	Description   string
 }
 
 func (s *Service) SettlePeriod(ctx context.Context, userID uuid.UUID, input SettlePeriodInput) (domain.Settlement, error) {
-	summary, err := s.GetSummary(ctx, userID, input.PeriodID)
+	summary, err := s.GetSummary(ctx, userID, SummaryFilter{
+		PeriodID:  input.PeriodID,
+		Month:     input.Month,
+		StartDate: input.StartDate,
+		EndDate:   input.EndDate,
+	})
 	if err != nil {
 		return domain.Settlement{}, err
 	}

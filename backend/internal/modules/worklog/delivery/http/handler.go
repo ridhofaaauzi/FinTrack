@@ -40,7 +40,12 @@ func (h *Handler) GetSummary(w http.ResponseWriter, r *http.Request) {
 		periodID = &parsed
 	}
 
-	summary, err := h.service.GetSummary(r.Context(), userID, periodID)
+	summary, err := h.service.GetSummary(r.Context(), userID, application.SummaryFilter{
+		PeriodID:  periodID,
+		Month:     strings.TrimSpace(r.URL.Query().Get("month")),
+		StartDate: strings.TrimSpace(r.URL.Query().Get("start_date")),
+		EndDate:   strings.TrimSpace(r.URL.Query().Get("end_date")),
+	})
 	if err != nil {
 		h.handleError(w, reqID, err)
 		return
@@ -145,6 +150,9 @@ func (h *Handler) DeleteLog(w http.ResponseWriter, r *http.Request) {
 
 type settlePeriodRequest struct {
 	PeriodID      *string `json:"period_id"`
+	Month         string  `json:"month"`
+	StartDate     string  `json:"start_date"`
+	EndDate       string  `json:"end_date"`
 	CategoryID    *string `json:"category_id"`
 	SettledAmount *int64  `json:"settled_amount"`
 	Description   string  `json:"description"`
@@ -186,6 +194,9 @@ func (h *Handler) SettlePeriod(w http.ResponseWriter, r *http.Request) {
 
 	settlement, err := h.service.SettlePeriod(r.Context(), userID, application.SettlePeriodInput{
 		PeriodID:      periodID,
+		Month:         req.Month,
+		StartDate:     req.StartDate,
+		EndDate:       req.EndDate,
 		CategoryID:    categoryID,
 		SettledAmount: req.SettledAmount,
 		Description:   req.Description,
