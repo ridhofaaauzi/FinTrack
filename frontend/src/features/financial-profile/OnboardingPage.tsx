@@ -12,12 +12,26 @@ import { PasswordInput, PasswordStrengthMeter } from '@/components/ui/PasswordIn
 import { useAuth } from '@/features/auth/AuthContext';
 import { apiRequest, ApiError } from '@/lib/api-client';
 import { computePP35HourlyRate } from '@/lib/overtime';
-import type { FinancialProfile, PayScheme, User } from '@/types/api';
+import type { FinancialProfile, PayScheme, User, WorkDaysSchedule } from '@/types/api';
 
 const TIMEZONES = ['Asia/Jakarta', 'Asia/Makassar', 'Asia/Jayapura', 'UTC'];
 
+function countWorkingDaysInCurrentMonth(schedule: WorkDaysSchedule): number {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = now.getMonth();
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  let count = 0;
+  for (let day = 1; day <= daysInMonth; day++) {
+    const wd = new Date(year, month, day).getDay(); // 0=Sun..6=Sat
+    if (schedule === 'mon_fri' && wd >= 1 && wd <= 5) count++;
+    if (schedule === 'mon_sat' && wd >= 1 && wd <= 6) count++;
+  }
+  return Math.max(1, count);
+}
+
 export function OnboardingPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const toast = useToast();
@@ -36,9 +50,20 @@ export function OnboardingPage() {
   const [payScheme, setPayScheme] = useState<PayScheme>('monthly');
   const [dailyRate, setDailyRate] = useState<string>('220000');
   const [overtimeHourlyRate, setOvertimeHourlyRate] = useState<string>('0');
-  const [targetWorkDays, setTargetWorkDays] = useState<string>('22');
+  const [workDaysSchedule, setWorkDaysSchedule] = useState<WorkDaysSchedule>('mon_fri');
+  const [targetWorkDays, setTargetWorkDays] = useState<string>(() => String(countWorkingDaysInCurrentMonth('mon_fri')));
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const effectiveTargetWorkDays =
+    workDaysSchedule === 'manual'
+      ? Math.min(31, Math.max(1, Math.floor(Number(targetWorkDays || '22'))))
+      : countWorkingDaysInCurrentMonth(workDaysSchedule);
+
+  const currentMonthLabel = new Intl.DateTimeFormat(i18n.language === 'en' ? 'en-US' : 'id-ID', {
+    month: 'short',
+    year: 'numeric',
+  }).format(new Date());
 
   // Account & password state
   const [displayName, setDisplayName] = useState(user?.display_name ?? '');
@@ -65,7 +90,11 @@ export function OnboardingPage() {
       setPayScheme(p.pay_scheme ?? 'monthly');
       setDailyRate(String(p.daily_rate ?? 0));
       setOvertimeHourlyRate(String(p.overtime_hourly_rate ?? 0));
-      setTargetWorkDays(String(p.target_work_days ?? 22));
+      const sched: WorkDaysSchedule = p.work_days_schedule ?? 'mon_fri';
+      setWorkDaysSchedule(sched);
+      setTargetWorkDays(
+        String(sched === 'manual' ? (p.target_work_days ?? 22) : countWorkingDaysInCurrentMonth(sched)),
+      );
     }
   }, [data]);
 
@@ -75,7 +104,6 @@ export function OnboardingPage() {
       const parsedBalance = Math.max(0, Math.floor(Number(openingBalance || '0')));
       const parsedDailyRate = Math.max(0, Math.floor(Number(dailyRate || '0')));
       const parsedOvertimeRate = Math.max(0, Math.floor(Number(overtimeHourlyRate || '0')));
-      const parsedTargetDays = Math.min(31, Math.max(1, Math.floor(Number(targetWorkDays || '22'))));
       return apiRequest<{ financial_profile: FinancialProfile }>('/financial-profile', {
         method: 'PUT',
         body: JSON.stringify({
@@ -87,7 +115,8 @@ export function OnboardingPage() {
           pay_scheme: payScheme,
           daily_rate: parsedDailyRate,
           overtime_hourly_rate: parsedOvertimeRate,
-          target_work_days: parsedTargetDays,
+          target_work_days: effectiveTargetWorkDays,
+          work_days_schedule: workDaysSchedule,
         }),
       });
     },
@@ -292,69 +321,125 @@ export function OnboardingPage() {
           </div>
 
           {payScheme === 'daily' && (
-            <div className="grid gap-4 rounded-2xl border border-[#DCEBE4] bg-[#F5FBF8]/70 p-4 sm:grid-cols-3">
+            <div className="space-y-4 rounded-2xl border border-[#DCEBE4] bg-[#F5FBF8]/70 p-4">
+              {/* Work Days Schedule Mode Selector */}
               <div>
-                <label htmlFor="daily-rate" className="block text-xs font-semibold text-slate-700">
-                  {t('profile.dailyRateLabel')}
-                </label>
-                <CurrencyInput
-                  id="daily-rate"
-                  value={dailyRate}
-                  onValueChange={setDailyRate}
-                  placeholder="220.000"
-                  className="mt-1 w-full rounded-xl border border-slate-300 bg-white py-2 pr-3 text-sm focus:border-emerald-500 focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label htmlFor="target-work-days" className="block text-xs font-semibold text-slate-700">
-                  {t('profile.targetWorkDaysLabel')}
-                </label>
-                <input
-                  id="target-work-days"
-                  type="number"
-                  min={1}
-                  max={31}
-                  value={targetWorkDays}
-                  onChange={(e) => setTargetWorkDays(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <div className="flex items-center justify-between gap-2">
-                  <label htmlFor="overtime-rate" className="block text-xs font-semibold text-slate-700">
-                    {t('profile.overtimeRateLabel')}
-                  </label>
-                  {Number(dailyRate || 0) > 0 && (
+                <span className="block text-xs font-semibold text-slate-700">
+                  {t('profile.workDaysScheduleLabel')}
+                </span>
+                <div className="mt-1.5 grid grid-cols-1 gap-1.5 rounded-2xl bg-[#E6F7EF]/70 p-1 sm:grid-cols-3">
+                  {(
+                    [
+                      { value: 'mon_fri', label: t('profile.scheduleMonFri') },
+                      { value: 'mon_sat', label: t('profile.scheduleMonSat') },
+                      { value: 'manual', label: t('profile.scheduleManual') },
+                    ] as const
+                  ).map((opt) => (
                     <button
+                      key={opt.value}
                       type="button"
                       onClick={() => {
-                        const rate = computePP35HourlyRate(
-                          Number(dailyRate || 0),
-                          Math.max(1, Number(targetWorkDays || 22)),
-                        );
-                        if (rate > 0) setOvertimeHourlyRate(String(rate));
+                        setWorkDaysSchedule(opt.value);
+                        if (opt.value !== 'manual') {
+                          setTargetWorkDays(String(countWorkingDaysInCurrentMonth(opt.value)));
+                        }
                       }}
-                      className="shrink-0 text-[11px] font-semibold text-emerald-700 hover:underline"
+                      className={`rounded-xl px-3 py-2 text-xs font-semibold transition ${
+                        workDaysSchedule === opt.value
+                          ? 'bg-white text-[#132A23] shadow-xs'
+                          : 'text-[#5B736B] hover:text-[#132A23]'
+                      }`}
                     >
-                      {t('profile.calcPP35Rate')}
+                      {opt.label}
                     </button>
-                  )}
+                  ))}
                 </div>
-                <CurrencyInput
-                  id="overtime-rate"
-                  value={overtimeHourlyRate}
-                  onValueChange={setOvertimeHourlyRate}
-                  placeholder="35.000"
-                  className="mt-1 w-full rounded-xl border border-slate-300 bg-white py-2 pr-3 text-sm focus:border-emerald-500 focus:outline-none"
-                />
               </div>
 
-              <p className="text-xs text-[#5B736B] sm:col-span-3">
-                {t('profile.fullEstimate', { days: targetWorkDays || 22 })}{' '}
+              <div className="grid gap-4 sm:grid-cols-3">
+                <div>
+                  <label htmlFor="daily-rate" className="block text-xs font-semibold text-slate-700">
+                    {t('profile.dailyRateLabel')}
+                  </label>
+                  <CurrencyInput
+                    id="daily-rate"
+                    value={dailyRate}
+                    onValueChange={setDailyRate}
+                    placeholder="220.000"
+                    className="mt-1 w-full rounded-xl border border-slate-300 bg-white py-2 pr-3 text-sm focus:border-emerald-500 focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="target-work-days" className="block text-xs font-semibold text-slate-700">
+                    {t('profile.targetWorkDaysLabel')}
+                  </label>
+                  {workDaysSchedule === 'manual' ? (
+                    <input
+                      id="target-work-days"
+                      type="number"
+                      min={1}
+                      max={31}
+                      value={targetWorkDays}
+                      onChange={(e) => setTargetWorkDays(e.target.value)}
+                      className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
+                    />
+                  ) : (
+                    <div
+                      id="target-work-days"
+                      className="mt-1 flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-2 text-sm font-semibold text-emerald-900"
+                    >
+                      <span>
+                        {t('profile.autoWorkDaysBadge', {
+                          days: effectiveTargetWorkDays,
+                          month: currentMonthLabel,
+                        })}
+                      </span>
+                    </div>
+                  )}
+                </div>
+
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <label htmlFor="overtime-rate" className="block text-xs font-semibold text-slate-700">
+                      {t('profile.overtimeRateLabel')}
+                    </label>
+                    {Number(dailyRate || 0) > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const rate = computePP35HourlyRate(
+                            Number(dailyRate || 0),
+                            effectiveTargetWorkDays,
+                          );
+                          if (rate > 0) setOvertimeHourlyRate(String(rate));
+                        }}
+                        className="shrink-0 text-[11px] font-semibold text-emerald-700 hover:underline"
+                      >
+                        {t('profile.calcPP35Rate')}
+                      </button>
+                    )}
+                  </div>
+                  <CurrencyInput
+                    id="overtime-rate"
+                    value={overtimeHourlyRate}
+                    onValueChange={setOvertimeHourlyRate}
+                    placeholder="35.000"
+                    className="mt-1 w-full rounded-xl border border-slate-300 bg-white py-2 pr-3 text-sm focus:border-emerald-500 focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              {workDaysSchedule !== 'manual' && (
+                <p className="text-[11px] font-medium text-emerald-700">
+                  {t('profile.autoWorkDaysHint')}
+                </p>
+              )}
+
+              <p className="text-xs text-[#5B736B]">
+                {t('profile.fullEstimate', { days: effectiveTargetWorkDays })}{' '}
                 <strong className="text-[#132A23]">
-                  <AnimatedIDR value={Number(dailyRate || 0) * Number(targetWorkDays || 22)} />
+                  <AnimatedIDR value={Number(dailyRate || 0) * effectiveTargetWorkDays} />
                 </strong>{' '}
                 {t('profile.fullEstimateHint')}
               </p>

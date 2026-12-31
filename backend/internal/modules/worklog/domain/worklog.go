@@ -9,13 +9,14 @@ import (
 )
 
 const (
-	StatusFull   = "full"
-	StatusHalf   = "half"
-	StatusAbsent = "absent"
+	StatusFull    = "full"
+	StatusHalf    = "half"
+	StatusAbsent  = "absent"
+	StatusHoliday = "holiday"
 )
 
 var (
-	ErrInvalidAttendanceStatus = errors.New("attendance_status must be 'full', 'half', or 'absent'")
+	ErrInvalidAttendanceStatus = errors.New("attendance_status must be 'full', 'half', 'absent', or 'holiday'")
 	ErrInvalidWorkDate         = errors.New("work_date must be a valid YYYY-MM-DD date")
 	ErrInvalidOvertimeMinutes  = errors.New("overtime_minutes must be between 0 and 960")
 	ErrNegativeOvertimeAmount  = errors.New("overtime_amount must be zero or greater")
@@ -63,6 +64,7 @@ type SummaryTotals struct {
 	FullDaysCount      int     `json:"full_days_count"`
 	HalfDaysCount      int     `json:"half_days_count"`
 	AbsentDaysCount    int     `json:"absent_days_count"`
+	HolidayDaysCount   int     `json:"holiday_days_count"`
 	TotalOvertimeMins  int     `json:"total_overtime_minutes"`
 	AccruedBasePay     int64   `json:"accrued_base_pay"`
 	AccruedOvertimePay int64   `json:"accrued_overtime_pay"`
@@ -78,16 +80,88 @@ type PeriodWorkSummary struct {
 	DailyRate          int64         `json:"daily_rate"`
 	OvertimeHourlyRate int64         `json:"overtime_hourly_rate"`
 	TargetWorkDays     int16         `json:"target_work_days"`
+	WorkDaysSchedule   string        `json:"work_days_schedule"`
 	Currency           string        `json:"currency"`
 	Totals             SummaryTotals `json:"totals"`
 	Settlement         *Settlement   `json:"settlement"`
 	Logs               []WorkLog     `json:"logs"`
 }
 
+// ResolveTargetWorkDays computes the effective target working days for [startInclusive, endExclusive)
+// based on the user's work schedule ('mon_fri', 'mon_sat', or 'manual').
+func ResolveTargetWorkDays(startInclusive, endExclusive time.Time, schedule string, manualTarget int16) int16 {
+	if schedule == "manual" {
+		if manualTarget < 1 {
+			return 22
+		}
+		return manualTarget
+	}
+
+	var count int16
+	for d := startInclusive; d.Before(endExclusive); d = d.AddDate(0, 0, 1) {
+		wd := d.Weekday()
+		switch schedule {
+		case "mon_sat":
+			if wd >= time.Monday && wd <= time.Saturday {
+				count++
+			}
+		default: // "mon_fri" (default automatic schedule)
+			if wd >= time.Monday && wd <= time.Friday {
+				count++
+			}
+		}
+	}
+	if count < 1 {
+		return 1
+	}
+	return count
+}
+
+// ResolveEffectiveTargetWorkDays computes the target working days for [startInclusive, endExclusive)
+// and subtracts any logged 'holiday' days that fall on scheduled working days so national/company
+// holidays automatically reduce the monthly target (e.g., Jan 2027 Mon-Fri: 21 -> 20).
+func ResolveEffectiveTargetWorkDays(
+	startInclusive, endExclusive time.Time,
+	schedule string,
+	manualTarget int16,
+	logs []WorkLog,
+) int16 {
+	base := ResolveTargetWorkDays(startInclusive, endExclusive, schedule, manualTarget)
+	var holidayOnWorkday int16
+	for _, l := range logs {
+		if l.AttendanceStatus != StatusHoliday {
+			continue
+		}
+		if schedule == "manual" {
+			holidayOnWorkday++
+			continue
+		}
+		d, _, err := ParseWorkDate(l.WorkDate)
+		if err != nil {
+			continue
+		}
+		wd := d.Weekday()
+		if schedule == "mon_sat" {
+			if wd >= time.Monday && wd <= time.Saturday {
+				holidayOnWorkday++
+			}
+		} else {
+			if wd >= time.Monday && wd <= time.Friday {
+				holidayOnWorkday++
+			}
+		}
+	}
+	effective := base - holidayOnWorkday
+	if effective < 1 {
+		return 1
+	}
+	return effective
+}
+
 func NormalizeAttendanceStatus(raw string) (string, error) {
 	s := strings.ToLower(strings.TrimSpace(raw))
 	switch s {
-	case StatusFull, StatusHalf, StatusAbsent:
+	case StatusFull, StatusHalf, StatusAbsent, StatusHoliday:
 		return s, nil
 	default:
 		return "", ErrInvalidAttendanceStatus
@@ -112,7 +186,7 @@ func ComputeBasePay(status string, dailyRate int64) (int64, error) {
 		return dailyRate, nil
 	case StatusHalf:
 		return dailyRate / 2, nil
-	case StatusAbsent:
+	case StatusAbsent, StatusHoliday:
 		return 0, nil
 	default:
 		return 0, ErrInvalidAttendanceStatus
@@ -147,6 +221,8 @@ func ComputeSummary(logs []WorkLog, dailyRate int64, targetWorkDays int16) Summa
 			totals.HalfDaysCount++
 		case StatusAbsent:
 			totals.AbsentDaysCount++
+		case StatusHoliday:
+			totals.HolidayDaysCount++
 		}
 		totals.TotalOvertimeMins += l.OvertimeMinutes
 		totals.AccruedBasePay += l.BasePayAmount

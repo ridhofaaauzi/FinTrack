@@ -1,6 +1,9 @@
 package domain
 
-import "testing"
+import (
+	"testing"
+	"time"
+)
 
 func TestComputeBasePay(t *testing.T) {
 	tests := []struct {
@@ -87,5 +90,46 @@ func TestComputeSummary(t *testing.T) {
 	wantProjected := int64(655_000 + 4_290_000)
 	if summary.ProjectedTotalPay != wantProjected {
 		t.Fatalf("ProjectedTotalPay = %d, want %d", summary.ProjectedTotalPay, wantProjected)
+	}
+}
+
+func TestResolveTargetWorkDays(t *testing.T) {
+	// Jan 2027: 31 days -> 21 Mon-Fri, 26 Mon-Sat
+	janStart := time.Date(2027, time.January, 1, 0, 0, 0, 0, time.UTC)
+	janEnd := time.Date(2027, time.February, 1, 0, 0, 0, 0, time.UTC)
+	if got := ResolveTargetWorkDays(janStart, janEnd, "mon_fri", 22); got != 21 {
+		t.Errorf("Jan 2027 mon_fri = %d, want 21", got)
+	}
+	if got := ResolveTargetWorkDays(janStart, janEnd, "mon_sat", 22); got != 26 {
+		t.Errorf("Jan 2027 mon_sat = %d, want 26", got)
+	}
+
+	// Feb 2027: 28 days -> 20 Mon-Fri, 24 Mon-Sat
+	febStart := time.Date(2027, time.February, 1, 0, 0, 0, 0, time.UTC)
+	febEnd := time.Date(2027, time.March, 1, 0, 0, 0, 0, time.UTC)
+	if got := ResolveTargetWorkDays(febStart, febEnd, "mon_fri", 22); got != 20 {
+		t.Errorf("Feb 2027 mon_fri = %d, want 20", got)
+	}
+	if got := ResolveTargetWorkDays(febStart, febEnd, "mon_sat", 22); got != 24 {
+		t.Errorf("Feb 2027 mon_sat = %d, want 24", got)
+	}
+
+	// Manual mode returns stored manualTarget
+	if got := ResolveTargetWorkDays(febStart, febEnd, "manual", 18); got != 18 {
+		t.Errorf("manual = %d, want 18", got)
+	}
+
+	// Holiday on a scheduled workday (Fri 2027-01-01) reduces Jan 2027 Mon-Fri target from 21 -> 20
+	// Holiday on Sunday (2027-01-03) does NOT double-subtract on Mon-Fri
+	logs := []WorkLog{
+		{WorkDate: "2027-01-01", AttendanceStatus: StatusHoliday},
+		{WorkDate: "2027-01-03", AttendanceStatus: StatusHoliday},
+	}
+	if got := ResolveEffectiveTargetWorkDays(janStart, janEnd, "mon_fri", 22, logs); got != 20 {
+		t.Errorf("Jan 2027 mon_fri with Fri+Sun holiday = %d, want 20", got)
+	}
+
+	if base, err := ComputeBasePay(StatusHoliday, 220_000); err != nil || base != 0 {
+		t.Errorf("ComputeBasePay(holiday) = %d, err=%v; want 0, nil", base, err)
 	}
 }

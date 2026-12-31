@@ -23,6 +23,7 @@ import { useToast } from '@/components/feedback/ToastContext';
 import { CurrencyInput } from '@/components/ui/CurrencyInput';
 import { AnimatedIDR } from '@/components/ui/AnimatedIDR';
 import { apiRequest, ApiError } from '@/lib/api-client';
+import { getHolidaysInRange } from '@/lib/holidays-id';
 import { formatIDR } from '@/lib/money';
 import { computeOvertimeByMode, type OvertimeFormulaMode } from '@/lib/overtime';
 import { queryKeys } from '@/lib/query-keys';
@@ -171,6 +172,13 @@ function StatusBadge({ status }: { status: AttendanceStatus }) {
     return (
       <span className="inline-flex items-center rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800">
         {t('worklogs.statusHalf')}
+      </span>
+    );
+  }
+  if (status === 'holiday') {
+    return (
+      <span className="inline-flex items-center rounded-full bg-rose-50 px-2.5 py-0.5 text-[11px] font-semibold text-rose-700">
+        {t('worklogs.statusHoliday')}
       </span>
     );
   }
@@ -406,6 +414,35 @@ export function WorkLogsPage() {
     },
     onError: (err) => {
       toast.error(err instanceof ApiError ? err.message : t('feedback.workLogDeleteFailed'));
+    },
+  });
+
+  const unmarkedHolidays = useMemo(() => {
+    if (!summary) return [];
+    const loggedDates = new Set(summary.logs.map((l) => l.work_date));
+    return getHolidaysInRange(
+      summary.period_start,
+      summary.period_end,
+      summary.work_days_schedule ?? 'mon_fri',
+    ).filter((h) => !loggedDates.has(h.date));
+  }, [summary]);
+
+  const markHolidaysMutation = useMutation({
+    mutationFn: (dates: string[]) =>
+      apiRequest<{ saved_count: number }>('/work-logs/batch', {
+        method: 'POST',
+        body: JSON.stringify({
+          dates,
+          attendance_status: 'holiday',
+          skip_existing: true,
+        }),
+      }),
+    onSuccess: (res) => {
+      invalidateWorkQueries();
+      toast.success(t('worklogs.holidaysMarkedToast', { count: res.saved_count }));
+    },
+    onError: (err) => {
+      toast.error(err instanceof ApiError ? err.message : t('feedback.workLogSaveFailed'));
     },
   });
 
@@ -710,6 +747,8 @@ export function WorkLogsPage() {
               full: summary.totals.full_days_count,
               half: summary.totals.half_days_count,
             })}
+            {(summary.totals.holiday_days_count ?? 0) > 0 &&
+              t('worklogs.holidayCountSuffix', { count: summary.totals.holiday_days_count })}
           </p>
         </div>
 
@@ -744,6 +783,41 @@ export function WorkLogsPage() {
           </p>
         </div>
       </div>
+
+      {/* National Holidays 1-Click Suggestion Banner */}
+      {unmarkedHolidays.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-rose-200 bg-rose-50/60 p-4 shadow-xs sm:px-5">
+          <div className="min-w-0 flex-1">
+            <p className="text-xs font-bold text-rose-700">
+              {t('worklogs.holidayBannerTitle', { count: unmarkedHolidays.length })}
+            </p>
+            <p className="mt-0.5 text-xs text-[#5B736B]">
+              {t('worklogs.holidayBannerDesc')}
+            </p>
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {unmarkedHolidays.map((h) => (
+                <span
+                  key={h.date}
+                  className="inline-flex items-center gap-1 rounded-full border border-rose-200 bg-white px-2.5 py-0.5 text-[11px] font-semibold text-rose-700"
+                >
+                  <span>{formatDateID(h.date)}</span>
+                  <span className="opacity-75">· {isEn ? h.nameEn : h.nameId}</span>
+                </span>
+              ))}
+            </div>
+          </div>
+          <button
+            type="button"
+            disabled={markHolidaysMutation.isPending}
+            onClick={() => markHolidaysMutation.mutate(unmarkedHolidays.map((h) => h.date))}
+            className="shrink-0 rounded-xl bg-rose-600 px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-rose-700 disabled:opacity-60"
+          >
+            {markHolidaysMutation.isPending
+              ? t('common.saving')
+              : t('worklogs.markHolidaysBtn', { count: unmarkedHolidays.length })}
+          </button>
+        </div>
+      )}
 
       {/* Settlement Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-[#DCEBE4] bg-white p-5 shadow-xs">
@@ -907,12 +981,13 @@ export function WorkLogsPage() {
 
               <div>
                 <span className="block text-xs font-semibold text-slate-700">{t('worklogs.statusLabel')}</span>
-                <div className="mt-1.5 grid grid-cols-3 gap-2">
+                <div className="mt-1.5 grid grid-cols-2 gap-2 sm:grid-cols-4">
                   {(
                     [
                       { id: 'full', label: t('worklogs.statusFull'), sub: t('worklogs.fullSub') },
                       { id: 'half', label: t('worklogs.statusHalf'), sub: t('worklogs.halfSub') },
                       { id: 'absent', label: t('worklogs.statusAbsent'), sub: t('worklogs.absentSub') },
+                      { id: 'holiday', label: t('worklogs.statusHoliday'), sub: t('worklogs.holidaySub') },
                     ] as const
                   ).map((opt) => (
                     <button
@@ -921,7 +996,9 @@ export function WorkLogsPage() {
                       onClick={() => setAttendanceStatus(opt.id)}
                       className={`rounded-xl border px-2.5 py-2 text-center transition ${
                         attendanceStatus === opt.id
-                          ? 'border-emerald-500 bg-[#E6F7EF] text-emerald-900'
+                          ? opt.id === 'holiday'
+                            ? 'border-rose-500 bg-rose-50 text-rose-700'
+                            : 'border-emerald-500 bg-[#E6F7EF] text-emerald-900'
                           : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
                       }`}
                     >
@@ -932,7 +1009,7 @@ export function WorkLogsPage() {
                 </div>
               </div>
 
-              {attendanceStatus !== 'absent' && (
+              {attendanceStatus !== 'absent' && attendanceStatus !== 'holiday' && (
                 <div>
                   <div className="flex items-center justify-between gap-2">
                     <label htmlFor="wl-daily-rate" className="block text-xs font-semibold text-slate-700">

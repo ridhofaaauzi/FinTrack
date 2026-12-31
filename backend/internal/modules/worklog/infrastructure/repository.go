@@ -27,6 +27,7 @@ type ProfileWageConfig struct {
 	DailyRate          int64
 	OvertimeHourlyRate int64
 	TargetWorkDays     int16
+	WorkDaysSchedule   string
 	CurrencyCode       string
 	Timezone           string
 }
@@ -35,7 +36,7 @@ func (r *Repository) GetProfileWageConfig(ctx context.Context, userID uuid.UUID)
 	var cfg ProfileWageConfig
 	err := r.db.QueryRow(ctx, `
 		SELECT pay_scheme, daily_rate, overtime_hourly_rate, target_work_days,
-		       trim(currency_code), timezone
+		       work_days_schedule, trim(currency_code), timezone
 		FROM financial_profiles
 		WHERE user_id = $1
 	`, userID).Scan(
@@ -43,6 +44,7 @@ func (r *Repository) GetProfileWageConfig(ctx context.Context, userID uuid.UUID)
 		&cfg.DailyRate,
 		&cfg.OvertimeHourlyRate,
 		&cfg.TargetWorkDays,
+		&cfg.WorkDaysSchedule,
 		&cfg.CurrencyCode,
 		&cfg.Timezone,
 	)
