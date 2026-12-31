@@ -2,6 +2,8 @@ package domain
 
 import (
 	"errors"
+	"math"
+	"sort"
 	"strings"
 	"time"
 
@@ -146,11 +148,113 @@ type TrendsReport struct {
 	Timezone    string       `json:"timezone"`
 }
 
-// ReportsOverview bundles the three report views so the reports page needs one request.
+type MetricDelta struct {
+	Current       int64    `json:"current"`
+	Previous      int64    `json:"previous"`
+	Diff          int64    `json:"diff"`
+	ChangePercent *float64 `json:"change_percent"`
+}
+
+type CategoryComparisonItem struct {
+	CategoryID    *uuid.UUID `json:"category_id,omitempty"`
+	CategoryName  string     `json:"category_name"`
+	Current       int64      `json:"current"`
+	Previous      int64      `json:"previous"`
+	Diff          int64      `json:"diff"`
+	ChangePercent *float64   `json:"change_percent"`
+}
+
+type PeriodComparison struct {
+	PreviousStartDate string                   `json:"previous_start_date"`
+	PreviousEndDate   string                   `json:"previous_end_date"`
+	HasPreviousData   bool                     `json:"has_previous_data"`
+	Income            MetricDelta              `json:"income"`
+	Expenses          MetricDelta              `json:"expenses"`
+	VariableExpenses  MetricDelta              `json:"variable_expenses"`
+	NetCashFlow       MetricDelta              `json:"net_cash_flow"`
+	Categories        []CategoryComparisonItem `json:"categories"`
+}
+
+// ReportsOverview bundles the three report views (plus previous-period comparison) so the reports page needs one request.
 type ReportsOverview struct {
-	Summary            SummaryReport  `json:"summary"`
-	ExpensesByCategory CategoryReport `json:"expenses_by_category"`
-	Trends             TrendsReport   `json:"trends"`
+	Summary            SummaryReport     `json:"summary"`
+	ExpensesByCategory CategoryReport    `json:"expenses_by_category"`
+	Trends             TrendsReport      `json:"trends"`
+	Comparison         *PeriodComparison `json:"comparison,omitempty"`
+}
+
+func ComputeMetricDelta(current, previous int64) MetricDelta {
+	diff := current - previous
+	var pct *float64
+	if previous != 0 {
+		raw := (float64(diff) / math.Abs(float64(previous))) * 100.0
+		rounded := math.Round(raw*10) / 10
+		pct = &rounded
+	}
+	return MetricDelta{
+		Current:       current,
+		Previous:      previous,
+		Diff:          diff,
+		ChangePercent: pct,
+	}
+}
+
+func BuildCategoryComparisons(current, previous []CategoryBreakdownItem) []CategoryComparisonItem {
+	type entry struct {
+		id   *uuid.UUID
+		name string
+		cur  int64
+		prev int64
+	}
+	byKey := make(map[string]*entry, len(current)+len(previous))
+	keyOf := func(it CategoryBreakdownItem) string {
+		if it.CategoryID != nil {
+			return "id:" + it.CategoryID.String()
+		}
+		return "name:" + strings.ToLower(strings.TrimSpace(it.CategoryName))
+	}
+
+	for _, c := range current {
+		k := keyOf(c)
+		byKey[k] = &entry{id: c.CategoryID, name: c.CategoryName, cur: c.TotalAmount}
+	}
+	for _, p := range previous {
+		k := keyOf(p)
+		if existing, ok := byKey[k]; ok {
+			existing.prev = p.TotalAmount
+		} else {
+			byKey[k] = &entry{id: p.CategoryID, name: p.CategoryName, prev: p.TotalAmount}
+		}
+	}
+
+	items := make([]CategoryComparisonItem, 0, len(byKey))
+	for _, e := range byKey {
+		d := ComputeMetricDelta(e.cur, e.prev)
+		items = append(items, CategoryComparisonItem{
+			CategoryID:    e.id,
+			CategoryName:  e.name,
+			Current:       d.Current,
+			Previous:      d.Previous,
+			Diff:          d.Diff,
+			ChangePercent: d.ChangePercent,
+		})
+	}
+
+	sort.Slice(items, func(i, j int) bool {
+		ai := items[i].Diff
+		if ai < 0 {
+			ai = -ai
+		}
+		aj := items[j].Diff
+		if aj < 0 {
+			aj = -aj
+		}
+		if ai != aj {
+			return ai > aj
+		}
+		return items[i].Current > items[j].Current
+	})
+	return items
 }
 
 func ValidateReportMode(raw string) (string, error) {

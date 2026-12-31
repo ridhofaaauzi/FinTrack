@@ -297,10 +297,38 @@ export interface TrendsReport {
   timezone: string;
 }
 
+export interface MetricDelta {
+  current: number;
+  previous: number;
+  diff: number;
+  change_percent: number | null;
+}
+
+export interface CategoryComparisonItem {
+  category_id?: string | null;
+  category_name: string;
+  current: number;
+  previous: number;
+  diff: number;
+  change_percent: number | null;
+}
+
+export interface PeriodComparison {
+  previous_start_date: string;
+  previous_end_date: string;
+  has_previous_data: boolean;
+  income: MetricDelta;
+  expenses: MetricDelta;
+  variable_expenses: MetricDelta;
+  net_cash_flow: MetricDelta;
+  categories: CategoryComparisonItem[];
+}
+
 export interface ReportsOverview {
   summary: SummaryReport;
   expenses_by_category: CategoryReport;
   trends: TrendsReport;
+  comparison?: PeriodComparison;
 }
 
 export type SavingsInstrument = 'cash' | 'bank' | 'reksadana' | 'emas' | 'deposito' | 'other';
