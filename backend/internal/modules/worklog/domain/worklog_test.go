@@ -118,4 +118,18 @@ func TestResolveTargetWorkDays(t *testing.T) {
 	if got := ResolveTargetWorkDays(febStart, febEnd, "manual", 18); got != 18 {
 		t.Errorf("manual = %d, want 18", got)
 	}
+
+	// Holiday on a scheduled workday (Fri 2027-01-01) reduces Jan 2027 Mon-Fri target from 21 -> 20
+	// Holiday on Sunday (2027-01-03) does NOT double-subtract on Mon-Fri
+	logs := []WorkLog{
+		{WorkDate: "2027-01-01", AttendanceStatus: StatusHoliday},
+		{WorkDate: "2027-01-03", AttendanceStatus: StatusHoliday},
+	}
+	if got := ResolveEffectiveTargetWorkDays(janStart, janEnd, "mon_fri", 22, logs); got != 20 {
+		t.Errorf("Jan 2027 mon_fri with Fri+Sun holiday = %d, want 20", got)
+	}
+
+	if base, err := ComputeBasePay(StatusHoliday, 220_000); err != nil || base != 0 {
+		t.Errorf("ComputeBasePay(holiday) = %d, err=%v; want 0, nil", base, err)
+	}
 }

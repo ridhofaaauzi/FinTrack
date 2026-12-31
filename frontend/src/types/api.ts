@@ -34,7 +34,7 @@ export interface FinancialProfile {
   updated_at: string;
 }
 
-export type AttendanceStatus = 'full' | 'half' | 'absent';
+export type AttendanceStatus = 'full' | 'half' | 'absent' | 'holiday';
 
 export interface WorkLog {
   id: string;
@@ -70,6 +70,7 @@ export interface WorkSummaryTotals {
   full_days_count: number;
   half_days_count: number;
   absent_days_count: number;
+  holiday_days_count?: number;
   total_overtime_minutes: number;
   accrued_base_pay: number;
   accrued_overtime_pay: number;

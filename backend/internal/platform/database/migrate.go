@@ -190,6 +190,7 @@ func detectExistingBaseline(ctx context.Context, conn *pgxpool.Conn) (int64, err
 		version int64
 		query   string
 	}{
+		{15, `SELECT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'ck_work_logs_attendance_status' AND pg_get_constraintdef(oid) LIKE '%holiday%')`},
 		{14, `SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'financial_profiles' AND column_name = 'work_days_schedule')`},
 		{13, `SELECT to_regclass('public.wallets') IS NOT NULL`},
 		{12, `SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'transactions' AND column_name = 'admin_fee')`},

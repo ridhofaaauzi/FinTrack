@@ -137,7 +137,7 @@ func (s *Service) GetSummary(ctx context.Context, userID uuid.UUID, filter Summa
 		return domain.PeriodWorkSummary{}, err
 	}
 
-	effectiveTarget := domain.ResolveTargetWorkDays(startDate, endExclusive, cfg.WorkDaysSchedule, cfg.TargetWorkDays)
+	effectiveTarget := domain.ResolveEffectiveTargetWorkDays(startDate, endExclusive, cfg.WorkDaysSchedule, cfg.TargetWorkDays, logs)
 	totals := domain.ComputeSummary(logs, cfg.DailyRate, effectiveTarget)
 	displayEnd := endExclusive.AddDate(0, 0, -1)
 	if displayEnd.Before(startDate) {
