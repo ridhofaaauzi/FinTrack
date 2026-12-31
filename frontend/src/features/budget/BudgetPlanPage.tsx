@@ -11,7 +11,7 @@ import { apiRequest, ApiError } from '@/lib/api-client';
 import { formatDisplayDate } from '@/lib/date';
 import { formatIDR } from '@/lib/money';
 import { queryKeys } from '@/lib/query-keys';
-import type { AllocationType, FinancialProfile, PeriodDetail, PeriodWorkSummary, RecurringTemplate } from '@/types/api';
+import type { AllocationType, DashboardResponse, FinancialProfile, PeriodDetail, PeriodWorkSummary, RecurringTemplate } from '@/types/api';
 import { CategoryBudgetsSection } from './CategoryBudgetsSection';
 
 interface AllocationRow {
@@ -43,6 +43,14 @@ export function BudgetPlanPage() {
     staleTime: 60_000,
     retry: false,
   });
+
+  const { data: dashboardData } = useQuery({
+    queryKey: ['dashboard'],
+    queryFn: () => apiRequest<DashboardResponse>('/dashboard'),
+    staleTime: 60_000,
+    retry: false,
+  });
+  const actualCashBalance = dashboardData?.cash_position.available_cash ?? 0;
 
   const { data: workSummary } = useQuery({
     queryKey: queryKeys.workLogsSummary(data?.period.id),
@@ -348,9 +356,20 @@ export function BudgetPlanPage() {
 
         <div className="grid gap-5 sm:grid-cols-2">
           <div>
-            <label htmlFor="planned-income" className="block text-sm font-medium text-slate-700">
-              {t('budget.plannedIncomeLabel')}
-            </label>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label htmlFor="planned-income" className="block text-sm font-medium text-slate-700">
+                {t('budget.plannedIncomeLabel')}
+              </label>
+              {actualCashBalance > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setPlannedIncome(String(actualCashBalance))}
+                  className="text-xs font-semibold text-emerald-700 hover:underline"
+                >
+                  {t('budget.useActualCash', { amount: formatIDR(actualCashBalance) })}
+                </button>
+              )}
+            </div>
             <CurrencyInput
               id="planned-income"
               value={plannedIncome}
