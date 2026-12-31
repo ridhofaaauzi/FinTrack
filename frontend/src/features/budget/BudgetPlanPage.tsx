@@ -74,8 +74,17 @@ export function BudgetPlanPage() {
           amount: String(a.amount),
         })),
       );
+    } else if (data && workSummary?.pay_scheme === 'daily') {
+      const autoAmount =
+        workSummary.totals.accrued_total_pay > 0
+          ? workSummary.totals.accrued_total_pay
+          : workSummary.totals.projected_total_pay;
+      setBasis('actual_funds');
+      if (autoAmount > 0) {
+        setPlannedIncome(String(autoAmount));
+      }
     }
-  }, [data]);
+  }, [data, workSummary]);
 
   const mutation = useMutation({
     mutationFn: () => {
@@ -361,7 +370,17 @@ export function BudgetPlanPage() {
             <select
               id="calc-basis"
               value={basis}
-              onChange={(e) => setBasis(e.target.value as 'planned_income' | 'actual_funds')}
+              onChange={(e) => {
+                const nextBasis = e.target.value as 'planned_income' | 'actual_funds';
+                setBasis(nextBasis);
+                if (workSummary?.pay_scheme === 'daily') {
+                  if (nextBasis === 'actual_funds' && workSummary.totals.accrued_total_pay > 0) {
+                    setPlannedIncome(String(workSummary.totals.accrued_total_pay));
+                  } else if (nextBasis === 'planned_income' && workSummary.totals.projected_total_pay > 0) {
+                    setPlannedIncome(String(workSummary.totals.projected_total_pay));
+                  }
+                }
+              }}
               className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
             >
               <option value="planned_income">{t('budget.basisPlanned')}</option>

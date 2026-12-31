@@ -24,6 +24,7 @@ import { CurrencyInput } from '@/components/ui/CurrencyInput';
 import { AnimatedIDR } from '@/components/ui/AnimatedIDR';
 import { apiRequest, ApiError } from '@/lib/api-client';
 import { formatIDR } from '@/lib/money';
+import { computeOvertimeByMode, type OvertimeFormulaMode } from '@/lib/overtime';
 import { queryKeys } from '@/lib/query-keys';
 import type { AttendanceStatus, Category, PeriodWorkSummary, WorkLog } from '@/types/api';
 
@@ -306,7 +307,9 @@ export function WorkLogsPage() {
   const [modalOpen, setModalOpen] = useState(false);
   const [workDate, setWorkDate] = useState(todayISO);
   const [attendanceStatus, setAttendanceStatus] = useState<AttendanceStatus>('full');
+  const [dailyRateOverride, setDailyRateOverride] = useState('');
   const [overtimeHours, setOvertimeHours] = useState('');
+  const [overtimeMode, setOvertimeMode] = useState<OvertimeFormulaMode>('flat');
   const [manualOvertimeAmount, setManualOvertimeAmount] = useState('');
   const [note, setNote] = useState('');
 
@@ -369,6 +372,7 @@ export function WorkLogsPage() {
     mutationFn: (payload: {
       date: string;
       attendance_status: AttendanceStatus;
+      daily_rate?: number;
       overtime_minutes: number;
       overtime_amount?: number;
       note?: string;
@@ -377,6 +381,7 @@ export function WorkLogsPage() {
         method: 'PUT',
         body: JSON.stringify({
           attendance_status: payload.attendance_status,
+          ...(payload.daily_rate !== undefined ? { daily_rate: payload.daily_rate } : {}),
           overtime_minutes: payload.overtime_minutes,
           ...(payload.overtime_amount !== undefined ? { overtime_amount: payload.overtime_amount } : {}),
           note: payload.note ?? null,
@@ -472,8 +477,10 @@ export function WorkLogsPage() {
   const openCreateModal = (date = todayISO) => {
     const existing = summary?.logs.find((l) => l.work_date === date);
     setWorkDate(date);
+    setOvertimeMode('flat');
     if (existing) {
       setAttendanceStatus(existing.attendance_status);
+      setDailyRateOverride(String(existing.daily_rate_snapshot));
       setOvertimeHours(existing.overtime_minutes > 0 ? String(existing.overtime_minutes / 60) : '');
       const computedAuto =
         existing.overtime_minutes > 0 && summary && summary.overtime_hourly_rate > 0
@@ -487,6 +494,7 @@ export function WorkLogsPage() {
       setNote(existing.note ?? '');
     } else {
       setAttendanceStatus('full');
+      setDailyRateOverride(summary ? String(summary.daily_rate) : '');
       setOvertimeHours('');
       setManualOvertimeAmount('');
       setNote('');
@@ -517,13 +525,21 @@ export function WorkLogsPage() {
     e.preventDefault();
     const parsedHrs = Number(overtimeHours.replace(',', '.') || '0');
     const minutes = Number.isFinite(parsedHrs) && parsedHrs > 0 ? Math.round(parsedHrs * 60) : 0;
+    const computedByFormula =
+      minutes > 0 && summary && summary.overtime_hourly_rate > 0 && overtimeMode !== 'flat'
+        ? computeOvertimeByMode(minutes / 60, summary.overtime_hourly_rate, overtimeMode).amount
+        : undefined;
     const manualVal = manualOvertimeAmount.trim()
       ? Math.max(0, Math.floor(Number(manualOvertimeAmount)))
+      : computedByFormula;
+    const parsedDailyRate = dailyRateOverride.trim()
+      ? Math.max(0, Math.floor(Number(dailyRateOverride)))
       : undefined;
 
     upsertMutation.mutate({
       date: workDate,
       attendance_status: attendanceStatus,
+      daily_rate: parsedDailyRate,
       overtime_minutes: minutes,
       overtime_amount: manualVal,
       note: note.trim() || undefined,
@@ -916,6 +932,37 @@ export function WorkLogsPage() {
                 </div>
               </div>
 
+              {attendanceStatus !== 'absent' && (
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <label htmlFor="wl-daily-rate" className="block text-xs font-semibold text-slate-700">
+                      {t('worklogs.dailyRateDateLabel')}
+                    </label>
+                    {summary.daily_rate > 0 && Number(dailyRateOverride || 0) !== summary.daily_rate && (
+                      <button
+                        type="button"
+                        onClick={() => setDailyRateOverride(String(summary.daily_rate))}
+                        className="text-[11px] font-semibold text-emerald-700 hover:underline"
+                      >
+                        {t('worklogs.useCurrentRate')}
+                      </button>
+                    )}
+                  </div>
+                  <CurrencyInput
+                    id="wl-daily-rate"
+                    value={dailyRateOverride}
+                    onValueChange={setDailyRateOverride}
+                    placeholder={String(summary.daily_rate)}
+                    className="mt-1 w-full rounded-xl border border-slate-300 py-2.5 pr-3.5 text-sm focus:border-emerald-500 focus:outline-none"
+                  />
+                  {summary.daily_rate > 0 && Number(dailyRateOverride || 0) !== summary.daily_rate && (
+                    <p className="mt-1 text-[11px] text-slate-500">
+                      {t('worklogs.dailyRateProfileHint', { rate: formatIDR(summary.daily_rate) })}
+                    </p>
+                  )}
+                </div>
+              )}
+
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
                   <label htmlFor="wl-ot-hrs" className="block text-xs font-semibold text-slate-700">
@@ -932,11 +979,18 @@ export function WorkLogsPage() {
                     placeholder="2 / 1.5"
                     className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-emerald-500 focus:outline-none"
                   />
-                  {summary.overtime_hourly_rate > 0 && Number(overtimeHours || 0) > 0 && !manualOvertimeAmount && (
-                    <p className="mt-1 text-[11px] text-emerald-700">
-                      Auto: {formatIDR(Math.floor(Number(overtimeHours) * summary.overtime_hourly_rate))}
-                    </p>
-                  )}
+                  {summary.overtime_hourly_rate > 0 && Number(overtimeHours || 0) > 0 && !manualOvertimeAmount && (() => {
+                    const preview = computeOvertimeByMode(
+                      Number(overtimeHours.replace(',', '.') || 0),
+                      summary.overtime_hourly_rate,
+                      overtimeMode,
+                    );
+                    return (
+                      <p className="mt-1 text-[11px] font-medium text-emerald-700">
+                        Auto ({preview.effectiveHours}×): {formatIDR(preview.amount)}
+                      </p>
+                    );
+                  })()}
                 </div>
 
                 <div>
@@ -952,6 +1006,36 @@ export function WorkLogsPage() {
                   />
                 </div>
               </div>
+
+              {summary.overtime_hourly_rate > 0 && Number(overtimeHours.replace(',', '.') || 0) > 0 && !manualOvertimeAmount && (
+                <div>
+                  <span className="block text-xs font-semibold text-slate-700">
+                    {t('worklogs.overtimeFormulaLabel')}
+                  </span>
+                  <div className="mt-1.5 grid grid-cols-3 gap-1.5">
+                    {(
+                      [
+                        { id: 'flat', label: t('worklogs.formulaFlat') },
+                        { id: 'workday_pp35', label: t('worklogs.formulaWorkday') },
+                        { id: 'holiday_pp35', label: t('worklogs.formulaHoliday') },
+                      ] as const
+                    ).map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setOvertimeMode(opt.id)}
+                        className={`rounded-xl border px-2 py-1.5 text-[11px] font-semibold transition ${
+                          overtimeMode === opt.id
+                            ? 'border-emerald-500 bg-[#E6F7EF] text-emerald-900'
+                            : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               <div>
                 <label htmlFor="wl-note" className="block text-xs font-semibold text-slate-700">

@@ -278,7 +278,9 @@ export function DashboardPage() {
                   />
                 </div>
                 <p className="text-[11px] text-emerald-100/70">
-                  {t('dashboard.calculatedFrom', { days: data.period.remaining_days })}
+                  {data.period.remaining_days === 1 && data.budget.remaining_variable > 0
+                    ? t('dashboard.lastDaySurplusNote')
+                    : t('dashboard.calculatedFrom', { days: data.period.remaining_days })}
                 </p>
               </div>
             </div>

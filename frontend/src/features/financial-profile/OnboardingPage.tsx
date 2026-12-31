@@ -11,6 +11,7 @@ import { CurrencyInput } from '@/components/ui/CurrencyInput';
 import { PasswordInput, PasswordStrengthMeter } from '@/components/ui/PasswordInput';
 import { useAuth } from '@/features/auth/AuthContext';
 import { apiRequest, ApiError } from '@/lib/api-client';
+import { computePP35HourlyRate } from '@/lib/overtime';
 import type { FinancialProfile, PayScheme, User } from '@/types/api';
 
 const TIMEZONES = ['Asia/Jakarta', 'Asia/Makassar', 'Asia/Jayapura', 'UTC'];
@@ -321,9 +322,26 @@ export function OnboardingPage() {
               </div>
 
               <div>
-                <label htmlFor="overtime-rate" className="block text-xs font-semibold text-slate-700">
-                  {t('profile.overtimeRateLabel')}
-                </label>
+                <div className="flex items-center justify-between gap-2">
+                  <label htmlFor="overtime-rate" className="block text-xs font-semibold text-slate-700">
+                    {t('profile.overtimeRateLabel')}
+                  </label>
+                  {Number(dailyRate || 0) > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const rate = computePP35HourlyRate(
+                          Number(dailyRate || 0),
+                          Math.max(1, Number(targetWorkDays || 22)),
+                        );
+                        if (rate > 0) setOvertimeHourlyRate(String(rate));
+                      }}
+                      className="shrink-0 text-[11px] font-semibold text-emerald-700 hover:underline"
+                    >
+                      {t('profile.calcPP35Rate')}
+                    </button>
+                  )}
+                </div>
                 <CurrencyInput
                   id="overtime-rate"
                   value={overtimeHourlyRate}
