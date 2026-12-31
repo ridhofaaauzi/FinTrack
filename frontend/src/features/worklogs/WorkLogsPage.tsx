@@ -14,150 +14,31 @@ import {
   Sparkles,
   Trash2,
   Wallet,
-  X,
 } from 'lucide-react';
 import { ConfirmDialog } from '@/components/feedback/ConfirmDialog';
 import { WorkLogsSkeleton } from '@/components/feedback/PageSkeleton';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { useToast } from '@/components/feedback/ToastContext';
-import { CurrencyInput } from '@/components/ui/CurrencyInput';
 import { AnimatedIDR } from '@/components/ui/AnimatedIDR';
 import { apiRequest, ApiError } from '@/lib/api-client';
+import { getLocalTodayISO } from '@/lib/date';
 import { getHolidaysInRange } from '@/lib/holidays-id';
 import { formatIDR } from '@/lib/money';
 import { computeOvertimeByMode, type OvertimeFormulaMode } from '@/lib/overtime';
 import { queryKeys } from '@/lib/query-keys';
 import type { AttendanceStatus, Category, PeriodWorkSummary, WorkLog } from '@/types/api';
-
-const MONTHS_ID = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
-const MONTHS_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const DAYS_ID = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
-const DAYS_EN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-
-function listDatesInRange(
-  startISO: string,
-  endISO: string,
-  isEn = false,
-): Array<{ iso: string; day: number; monthShort: string; dayName: string; dow: number }> {
-  const result: Array<{ iso: string; day: number; monthShort: string; dayName: string; dow: number }> = [];
-  const [sy, sm, sd] = startISO.split('-').map(Number);
-  const [ey, em, ed] = endISO.split('-').map(Number);
-  if (!sy || !sm || !sd || !ey || !em || !ed) return result;
-  const months = isEn ? MONTHS_EN : MONTHS_ID;
-  const days = isEn ? DAYS_EN : DAYS_ID;
-  const cur = new Date(Date.UTC(sy, sm - 1, sd));
-  const end = new Date(Date.UTC(ey, em - 1, ed));
-  while (cur <= end && result.length < 35) {
-    const y = cur.getUTCFullYear();
-    const mIdx = cur.getUTCMonth();
-    const m = String(mIdx + 1).padStart(2, '0');
-    const d = cur.getUTCDate();
-    const dow = cur.getUTCDay();
-    result.push({
-      iso: `${y}-${m}-${String(d).padStart(2, '0')}`,
-      day: d,
-      monthShort: months[mIdx] ?? '',
-      dayName: days[dow] ?? '',
-      dow,
-    });
-    cur.setUTCDate(cur.getUTCDate() + 1);
-  }
-  return result;
-}
-
-function formatDateLocale(iso: string, isEn = false): string {
-  const parts = iso.split('-');
-  if (parts.length !== 3) return iso;
-  const m = Number(parts[1]) - 1;
-  const d = Number(parts[2]);
-  if (m < 0 || m > 11 || Number.isNaN(d)) return iso;
-  const months = isEn ? MONTHS_EN : MONTHS_ID;
-  return `${d} ${months[m]} ${parts[0]}`;
-}
-
-function getLocalTodayISO(): string {
-  const now = new Date();
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, '0');
-  const d = String(now.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
-}
-
-function shiftYearMonth(ym: string, deltaMonths: number): string {
-  const [y, m] = ym.split('-').map(Number);
-  if (!y || !m) return ym;
-  const d = new Date(Date.UTC(y, m - 1 + deltaMonths, 1));
-  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
-}
-
-function formatYearMonthLabel(ym: string, isEn = false): string {
-  const [y, m] = ym.split('-').map(Number);
-  if (!y || !m || m < 1 || m > 12) return ym;
-  const months = isEn ? MONTHS_EN : MONTHS_ID;
-  return `${months[m - 1]} ${y}`;
-}
-
-function getMonthDateBounds(ym: string): { start: string; end: string } {
-  const [y, m] = ym.split('-').map(Number);
-  if (!y || !m) return { start: `${ym}-01`, end: `${ym}-28` };
-  const lastDay = new Date(Date.UTC(y, m, 0)).getUTCDate();
-  return {
-    start: `${y}-${String(m).padStart(2, '0')}-01`,
-    end: `${y}-${String(m).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`,
-  };
-}
-
-function formatShortRangeLabel(startISO: string, endISO: string, isEn = false): string {
-  const sp = startISO.split('-');
-  const ep = endISO.split('-');
-  if (sp.length !== 3 || ep.length !== 3) return `${startISO} - ${endISO}`;
-  const months = isEn ? MONTHS_EN : MONTHS_ID;
-  const sm = months[Number(sp[1]) - 1] ?? sp[1];
-  const em = months[Number(ep[1]) - 1] ?? ep[1];
-  const sd = Number(sp[2]);
-  const ed = Number(ep[2]);
-  if (sp[0] === ep[0] && sp[1] === ep[1]) {
-    return `${sd}–${ed} ${sm}`;
-  }
-  return `${sd} ${sm} – ${ed} ${em}`;
-}
-
-function buildCalendarCells(ym: string): Array<{ iso: string; day: number; inMonth: boolean }> {
-  const [y, m] = ym.split('-').map(Number);
-  if (!y || !m) return [];
-  const firstDow = new Date(Date.UTC(y, m - 1, 1)).getUTCDay(); // 0 = Sun
-  const daysInCurr = new Date(Date.UTC(y, m, 0)).getUTCDate();
-  const prevMonthDays = new Date(Date.UTC(y, m - 1, 0)).getUTCDate();
-  const cells: Array<{ iso: string; day: number; inMonth: boolean }> = [];
-
-  // Leading days from previous month
-  const prevYM = shiftYearMonth(ym, -1);
-  for (let i = firstDow - 1; i >= 0; i--) {
-    const d = prevMonthDays - i;
-    cells.push({ iso: `${prevYM}-${String(d).padStart(2, '0')}`, day: d, inMonth: false });
-  }
-  // Days of current month
-  for (let d = 1; d <= daysInCurr; d++) {
-    cells.push({ iso: `${ym}-${String(d).padStart(2, '0')}`, day: d, inMonth: true });
-  }
-  // Trailing days from next month to fill complete weeks
-  const nextYM = shiftYearMonth(ym, 1);
-  let nextDay = 1;
-  while (cells.length % 7 !== 0) {
-    cells.push({ iso: `${nextYM}-${String(nextDay).padStart(2, '0')}`, day: nextDay, inMonth: false });
-    nextDay++;
-  }
-  return cells;
-}
-
-function formatOvertimeDuration(minutes: number, hrUnit = 'jam', minUnit = 'mnt'): string {
-  if (minutes <= 0) return `0 ${hrUnit}`;
-  const hrs = Math.floor(minutes / 60);
-  const mins = minutes % 60;
-  if (mins === 0) return `${hrs} ${hrUnit}`;
-  if (hrs === 0) return `${mins} ${minUnit}`;
-  return `${hrs} ${hrUnit} ${mins} ${minUnit}`;
-}
+import { BatchWorkLogModal } from './components/BatchWorkLogModal';
+import { PeriodFilterModal } from './components/PeriodFilterModal';
+import { SettleSalaryModal } from './components/SettleSalaryModal';
+import { WorkLogFormModal } from './components/WorkLogFormModal';
+import {
+  formatDateLocale,
+  formatOvertimeDuration,
+  formatShortRangeLabel,
+  formatYearMonthLabel,
+  listDatesInRange,
+  shiftYearMonth,
+} from './utils';
 
 function StatusBadge({ status }: { status: AttendanceStatus }) {
   const { t } = useTranslation();
@@ -203,89 +84,7 @@ export function WorkLogsPage() {
 
   // Period filter modal state
   const [filterOpen, setFilterOpen] = useState(false);
-  const [filterTab, setFilterTab] = useState<'month' | 'custom'>('month');
-  const [draftYear, setDraftYear] = useState(() => Number(currentMonth.slice(0, 4)));
-  const [draftMonth, setDraftMonth] = useState(currentMonth);
-  const [draftStart, setDraftStart] = useState(() => getMonthDateBounds(currentMonth).start);
-  const [draftEnd, setDraftEnd] = useState(() => getMonthDateBounds(currentMonth).end);
-  const [calendarMonth, setCalendarMonth] = useState(currentMonth);
-  const [pickingBound, setPickingBound] = useState<'start' | 'end'>('start');
-  const [filterError, setFilterError] = useState<string | null>(null);
-
-  const openFilterModal = () => {
-    setFilterError(null);
-    setPickingBound('start');
-    if (customRange) {
-      setFilterTab('custom');
-      setDraftStart(customRange.start);
-      setDraftEnd(customRange.end);
-      setDraftMonth(customRange.start.slice(0, 7));
-      setDraftYear(Number(customRange.start.slice(0, 4)));
-      setCalendarMonth(customRange.start.slice(0, 7));
-    } else {
-      const bounds = getMonthDateBounds(selectedMonth);
-      setFilterTab('month');
-      setDraftMonth(selectedMonth);
-      setDraftYear(Number(selectedMonth.slice(0, 4)));
-      setCalendarMonth(selectedMonth);
-      setDraftStart(bounds.start);
-      setDraftEnd(bounds.end);
-    }
-    setFilterOpen(true);
-  };
-
-  const selectDraftMonth = (ym: string) => {
-    const b = getMonthDateBounds(ym);
-    setDraftMonth(ym);
-    setDraftYear(Number(ym.slice(0, 4)));
-    setCalendarMonth(ym);
-    setDraftStart(b.start);
-    setDraftEnd(b.end);
-    setPickingBound('start');
-    setFilterError(null);
-  };
-
-  const handleCalendarDayClick = (iso: string) => {
-    setFilterError(null);
-    if (pickingBound === 'start') {
-      setDraftStart(iso);
-      if (draftEnd && iso > draftEnd) {
-        setDraftEnd(iso);
-      }
-      setPickingBound('end');
-    } else {
-      if (iso < draftStart) {
-        setDraftStart(iso);
-        setDraftEnd(iso);
-        setPickingBound('end');
-      } else {
-        setDraftEnd(iso);
-        setPickingBound('start');
-      }
-    }
-  };
-
-  const applyFilterModal = () => {
-    if (filterTab === 'month') {
-      setSelectedMonth(draftMonth);
-      setCustomRange(null);
-      setFilterOpen(false);
-      return;
-    }
-    if (!draftStart || !draftEnd || draftEnd < draftStart) {
-      setFilterError(t('worklogs.filterDateOrderErr'));
-      return;
-    }
-    setFilterError(null);
-    const fullMonthBounds = getMonthDateBounds(draftStart.slice(0, 7));
-    if (draftStart === fullMonthBounds.start && draftEnd === fullMonthBounds.end) {
-      setSelectedMonth(draftStart.slice(0, 7));
-      setCustomRange(null);
-    } else {
-      setCustomRange({ start: draftStart, end: draftEnd });
-    }
-    setFilterOpen(false);
-  };
+  const openFilterModal = () => setFilterOpen(true);
 
   const activeRangeKey = customRange
     ? `${customRange.start}_${customRange.end}`
@@ -949,783 +748,94 @@ export function WorkLogsPage() {
         )}
       </section>
 
-      {/* Upsert Modal */}
-      {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-md rounded-3xl bg-white p-6 shadow-xl">
-            <div className="flex items-center justify-between">
-              <h2 className="text-base font-bold text-[#132A23]">{t('worklogs.modalTitle')}</h2>
-              <button
-                type="button"
-                onClick={() => setModalOpen(false)}
-                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
+      <WorkLogFormModal
+        open={modalOpen}
+        workDate={workDate}
+        attendanceStatus={attendanceStatus}
+        dailyRateOverride={dailyRateOverride}
+        profileDailyRate={summary.daily_rate}
+        overtimeHourlyRate={summary.overtime_hourly_rate}
+        overtimeHours={overtimeHours}
+        overtimeMode={overtimeMode}
+        manualOvertimeAmount={manualOvertimeAmount}
+        note={note}
+        isPending={upsertMutation.isPending}
+        onClose={() => setModalOpen(false)}
+        onWorkDateChange={setWorkDate}
+        onAttendanceStatusChange={setAttendanceStatus}
+        onDailyRateOverrideChange={setDailyRateOverride}
+        onOvertimeHoursChange={setOvertimeHours}
+        onOvertimeModeChange={setOvertimeMode}
+        onManualOvertimeAmountChange={setManualOvertimeAmount}
+        onNoteChange={setNote}
+        onSubmit={handleSubmitModal}
+      />
 
-            <form onSubmit={handleSubmitModal} className="mt-4 space-y-4">
-              <div>
-                <label htmlFor="wl-date" className="block text-xs font-semibold text-slate-700">
-                  {t('worklogs.workDateLabel')}
-                </label>
-                <input
-                  id="wl-date"
-                  type="date"
-                  required
-                  value={workDate}
-                  onChange={(e) => setWorkDate(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-emerald-500 focus:outline-none"
-                />
-              </div>
+      <SettleSalaryModal
+        open={settleOpen}
+        summary={summary}
+        incomeCategories={incomeCategories}
+        settleBonus={settleBonus}
+        settleDeduction={settleDeduction}
+        parsedBonus={parsedBonus}
+        parsedDeduction={parsedDeduction}
+        computedSettleAmount={computedSettleAmount}
+        settleCategoryId={settleCategoryId}
+        settleDesc={settleDesc}
+        isPending={settleMutation.isPending}
+        onClose={() => setSettleOpen(false)}
+        onBonusChange={(val) => {
+          setSettleBonus(val);
+          if (!settleDescEdited) {
+            const nextBonus = Math.max(0, Math.floor(Number(val || '0')));
+            setSettleDesc(buildSettleDescription(summary, nextBonus, parsedDeduction));
+          }
+        }}
+        onDeductionChange={(val) => {
+          setSettleDeduction(val);
+          if (!settleDescEdited) {
+            const nextDed = Math.max(0, Math.floor(Number(val || '0')));
+            setSettleDesc(buildSettleDescription(summary, parsedBonus, nextDed));
+          }
+        }}
+        onCategoryChange={setSettleCategoryId}
+        onDescChange={(val) => {
+          setSettleDesc(val);
+          setSettleDescEdited(true);
+        }}
+        onSubmit={() => settleMutation.mutate()}
+      />
 
-              <div>
-                <span className="block text-xs font-semibold text-slate-700">{t('worklogs.statusLabel')}</span>
-                <div className="mt-1.5 grid grid-cols-2 gap-2 sm:grid-cols-4">
-                  {(
-                    [
-                      { id: 'full', label: t('worklogs.statusFull'), sub: t('worklogs.fullSub') },
-                      { id: 'half', label: t('worklogs.statusHalf'), sub: t('worklogs.halfSub') },
-                      { id: 'absent', label: t('worklogs.statusAbsent'), sub: t('worklogs.absentSub') },
-                      { id: 'holiday', label: t('worklogs.statusHoliday'), sub: t('worklogs.holidaySub') },
-                    ] as const
-                  ).map((opt) => (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() => setAttendanceStatus(opt.id)}
-                      className={`rounded-xl border px-2.5 py-2 text-center transition ${
-                        attendanceStatus === opt.id
-                          ? opt.id === 'holiday'
-                            ? 'border-rose-500 bg-rose-50 text-rose-700'
-                            : 'border-emerald-500 bg-[#E6F7EF] text-emerald-900'
-                          : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
-                      }`}
-                    >
-                      <span className="block text-xs font-bold">{opt.label}</span>
-                      <span className="block text-[10px] opacity-75">{opt.sub}</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
+      <BatchWorkLogModal
+        open={batchOpen}
+        dailyRate={summary.daily_rate}
+        periodDatesUpToToday={periodDatesUpToToday}
+        existingDateSet={existingDateSet}
+        batchDates={batchDates}
+        isPending={batchMutation.isPending}
+        onClose={() => setBatchOpen(false)}
+        onSelectPreset={selectUnloggedByPreset}
+        onClearDates={() => setBatchDates([])}
+        onToggleDate={toggleBatchDate}
+        onSubmit={() => batchMutation.mutate()}
+      />
 
-              {attendanceStatus !== 'absent' && attendanceStatus !== 'holiday' && (
-                <div>
-                  <div className="flex items-center justify-between gap-2">
-                    <label htmlFor="wl-daily-rate" className="block text-xs font-semibold text-slate-700">
-                      {t('worklogs.dailyRateDateLabel')}
-                    </label>
-                    {summary.daily_rate > 0 && Number(dailyRateOverride || 0) !== summary.daily_rate && (
-                      <button
-                        type="button"
-                        onClick={() => setDailyRateOverride(String(summary.daily_rate))}
-                        className="text-[11px] font-semibold text-emerald-700 hover:underline"
-                      >
-                        {t('worklogs.useCurrentRate')}
-                      </button>
-                    )}
-                  </div>
-                  <CurrencyInput
-                    id="wl-daily-rate"
-                    value={dailyRateOverride}
-                    onValueChange={setDailyRateOverride}
-                    placeholder={String(summary.daily_rate)}
-                    className="mt-1 w-full rounded-xl border border-slate-300 py-2.5 pr-3.5 text-sm focus:border-emerald-500 focus:outline-none"
-                  />
-                  {summary.daily_rate > 0 && Number(dailyRateOverride || 0) !== summary.daily_rate && (
-                    <p className="mt-1 text-[11px] text-slate-500">
-                      {t('worklogs.dailyRateProfileHint', { rate: formatIDR(summary.daily_rate) })}
-                    </p>
-                  )}
-                </div>
-              )}
-
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div>
-                  <label htmlFor="wl-ot-hrs" className="block text-xs font-semibold text-slate-700">
-                    {t('worklogs.overtimeHrsLabel')}
-                  </label>
-                  <input
-                    id="wl-ot-hrs"
-                    type="number"
-                    step="0.5"
-                    min="0"
-                    max="16"
-                    value={overtimeHours}
-                    onChange={(e) => setOvertimeHours(e.target.value)}
-                    placeholder="2 / 1.5"
-                    className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-emerald-500 focus:outline-none"
-                  />
-                  {summary.overtime_hourly_rate > 0 && Number(overtimeHours || 0) > 0 && !manualOvertimeAmount && (() => {
-                    const preview = computeOvertimeByMode(
-                      Number(overtimeHours.replace(',', '.') || 0),
-                      summary.overtime_hourly_rate,
-                      overtimeMode,
-                    );
-                    return (
-                      <p className="mt-1 text-[11px] font-medium text-emerald-700">
-                        Auto ({preview.effectiveHours}×): {formatIDR(preview.amount)}
-                      </p>
-                    );
-                  })()}
-                </div>
-
-                <div>
-                  <label htmlFor="wl-ot-amt" className="block text-xs font-semibold text-slate-700">
-                    {t('worklogs.overtimeAmtLabel')}
-                  </label>
-                  <CurrencyInput
-                    id="wl-ot-amt"
-                    value={manualOvertimeAmount}
-                    onValueChange={setManualOvertimeAmount}
-                    placeholder="75.000"
-                    className="mt-1 w-full rounded-xl border border-slate-300 py-2.5 pr-3.5 text-sm focus:border-emerald-500 focus:outline-none"
-                  />
-                </div>
-              </div>
-
-              {summary.overtime_hourly_rate > 0 && Number(overtimeHours.replace(',', '.') || 0) > 0 && !manualOvertimeAmount && (
-                <div>
-                  <span className="block text-xs font-semibold text-slate-700">
-                    {t('worklogs.overtimeFormulaLabel')}
-                  </span>
-                  <div className="mt-1.5 grid grid-cols-3 gap-1.5">
-                    {(
-                      [
-                        { id: 'flat', label: t('worklogs.formulaFlat') },
-                        { id: 'workday_pp35', label: t('worklogs.formulaWorkday') },
-                        { id: 'holiday_pp35', label: t('worklogs.formulaHoliday') },
-                      ] as const
-                    ).map((opt) => (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        onClick={() => setOvertimeMode(opt.id)}
-                        className={`rounded-xl border px-2 py-1.5 text-[11px] font-semibold transition ${
-                          overtimeMode === opt.id
-                            ? 'border-emerald-500 bg-[#E6F7EF] text-emerald-900'
-                            : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
-                        }`}
-                      >
-                        {opt.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              <div>
-                <label htmlFor="wl-note" className="block text-xs font-semibold text-slate-700">
-                  {t('worklogs.noteLabel')}
-                </label>
-                <input
-                  id="wl-note"
-                  type="text"
-                  maxLength={160}
-                  value={note}
-                  onChange={(e) => setNote(e.target.value)}
-                  placeholder={t('worklogs.notePlaceholder')}
-                  className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-emerald-500 focus:outline-none"
-                />
-              </div>
-
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setModalOpen(false)}
-                  className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50"
-                >
-                  {t('common.cancel')}
-                </button>
-                <button
-                  type="submit"
-                  disabled={upsertMutation.isPending}
-                  className="rounded-xl bg-emerald-600 px-5 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
-                >
-                  {upsertMutation.isPending ? t('common.saving') : t('worklogs.saveLogBtn')}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* Settle Salary Modal */}
-      {settleOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-md rounded-3xl bg-white p-6 shadow-xl">
-            <div className="flex items-center justify-between">
-              <h2 className="text-base font-bold text-[#132A23]">{t('worklogs.settleTitle')}</h2>
-              <button
-                type="button"
-                onClick={() => setSettleOpen(false)}
-                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                settleMutation.mutate();
-              }}
-              className="mt-4 space-y-4"
-            >
-              <div className="space-y-1.5 rounded-2xl border border-[#DCEBE4] bg-[#F5FBF8] p-3.5 text-xs">
-                <div className="flex items-center justify-between text-[#5B736B]">
-                  <span>
-                    {t('worklogs.basePlusOvertime', { days: summary.totals.worked_days })}
-                  </span>
-                  <span className="font-semibold text-[#132A23]">
-                    {formatIDR(summary.totals.accrued_total_pay)}
-                  </span>
-                </div>
-                {parsedBonus > 0 && (
-                  <div className="flex items-center justify-between text-emerald-700">
-                    <span>{t('worklogs.bonusLabel')}</span>
-                    <span className="font-semibold">+{formatIDR(parsedBonus)}</span>
-                  </div>
-                )}
-                {parsedDeduction > 0 && (
-                  <div className="flex items-center justify-between text-rose-600">
-                    <span>{t('worklogs.deductionLabel')}</span>
-                    <span className="font-semibold">-{formatIDR(parsedDeduction)}</span>
-                  </div>
-                )}
-                <div className="flex items-center justify-between border-t border-[#DCEBE4] pt-2 text-sm font-extrabold text-[#132A23]">
-                  <span>{t('worklogs.totalReceived')}</span>
-                  <span className="text-emerald-700">
-                    <AnimatedIDR value={computedSettleAmount} />
-                  </span>
-                </div>
-              </div>
-
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div>
-                  <label htmlFor="settle-bonus" className="block text-xs font-semibold text-emerald-800">
-                    {t('worklogs.bonusLabel')}
-                  </label>
-                  <CurrencyInput
-                    id="settle-bonus"
-                    value={settleBonus}
-                    onValueChange={(val) => {
-                      setSettleBonus(val);
-                      if (!settleDescEdited) {
-                        const nextBonus = Math.max(0, Math.floor(Number(val || '0')));
-                        setSettleDesc(buildSettleDescription(summary, nextBonus, parsedDeduction));
-                      }
-                    }}
-                    placeholder="500.000"
-                    className="mt-1 w-full rounded-xl border border-slate-300 py-2.5 pr-3 text-sm focus:border-emerald-500 focus:outline-none"
-                  />
-                </div>
-
-                <div>
-                  <label htmlFor="settle-deduction" className="block text-xs font-semibold text-rose-700">
-                    {t('worklogs.deductionLabel')}
-                  </label>
-                  <CurrencyInput
-                    id="settle-deduction"
-                    value={settleDeduction}
-                    onValueChange={(val) => {
-                      setSettleDeduction(val);
-                      if (!settleDescEdited) {
-                        const nextDed = Math.max(0, Math.floor(Number(val || '0')));
-                        setSettleDesc(buildSettleDescription(summary, parsedBonus, nextDed));
-                      }
-                    }}
-                    placeholder="150.000"
-                    className="mt-1 w-full rounded-xl border border-slate-300 py-2.5 pr-3 text-sm focus:border-emerald-500 focus:outline-none"
-                  />
-                </div>
-              </div>
-
-              {incomeCategories.length > 0 && (
-                <div>
-                  <label htmlFor="settle-cat" className="block text-xs font-semibold text-slate-700">
-                    {t('worklogs.incomeCategoryLabel')}
-                  </label>
-                  <select
-                    id="settle-cat"
-                    value={settleCategoryId}
-                    onChange={(e) => setSettleCategoryId(e.target.value)}
-                    className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm focus:border-emerald-500 focus:outline-none"
-                  >
-                    {incomeCategories.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              )}
-
-              <div>
-                <label htmlFor="settle-desc" className="block text-xs font-semibold text-slate-700">
-                  {t('worklogs.txDescLabel')}
-                </label>
-                <input
-                  id="settle-desc"
-                  type="text"
-                  value={settleDesc}
-                  onChange={(e) => {
-                    setSettleDesc(e.target.value);
-                    setSettleDescEdited(true);
-                  }}
-                  className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-emerald-500 focus:outline-none"
-                />
-              </div>
-
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setSettleOpen(false)}
-                  className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50"
-                >
-                  {t('common.cancel')}
-                </button>
-                <button
-                  type="submit"
-                  disabled={settleMutation.isPending || computedSettleAmount <= 0}
-                  className="rounded-xl bg-emerald-600 px-5 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
-                >
-                  {settleMutation.isPending ? t('common.processing') : t('worklogs.confirmSettleBtn')}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* Batch Multi-Date Check-In Modal */}
-      {batchOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-xs">
-          <div className="flex max-h-[90vh] w-full max-w-lg flex-col rounded-3xl bg-white p-6 shadow-xl">
-            <div className="flex items-center justify-between">
-              <div>
-                <h2 className="text-base font-bold text-[#132A23]">{t('worklogs.batchTitle')}</h2>
-                <p className="mt-0.5 text-xs text-[#5B736B]">
-                  {t('worklogs.batchDesc')}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setBatchOpen(false)}
-                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-
-            {/* Quick Presets */}
-            <div className="mt-4 flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => selectUnloggedByPreset(5)}
-                className="rounded-xl bg-[#E6F7EF] px-3 py-1.5 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-100"
-              >
-                {t('worklogs.presetMonFri')}
-              </button>
-              <button
-                type="button"
-                onClick={() => selectUnloggedByPreset(6)}
-                className="rounded-xl bg-[#E6F7EF] px-3 py-1.5 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-100"
-              >
-                {t('worklogs.presetMonSat')}
-              </button>
-              <button
-                type="button"
-                onClick={() => setBatchDates([])}
-                className="rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-50"
-              >
-                {t('worklogs.clearBtn')}
-              </button>
-            </div>
-
-            {/* Calendar Grid */}
-            <div className="mt-4 flex-1 overflow-y-auto pr-1">
-              {periodDatesUpToToday.length === 0 ? (
-                <p className="py-6 text-center text-xs text-slate-400">
-                  {t('worklogs.emptyHistory')}
-                </p>
-              ) : (
-                <div className="grid grid-cols-4 gap-2 sm:grid-cols-5">
-                  {periodDatesUpToToday.map((d) => {
-                    const alreadyLogged = existingDateSet.has(d.iso);
-                    const isPicked = batchDates.includes(d.iso);
-                    const isWeekend = d.dow === 0 || d.dow === 6;
-
-                    return (
-                      <button
-                        key={d.iso}
-                        type="button"
-                        disabled={alreadyLogged}
-                        onClick={() => toggleBatchDate(d.iso)}
-                        className={`flex flex-col items-center rounded-2xl border px-2 py-2 text-center transition ${
-                          alreadyLogged
-                            ? 'cursor-not-allowed border-emerald-200 bg-emerald-50/70 text-emerald-700 opacity-75'
-                            : isPicked
-                              ? 'border-emerald-600 bg-emerald-600 text-white shadow-xs'
-                              : isWeekend
-                                ? 'border-slate-200 bg-slate-50/80 text-slate-500 hover:border-emerald-300'
-                                : 'border-slate-200 bg-white text-[#132A23] hover:border-emerald-400 hover:bg-[#F5FBF8]'
-                        }`}
-                      >
-                        <span className={`text-[10px] font-medium ${isPicked ? 'text-emerald-100' : 'opacity-70'}`}>
-                          {d.dayName}
-                        </span>
-                        <span className="text-sm font-extrabold leading-tight">{d.day}</span>
-                        <span className={`text-[10px] ${isPicked ? 'text-emerald-100' : 'opacity-65'}`}>
-                          {alreadyLogged ? t('worklogs.alreadyLogged') : d.monthShort}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-
-            {/* Footer Preview & Submit */}
-            <div className="mt-4 space-y-3 border-t border-slate-100 pt-4">
-              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                <span className="text-[#5B736B]">
-                  {t('worklogs.selectedDays', { count: batchDates.length })} ({t('worklogs.statusFull')})
-                </span>
-                <span className="font-bold text-emerald-700">
-                  +{formatIDR(batchDates.length * summary.daily_rate)}
-                </span>
-              </div>
-
-              <div className="flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setBatchOpen(false)}
-                  className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50"
-                >
-                  {t('common.cancel')}
-                </button>
-                <button
-                  type="button"
-                  disabled={batchMutation.isPending || batchDates.length === 0}
-                  onClick={() => batchMutation.mutate()}
-                  className="rounded-xl bg-emerald-600 px-5 py-2 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-50"
-                >
-                  {batchMutation.isPending
-                    ? t('common.saving')
-                    : t('worklogs.saveBatchBtn', { count: batchDates.length })}
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Period / Date Range Filter Modal */}
-      {filterOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#132A23]/45 p-4 backdrop-blur-[2px]"
-          onClick={() => setFilterOpen(false)}
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md overflow-hidden rounded-3xl border border-[#DCEBE4] bg-white p-6 shadow-2xl"
-          >
-            {/* Header */}
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#E6F7EF] text-emerald-700">
-                  <CalendarDays className="h-5 w-5" />
-                </div>
-                <div>
-                  <h2 className="text-base font-bold text-[#132A23]">{t('worklogs.filterModalTitle')}</h2>
-                  <p className="mt-0.5 text-xs text-[#5B736B]">{t('worklogs.filterModalDesc')}</p>
-                </div>
-              </div>
-              <button
-                type="button"
-                aria-label={t('common.close')}
-                onClick={() => setFilterOpen(false)}
-                className="rounded-xl p-1.5 text-[#5B736B] transition hover:bg-[#F5FBF8]"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-
-            {/* Segmented Mode Tabs */}
-            <div className="mt-5 grid grid-cols-2 rounded-2xl bg-[#F5FBF8] p-1 ring-1 ring-[#DCEBE4]/80">
-              <button
-                type="button"
-                onClick={() => {
-                  setFilterTab('month');
-                  setFilterError(null);
-                }}
-                className={`rounded-xl py-2 text-xs font-semibold transition ${
-                  filterTab === 'month'
-                    ? 'bg-emerald-600 text-white shadow-xs'
-                    : 'text-[#5B736B] hover:text-[#132A23]'
-                }`}
-              >
-                {t('worklogs.filterTabMonth')}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setFilterTab('custom');
-                  setFilterError(null);
-                }}
-                className={`rounded-xl py-2 text-xs font-semibold transition ${
-                  filterTab === 'custom'
-                    ? 'bg-emerald-600 text-white shadow-xs'
-                    : 'text-[#5B736B] hover:text-[#132A23]'
-                }`}
-              >
-                {t('worklogs.filterTabCustom')}
-              </button>
-            </div>
-
-            {/* Tab 1: Custom Interactive Month Grid */}
-            {filterTab === 'month' ? (
-              <div className="mt-4 space-y-4">
-                <div className="flex items-center justify-between rounded-2xl border border-[#DCEBE4]/80 bg-[#F5FBF8]/70 px-3 py-2">
-                  <button
-                    type="button"
-                    aria-label="Previous year"
-                    onClick={() => setDraftYear((y) => y - 1)}
-                    className="rounded-xl p-1.5 text-[#5B736B] transition hover:bg-white hover:text-[#132A23]"
-                  >
-                    <ChevronLeft className="h-4 w-4" />
-                  </button>
-                  <span className="text-sm font-extrabold tracking-wide text-[#132A23]">{draftYear}</span>
-                  <button
-                    type="button"
-                    aria-label="Next year"
-                    onClick={() => setDraftYear((y) => y + 1)}
-                    className="rounded-xl p-1.5 text-[#5B736B] transition hover:bg-white hover:text-[#132A23]"
-                  >
-                    <ChevronRight className="h-4 w-4" />
-                  </button>
-                </div>
-
-                <div className="grid grid-cols-4 gap-2">
-                  {(isEn ? MONTHS_EN : MONTHS_ID).map((label, idx) => {
-                    const ym = `${draftYear}-${String(idx + 1).padStart(2, '0')}`;
-                    const isSelected = draftMonth === ym;
-                    const isCurrent = currentMonth === ym;
-                    return (
-                      <button
-                        key={ym}
-                        type="button"
-                        onClick={() => selectDraftMonth(ym)}
-                        className={`relative rounded-xl border py-2.5 text-xs font-semibold transition ${
-                          isSelected
-                            ? 'border-emerald-600 bg-emerald-600 text-white shadow-xs shadow-emerald-600/25'
-                            : isCurrent
-                              ? 'border-emerald-300 bg-[#E6F7EF]/60 text-emerald-800 hover:bg-[#E6F7EF]'
-                              : 'border-[#DCEBE4]/80 bg-white text-[#132A23] hover:border-emerald-300 hover:bg-[#F5FBF8]'
-                        }`}
-                      >
-                        {label}
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {/* Selected month summary pill */}
-                <div className="flex items-center justify-between rounded-2xl border border-[#DCEBE4]/80 bg-[#F5FBF8] px-3.5 py-2.5 text-xs">
-                  <span className="font-medium text-[#5B736B]">
-                    {formatDateID(draftStart)} – {formatDateID(draftEnd)}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => selectDraftMonth(currentMonth)}
-                    className="font-semibold text-emerald-700 hover:underline"
-                  >
-                    {t('worklogs.filterThisMonth')}
-                  </button>
-                </div>
-              </div>
-            ) : (
-              /* Tab 2: Custom Inline Range Calendar */
-              <div className="mt-4 space-y-3.5">
-                {/* Active Start / End Selector Pills */}
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setPickingBound('start');
-                      if (draftStart) setCalendarMonth(draftStart.slice(0, 7));
-                    }}
-                    className={`rounded-2xl border px-3 py-2 text-left transition ${
-                      pickingBound === 'start'
-                        ? 'border-emerald-500 bg-[#E6F7EF]/70 ring-2 ring-emerald-500/20'
-                        : 'border-[#DCEBE4] bg-[#F5FBF8]/60 hover:border-emerald-300'
-                    }`}
-                  >
-                    <p className="text-[10px] font-semibold text-[#5B736B]">
-                      {t('worklogs.filterStartDate')}
-                    </p>
-                    <p className="mt-0.5 text-xs font-bold text-[#132A23]">
-                      {formatDateID(draftStart)}
-                    </p>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setPickingBound('end');
-                      if (draftEnd) setCalendarMonth(draftEnd.slice(0, 7));
-                    }}
-                    className={`rounded-2xl border px-3 py-2 text-left transition ${
-                      pickingBound === 'end'
-                        ? 'border-emerald-500 bg-[#E6F7EF]/70 ring-2 ring-emerald-500/20'
-                        : 'border-[#DCEBE4] bg-[#F5FBF8]/60 hover:border-emerald-300'
-                    }`}
-                  >
-                    <p className="text-[10px] font-semibold text-[#5B736B]">
-                      {t('worklogs.filterEndDate')}
-                    </p>
-                    <p className="mt-0.5 text-xs font-bold text-[#132A23]">
-                      {formatDateID(draftEnd)}
-                    </p>
-                  </button>
-                </div>
-
-                {/* Inline Calendar Box */}
-                <div className="rounded-2xl border border-[#DCEBE4]/80 bg-[#F5FBF8]/60 p-3">
-                  <div className="mb-2.5 flex items-center justify-between">
-                    <button
-                      type="button"
-                      aria-label="Previous calendar month"
-                      onClick={() => setCalendarMonth((m) => shiftYearMonth(m, -1))}
-                      className="rounded-xl p-1.5 text-[#5B736B] transition hover:bg-white hover:text-[#132A23]"
-                    >
-                      <ChevronLeft className="h-4 w-4" />
-                    </button>
-                    <span className="text-xs font-extrabold tracking-wide text-[#132A23]">
-                      {formatYearMonthLabel(calendarMonth, isEn)}
-                    </span>
-                    <button
-                      type="button"
-                      aria-label="Next calendar month"
-                      onClick={() => setCalendarMonth((m) => shiftYearMonth(m, 1))}
-                      className="rounded-xl p-1.5 text-[#5B736B] transition hover:bg-white hover:text-[#132A23]"
-                    >
-                      <ChevronRight className="h-4 w-4" />
-                    </button>
-                  </div>
-
-                  {/* Weekday headers */}
-                  <div className="grid grid-cols-7 gap-y-1 text-center">
-                    {(isEn ? DAYS_EN : DAYS_ID).map((dayLabel) => (
-                      <span
-                        key={dayLabel}
-                        className="py-1 text-[10px] font-semibold text-[#5B736B]"
-                      >
-                        {dayLabel}
-                      </span>
-                    ))}
-
-                    {buildCalendarCells(calendarMonth).map((cell) => {
-                      const isStart = cell.iso === draftStart;
-                      const isEnd = cell.iso === draftEnd;
-                      const isInRange =
-                        Boolean(draftStart && draftEnd) &&
-                        cell.iso > draftStart &&
-                        cell.iso < draftEnd;
-                      const isToday = cell.iso === todayISO;
-                      const isSingleDay = isStart && isEnd;
-
-                      return (
-                        <button
-                          key={cell.iso}
-                          type="button"
-                          onClick={() => handleCalendarDayClick(cell.iso)}
-                          className={`relative mx-auto flex h-8 w-full items-center justify-center text-xs font-semibold transition ${
-                            isStart || isEnd
-                              ? `bg-emerald-600 text-white shadow-xs ${
-                                  isSingleDay
-                                    ? 'rounded-xl'
-                                    : isStart
-                                      ? 'rounded-l-xl'
-                                      : 'rounded-r-xl'
-                                }`
-                              : isInRange
-                                ? 'bg-[#E6F7EF] text-emerald-800 hover:bg-emerald-100'
-                                : cell.inMonth
-                                  ? 'rounded-xl text-[#132A23] hover:bg-white'
-                                  : 'rounded-xl text-[#5B736B]/40 hover:bg-white/60'
-                          }`}
-                        >
-                          <span>{cell.day}</span>
-                          {isToday && !isStart && !isEnd && (
-                            <span className="absolute bottom-1 h-1 w-1 rounded-full bg-emerald-500" />
-                          )}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* Shortcuts & Selected Days Counter */}
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#DCEBE4]/80 bg-[#F5FBF8] px-3.5 py-2 text-xs">
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => selectDraftMonth(currentMonth)}
-                      className="font-semibold text-emerald-700 hover:underline"
-                    >
-                      {t('worklogs.filterThisMonth')}
-                    </button>
-                    <span className="text-[#5B736B]/50">·</span>
-                    <button
-                      type="button"
-                      onClick={() => selectDraftMonth(shiftYearMonth(currentMonth, -1))}
-                      className="font-semibold text-[#5B736B] hover:text-[#132A23] hover:underline"
-                    >
-                      {t('worklogs.filterPrevMonth')}
-                    </button>
-                  </div>
-                  {draftStart && draftEnd && draftEnd >= draftStart && (
-                    <span className="font-bold text-emerald-700">
-                      {t('worklogs.filterDaysSelected', {
-                        count:
-                          Math.round(
-                            (new Date(`${draftEnd}T00:00:00Z`).getTime() -
-                              new Date(`${draftStart}T00:00:00Z`).getTime()) /
-                              86_400_000,
-                          ) + 1,
-                      })}
-                    </span>
-                  )}
-                </div>
-              </div>
-            )}
-
-            {filterError && (
-              <p className="mt-3 rounded-xl bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
-                {filterError}
-              </p>
-            )}
-
-            <div className="mt-5 flex justify-end gap-2 border-t border-[#DCEBE4]/80 pt-4">
-              <button
-                type="button"
-                onClick={() => setFilterOpen(false)}
-                className="rounded-xl border border-[#DCEBE4] bg-white px-4 py-2 text-xs font-semibold text-[#5B736B] transition hover:bg-[#F5FBF8]"
-              >
-                {t('common.cancel')}
-              </button>
-              <button
-                type="button"
-                onClick={applyFilterModal}
-                className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-emerald-700"
-              >
-                {t('worklogs.filterApply')}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <PeriodFilterModal
+        open={filterOpen}
+        isEn={isEn}
+        todayISO={todayISO}
+        currentMonth={currentMonth}
+        selectedMonth={selectedMonth}
+        customRange={customRange}
+        onClose={() => setFilterOpen(false)}
+        onApplyMonth={(ym) => {
+          setSelectedMonth(ym);
+          setCustomRange(null);
+        }}
+        onApplyCustomRange={(start, end) => {
+          setCustomRange({ start, end });
+        }}
+      />
 
       <ConfirmDialog
         open={Boolean(deletingDate)}

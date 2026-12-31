@@ -6,6 +6,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+
+	"fintrack/backend/internal/shared/workdays"
 )
 
 var (
@@ -139,29 +141,10 @@ func ValidateWorkDaysSchedule(raw string) (string, error) {
 
 // CountWorkingDaysInRange counts scheduled working days in [startInclusive, endExclusive).
 func CountWorkingDaysInRange(startInclusive, endExclusive time.Time, schedule string) int16 {
-	var count int16
-	for d := startInclusive; d.Before(endExclusive); d = d.AddDate(0, 0, 1) {
-		wd := d.Weekday()
-		switch schedule {
-		case WorkScheduleMonFri:
-			if wd >= time.Monday && wd <= time.Friday {
-				count++
-			}
-		case WorkScheduleMonSat:
-			if wd >= time.Monday && wd <= time.Saturday {
-				count++
-			}
-		}
-	}
-	if count < 1 {
-		return 1
-	}
-	return count
+	return workdays.CountInRange(startInclusive, endExclusive, schedule)
 }
 
 // CountWorkingDaysInMonth returns the number of scheduled working days in a calendar month.
 func CountWorkingDaysInMonth(year int, month time.Month, schedule string) int16 {
-	start := time.Date(year, month, 1, 0, 0, 0, 0, time.UTC)
-	end := start.AddDate(0, 1, 0)
-	return CountWorkingDaysInRange(start, end, schedule)
+	return workdays.CountInMonth(year, month, schedule)
 }

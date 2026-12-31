@@ -12,16 +12,14 @@ import {
   Landmark,
   Pencil,
   Plus,
-  Trash2,
-  X,
 } from 'lucide-react';
 import { ConfirmDialog } from '@/components/feedback/ConfirmDialog';
 import { SavingsSkeleton } from '@/components/feedback/PageSkeleton';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { useToast } from '@/components/feedback/ToastContext';
-import { CurrencyInput } from '@/components/ui/CurrencyInput';
 import { AnimatedIDR } from '@/components/ui/AnimatedIDR';
 import { apiRequest, ApiError } from '@/lib/api-client';
+import { getLocalTodayISO as todayISODate } from '@/lib/date';
 import { formatIDR } from '@/lib/money';
 import { queryKeys } from '@/lib/query-keys';
 import type {
@@ -32,59 +30,11 @@ import type {
   SavingsInstrument,
   SavingsOverview,
 } from '@/types/api';
-
-const INSTRUMENT_META: Record<
-  SavingsInstrument,
-  { label: string; badgeClass: string; placeholder: string }
-> = {
-  bank: {
-    label: 'Bank / RDN',
-    badgeClass: 'bg-sky-50 text-sky-700 border-sky-200',
-    placeholder: 'Contoh: BCA, Jago, SeaBank',
-  },
-  reksadana: {
-    label: 'Reksadana',
-    badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-    placeholder: 'Contoh: Bibit, Bareksa, Ajaib',
-  },
-  emas: {
-    label: 'Emas',
-    badgeClass: 'bg-amber-50 text-amber-800 border-amber-200',
-    placeholder: 'Contoh: Pegadaian, Pluang, Emas Fisik',
-  },
-  deposito: {
-    label: 'Deposito',
-    badgeClass: 'bg-indigo-50 text-indigo-700 border-indigo-200',
-    placeholder: 'Contoh: Krom, Superbank, BCA',
-  },
-  cash: {
-    label: 'Tunai',
-    badgeClass: 'bg-slate-100 text-slate-700 border-slate-200',
-    placeholder: 'Contoh: Dompet, Brankas Rumah',
-  },
-  other: {
-    label: 'Lainnya',
-    badgeClass: 'bg-violet-50 text-violet-700 border-violet-200',
-    placeholder: 'Contoh: SBN, Koperasi, dll.',
-  },
-};
-
-const INSTRUMENT_OPTIONS: SavingsInstrument[] = [
-  'reksadana',
-  'emas',
-  'bank',
-  'deposito',
-  'cash',
-  'other',
-];
-
-function todayISODate(): string {
-  const now = new Date();
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, '0');
-  const d = String(now.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
-}
+import { ContributionHistoryModal } from './components/ContributionHistoryModal';
+import { ContributionModal } from './components/ContributionModal';
+import { CreateGoalModal } from './components/CreateGoalModal';
+import { EditGoalModal } from './components/EditGoalModal';
+import { INSTRUMENT_META } from './constants';
 
 export function SavingsPage() {
   const { t } = useTranslation();
@@ -545,488 +495,77 @@ export function SavingsPage() {
         </div>
       )}
 
-      {/* Create Goal Modal */}
-      {showCreateModal && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-[1px]"
-        >
-          <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-xl">
-            <div className="flex items-center justify-between">
-              <h2 className="text-lg font-bold text-slate-900">Buat Target Tabungan Baru</h2>
-              <button
-                type="button"
-                onClick={() => setShowCreateModal(false)}
-                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
+      <CreateGoalModal
+        open={showCreateModal}
+        name={createName}
+        instrument={createInstrument}
+        platform={createPlatform}
+        target={createTarget}
+        targetDate={createTargetDate}
+        isPending={createMutation.isPending}
+        onClose={() => setShowCreateModal(false)}
+        onNameChange={setCreateName}
+        onInstrumentChange={setCreateInstrument}
+        onPlatformChange={setCreatePlatform}
+        onTargetChange={setCreateTarget}
+        onTargetDateChange={setCreateTargetDate}
+        onSubmit={() => createMutation.mutate()}
+      />
 
-            <form
-              className="mt-4 space-y-3.5"
-              onSubmit={(e) => {
-                e.preventDefault();
-                createMutation.mutate();
-              }}
-            >
-              <div>
-                <label className="block text-xs font-semibold text-slate-700">Nama Target</label>
-                <input
-                  type="text"
-                  required
-                  maxLength={120}
-                  value={createName}
-                  onChange={(e) => setCreateName(e.target.value)}
-                  placeholder="Contoh: Dana Darurat, Emas 5 Gram, DP Rumah"
-                  className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
-                />
-              </div>
+      <ContributionModal
+        goal={contribGoal}
+        type={contribType}
+        amount={contribAmount}
+        date={contribDate}
+        note={contribNote}
+        isPending={contribMutation.isPending}
+        onClose={() => setContribGoal(null)}
+        onTypeChange={setContribType}
+        onAmountChange={setContribAmount}
+        onDateChange={setContribDate}
+        onNoteChange={setContribNote}
+        onSubmit={() => contribMutation.mutate()}
+      />
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700">Instrumen</label>
-                  <select
-                    value={createInstrument}
-                    onChange={(e) => setCreateInstrument(e.target.value as SavingsInstrument)}
-                    className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
-                  >
-                    {INSTRUMENT_OPTIONS.map((inst) => (
-                      <option key={inst} value={inst}>
-                        {INSTRUMENT_META[inst].label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700">
-                    Platform / Tempat <span className="font-normal text-slate-400">(opsional)</span>
-                  </label>
-                  <input
-                    type="text"
-                    maxLength={80}
-                    value={createPlatform}
-                    onChange={(e) => setCreatePlatform(e.target.value)}
-                    placeholder={INSTRUMENT_META[createInstrument].placeholder}
-                    className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
-                  />
-                </div>
-              </div>
+      <EditGoalModal
+        goal={editingGoal}
+        name={editName}
+        instrument={editInstrument}
+        platform={editPlatform}
+        target={editTarget}
+        estimated={editEstimated}
+        targetDate={editTargetDate}
+        isPending={updateMutation.isPending}
+        onClose={() => setEditingGoal(null)}
+        onNameChange={setEditName}
+        onInstrumentChange={setEditInstrument}
+        onPlatformChange={setEditPlatform}
+        onTargetChange={setEditTarget}
+        onEstimatedChange={setEditEstimated}
+        onTargetDateChange={setEditTargetDate}
+        onReactivate={(goalId) =>
+          updateMutation.mutate({
+            goalId,
+            body: { status: 'active' },
+            successMsg: 'Target tabungan diaktifkan kembali.',
+          })
+        }
+        onSubmit={(goalId, body) =>
+          updateMutation.mutate({
+            goalId,
+            body,
+            successMsg: 'Target tabungan berhasil diperbarui.',
+          })
+        }
+      />
 
-              <div>
-                <label className="block text-xs font-semibold text-slate-700">
-                  Target Nominal (IDR)
-                </label>
-                <CurrencyInput
-                  required
-                  value={createTarget}
-                  onValueChange={setCreateTarget}
-                  placeholder="10.000.000"
-                  className="mt-1 w-full rounded-xl border border-slate-300 pr-3.5 py-2 text-sm focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700">
-                  Target Tanggal <span className="font-normal text-slate-400">(opsional)</span>
-                </label>
-                <input
-                  type="date"
-                  value={createTargetDate}
-                  onChange={(e) => setCreateTargetDate(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
-                />
-              </div>
-
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setShowCreateModal(false)}
-                  className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50"
-                >
-                  Batal
-                </button>
-                <button
-                  type="submit"
-                  disabled={createMutation.isPending}
-                  className="rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
-                >
-                  {createMutation.isPending ? 'Menyimpan...' : 'Simpan Target'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* Contribution (Deposit / Withdrawal) Modal */}
-      {contribGoal && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-[1px]"
-        >
-          <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-xl">
-            <div className="flex items-center justify-between">
-              <h2 className="text-lg font-bold text-slate-900">
-                {contribType === 'deposit' ? 'Catat Setoran' : 'Catat Pencairan'}
-              </h2>
-              <button
-                type="button"
-                onClick={() => setContribGoal(null)}
-                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-            <p className="mt-1 text-xs text-slate-500">
-              Target: <span className="font-semibold text-slate-700">{contribGoal.name}</span> ·
-              Terkumpul saat ini: {formatIDR(contribGoal.collected_amount)}
-            </p>
-
-            <form
-              className="mt-4 space-y-3.5"
-              onSubmit={(e) => {
-                e.preventDefault();
-                contribMutation.mutate();
-              }}
-            >
-              <div className="grid grid-cols-2 gap-2 rounded-xl bg-slate-100 p-1">
-                <button
-                  type="button"
-                  onClick={() => setContribType('deposit')}
-                  className={`rounded-lg py-1.5 text-xs font-semibold transition ${
-                    contribType === 'deposit'
-                      ? 'bg-white text-emerald-700 shadow-xs'
-                      : 'text-slate-600'
-                  }`}
-                >
-                  Setor (+)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setContribType('withdrawal')}
-                  className={`rounded-lg py-1.5 text-xs font-semibold transition ${
-                    contribType === 'withdrawal'
-                      ? 'bg-white text-rose-700 shadow-xs'
-                      : 'text-slate-600'
-                  }`}
-                >
-                  Cairkan (-)
-                </button>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700">Nominal (IDR)</label>
-                <CurrencyInput
-                  required
-                  value={contribAmount}
-                  onValueChange={setContribAmount}
-                  placeholder="500.000"
-                  className="mt-1 w-full rounded-xl border border-slate-300 pr-3.5 py-2 text-sm focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700">Tanggal</label>
-                <input
-                  type="date"
-                  required
-                  value={contribDate}
-                  onChange={(e) => setContribDate(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700">
-                  Catatan <span className="font-normal text-slate-400">(opsional)</span>
-                </label>
-                <input
-                  type="text"
-                  maxLength={300}
-                  value={contribNote}
-                  onChange={(e) => setContribNote(e.target.value)}
-                  placeholder="Contoh: Beli 0.5g emas, Topup RDPU gaji bulan ini"
-                  className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
-                />
-              </div>
-
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setContribGoal(null)}
-                  className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50"
-                >
-                  Batal
-                </button>
-                <button
-                  type="submit"
-                  disabled={contribMutation.isPending}
-                  className={`rounded-xl px-4 py-2 text-sm font-semibold text-white disabled:opacity-50 ${
-                    contribType === 'deposit'
-                      ? 'bg-emerald-600 hover:bg-emerald-700'
-                      : 'bg-rose-600 hover:bg-rose-700'
-                  }`}
-                >
-                  {contribMutation.isPending
-                    ? 'Menyimpan...'
-                    : contribType === 'deposit'
-                      ? 'Simpan Setoran'
-                      : 'Simpan Pencairan'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* Edit Goal / Update Estimated Value Modal */}
-      {editingGoal && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-[1px]"
-        >
-          <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-xl">
-            <div className="flex items-center justify-between">
-              <h2 className="text-lg font-bold text-slate-900">Edit Target &amp; Nilai Estimasi</h2>
-              <button
-                type="button"
-                onClick={() => setEditingGoal(null)}
-                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-
-            <form
-              className="mt-4 space-y-3.5"
-              onSubmit={(e) => {
-                e.preventDefault();
-                const body: Record<string, unknown> = {
-                  name: editName.trim(),
-                  instrument_type: editInstrument,
-                  platform_name: editPlatform.trim(),
-                  target_amount: Math.round(Number(editTarget)),
-                  target_date: editTargetDate,
-                };
-                if (editEstimated.trim() !== '') {
-                  body.current_estimated_value = Math.round(Number(editEstimated));
-                }
-                updateMutation.mutate({
-                  goalId: editingGoal.id,
-                  body,
-                  successMsg: 'Target tabungan berhasil diperbarui.',
-                });
-              }}
-            >
-              <div>
-                <label className="block text-xs font-semibold text-slate-700">Nama Target</label>
-                <input
-                  type="text"
-                  required
-                  maxLength={120}
-                  value={editName}
-                  onChange={(e) => setEditName(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700">Instrumen</label>
-                  <select
-                    value={editInstrument}
-                    onChange={(e) => setEditInstrument(e.target.value as SavingsInstrument)}
-                    className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
-                  >
-                    {INSTRUMENT_OPTIONS.map((inst) => (
-                      <option key={inst} value={inst}>
-                        {INSTRUMENT_META[inst].label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700">Platform</label>
-                  <input
-                    type="text"
-                    maxLength={80}
-                    value={editPlatform}
-                    onChange={(e) => setEditPlatform(e.target.value)}
-                    placeholder={INSTRUMENT_META[editInstrument].placeholder}
-                    className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700">
-                    Target Nominal (IDR)
-                  </label>
-                  <CurrencyInput
-                    required
-                    value={editTarget}
-                    onValueChange={setEditTarget}
-                    className="mt-1 w-full rounded-xl border border-slate-300 pr-3 py-2 text-sm focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700">
-                    Estimasi Nilai (IDR)
-                  </label>
-                  <CurrencyInput
-                    value={editEstimated}
-                    onValueChange={setEditEstimated}
-                    placeholder="Opsional"
-                    className="mt-1 w-full rounded-xl border border-slate-300 pr-3 py-2 text-sm focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700">Target Tanggal</label>
-                <input
-                  type="date"
-                  value={editTargetDate}
-                  onChange={(e) => setEditTargetDate(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
-                />
-              </div>
-
-              <div className="flex items-center justify-between pt-2">
-                {editingGoal.status === 'archived' ? (
-                  <button
-                    type="button"
-                    disabled={updateMutation.isPending}
-                    onClick={() =>
-                      updateMutation.mutate({
-                        goalId: editingGoal.id,
-                        body: { status: 'active' },
-                        successMsg: 'Target tabungan diaktifkan kembali.',
-                      })
-                    }
-                    className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-100"
-                  >
-                    Aktifkan Kembali
-                  </button>
-                ) : (
-                  <span />
-                )}
-
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setEditingGoal(null)}
-                    className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50"
-                  >
-                    Batal
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={updateMutation.isPending}
-                    className="rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
-                  >
-                    {updateMutation.isPending ? 'Menyimpan...' : 'Simpan'}
-                  </button>
-                </div>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* Contribution History Modal */}
-      {historyGoalId && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-[1px]"
-        >
-          <div className="flex max-h-[85vh] w-full max-w-lg flex-col rounded-2xl border border-slate-200 bg-white p-6 shadow-xl">
-            <div className="flex items-center justify-between">
-              <div>
-                <h2 className="text-lg font-bold text-slate-900">
-                  Riwayat Kontribusi{goalDetail ? `: ${goalDetail.goal.name}` : ''}
-                </h2>
-                {goalDetail && (
-                  <p className="text-xs text-slate-500">
-                    Terkumpul: {formatIDR(goalDetail.goal.collected_amount)} /{' '}
-                    {formatIDR(goalDetail.goal.target_amount)}
-                  </p>
-                )}
-              </div>
-              <button
-                type="button"
-                onClick={() => setHistoryGoalId(null)}
-                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-
-            <div className="mt-4 flex-1 overflow-y-auto">
-              {isDetailLoading ? (
-                <p className="py-8 text-center text-sm text-slate-500">Memuat riwayat...</p>
-              ) : !goalDetail || goalDetail.contributions.length === 0 ? (
-                <p className="py-8 text-center text-sm text-slate-400">
-                  Belum ada riwayat setoran atau pencairan untuk target ini.
-                </p>
-              ) : (
-                <ul className="divide-y divide-slate-100">
-                  {goalDetail.contributions.map((c) => {
-                    const isDeposit = c.contribution_type === 'deposit';
-                    return (
-                      <li key={c.id} className="flex items-center justify-between gap-3 py-3">
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-2">
-                            <span
-                              className={`inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-semibold ${
-                                isDeposit
-                                  ? 'bg-emerald-50 text-emerald-700'
-                                  : 'bg-rose-50 text-rose-700'
-                              }`}
-                            >
-                              {isDeposit ? 'Setor' : 'Cairkan'}
-                            </span>
-                            <span className="text-xs text-slate-500">{c.contribution_date}</span>
-                          </div>
-                          {c.note && (
-                            <p className="mt-1 truncate text-xs text-slate-600">{c.note}</p>
-                          )}
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <span
-                            className={`text-sm font-bold ${
-                              isDeposit ? 'text-emerald-700' : 'text-rose-600'
-                            }`}
-                          >
-                            {isDeposit ? '+' : '-'}
-                            {formatIDR(c.amount)}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setDeletingContrib({ goalId: goalDetail.goal.id, contrib: c })
-                            }
-                            className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
-                            aria-label="Hapus kontribusi"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </button>
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
+      <ContributionHistoryModal
+        open={Boolean(historyGoalId)}
+        goalDetail={goalDetail}
+        isLoading={isDetailLoading}
+        onClose={() => setHistoryGoalId(null)}
+        onDeleteContribution={(goalId, contrib) => setDeletingContrib({ goalId, contrib })}
+      />
 
       {/* Archive Goal Confirmation */}
       <ConfirmDialog

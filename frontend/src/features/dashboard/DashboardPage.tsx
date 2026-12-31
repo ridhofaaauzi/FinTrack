@@ -29,6 +29,7 @@ import { apiRequest, ApiError } from '@/lib/api-client';
 import { formatDisplayDate } from '@/lib/date';
 import { formatIDR } from '@/lib/money';
 import { queryKeys } from '@/lib/query-keys';
+import { resolveWalletHex } from '@/lib/wallet-colors';
 import type {
   CategoryBudgetsSummary,
   DashboardResponse,
@@ -594,17 +595,7 @@ export function DashboardPage() {
           </div>
           <div className="mt-3 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
             {walletsOverview.wallets.slice(0, 4).map((w) => {
-              const dotHex =
-                /^#[0-9a-fA-F]{6}$/.test(w.color)
-                  ? w.color
-                  : ({
-                      emerald: '#10b981',
-                      sky: '#0ea5e9',
-                      violet: '#8b5cf6',
-                      amber: '#f59e0b',
-                      rose: '#f43f5e',
-                      slate: '#64748b',
-                    }[w.color] ?? '#10b981');
+              const dotHex = resolveWalletHex(w.color);
               return (
                 <Link
                   key={w.id}
