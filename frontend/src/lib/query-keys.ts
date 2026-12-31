@@ -19,4 +19,6 @@ export const queryKeys = {
   notifications: ['notifications'] as const,
   transactionAuditLogs: ['transaction-audit-logs'] as const,
   workLogsSummary: (periodId?: string) => ['work-logs', 'summary', periodId ?? 'current'] as const,
+  walletsRoot: ['wallets'] as const,
+  wallets: (includeArchived = false) => ['wallets', { includeArchived }] as const,
 };

@@ -90,6 +90,28 @@ export interface PeriodWorkSummary {
 }
 
 export type CategoryType = 'income' | 'expense';
+export type TransactionType = 'income' | 'expense' | 'transfer';
+export type WalletType = 'bank' | 'ewallet' | 'cash' | 'other';
+export type WalletColor = string;
+
+export interface WalletItem {
+  id: string;
+  user_id: string;
+  name: string;
+  wallet_type: WalletType;
+  opening_balance: number;
+  current_balance: number;
+  color: WalletColor;
+  is_archived: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface WalletsOverview {
+  wallets: WalletItem[];
+  total_balance: number;
+  active_count: number;
+}
 
 export interface Category {
   id: string;
@@ -106,7 +128,11 @@ export interface Transaction {
   budget_period_id?: string | null;
   category_id?: string | null;
   category_name?: string | null;
-  transaction_type: CategoryType;
+  wallet_id?: string | null;
+  wallet_name?: string | null;
+  destination_wallet_id?: string | null;
+  destination_wallet_name?: string | null;
+  transaction_type: TransactionType;
   amount: number;
   admin_fee?: number;
   description?: string | null;

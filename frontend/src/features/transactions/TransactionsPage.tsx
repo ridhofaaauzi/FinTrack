@@ -12,7 +12,8 @@ import { CurrencyInput } from '@/components/ui/CurrencyInput';
 import { apiRequest, ApiError } from '@/lib/api-client';
 import { formatIDRForCSV } from '@/lib/csv';
 import { formatIDR } from '@/lib/money';
-import type { Category, CategoryType, PaymentMethod, ScannedReceipt, Transaction, TransactionListResult } from '@/types/api';
+import { queryKeys } from '@/lib/query-keys';
+import type { Category, CategoryType, PaymentMethod, ScannedReceipt, Transaction, TransactionListResult, WalletsOverview } from '@/types/api';
 import { AuditLogModal } from './AuditLogModal';
 import { CsvImportModal } from './CsvImportModal';
 import { ReceiptScanModal } from './ReceiptScanModal';
@@ -116,6 +117,7 @@ export function TransactionsPage() {
   const [amount, setAmount] = useState('');
   const [adminFee, setAdminFee] = useState('');
   const [categoryId, setCategoryId] = useState('');
+  const [walletId, setWalletId] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('qris');
   const [description, setDescription] = useState('');
   const [occurredDate, setOccurredDate] = useState(() => new Date().toISOString().slice(0, 10));
@@ -141,6 +143,14 @@ export function TransactionsPage() {
     queryFn: () => apiRequest<{ categories: Category[] }>('/categories'),
   });
 
+  const { data: walletsOverview } = useQuery({
+    queryKey: queryKeys.wallets(false),
+    queryFn: () => apiRequest<WalletsOverview>('/wallets'),
+    staleTime: 60_000,
+    retry: false,
+  });
+  const activeWallets = walletsOverview?.wallets ?? [];
+
   const { data: txData, isLoading } = useQuery({
     queryKey: ['transactions', filterType, filterCategoryId, filterPaymentMethod, filterFrom, filterTo, sortBy, page],
     queryFn: () => {
@@ -164,6 +174,7 @@ export function TransactionsPage() {
     void queryClient.invalidateQueries({ queryKey: ['budget-current'] });
     void queryClient.invalidateQueries({ queryKey: ['category-budgets'] });
     void queryClient.invalidateQueries({ queryKey: ['reports'] });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.walletsRoot });
   };
 
   const createMutation = useMutation({
@@ -179,6 +190,7 @@ export function TransactionsPage() {
           amount: numAmount,
           admin_fee: numAdminFee,
           category_id: categoryId || null,
+          wallet_id: walletId || null,
           description: description.trim() || null,
           payment_method: txType === 'expense' ? paymentMethod : null,
           occurred_at: isoTime,
@@ -692,6 +704,27 @@ export function TransactionsPage() {
             </select>
           </div>
 
+          {activeWallets.length > 0 && (
+            <div>
+              <label htmlFor="tx-wallet" className="block text-xs font-medium text-slate-700">
+                {t('wallets.walletOptionalLabel')}
+              </label>
+              <select
+                id="tx-wallet"
+                value={walletId}
+                onChange={(e) => setWalletId(e.target.value)}
+                className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
+              >
+                <option value="">{t('wallets.noWallet')}</option>
+                {activeWallets.map((w) => (
+                  <option key={w.id} value={w.id}>
+                    {w.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
           <div>
             <label htmlFor="tx-date" className="block text-xs font-medium text-slate-700">
               {t('common.date')}
@@ -1079,20 +1112,34 @@ export function TransactionsPage() {
                       </td>
                       <td className="py-3 pr-4">
                         <p className="font-medium text-slate-900">{tx.description || tx.category_name || '-'}</p>
-                        <p className="text-xs text-slate-500">{tx.category_name ?? t('common.noCategory')}</p>
+                        <p className="text-xs text-slate-500">
+                          {tx.transaction_type === 'transfer'
+                            ? `${t('wallets.transferLabel')}: ${tx.wallet_name ?? '-'} → ${tx.destination_wallet_name ?? '-'}`
+                            : `${tx.category_name ?? t('common.noCategory')}${tx.wallet_name ? ` • ${tx.wallet_name}` : ''}`}
+                        </p>
                       </td>
                       <td className="whitespace-nowrap py-3 pr-4 text-xs text-slate-600">
-                        {tx.payment_method
-                          ? t(`transactions.methods.${tx.payment_method}`, { defaultValue: tx.payment_method })
-                          : '-'}
+                        {tx.transaction_type === 'transfer'
+                          ? t('wallets.transferLabel')
+                          : tx.payment_method
+                            ? t(`transactions.methods.${tx.payment_method}`, { defaultValue: tx.payment_method })
+                            : '-'}
                       </td>
                       <td
                         className={`whitespace-nowrap py-3 pr-4 text-right font-semibold ${
-                          tx.transaction_type === 'income' ? 'text-emerald-700' : 'text-[#132A23]'
+                          tx.transaction_type === 'income'
+                            ? 'text-emerald-700'
+                            : tx.transaction_type === 'transfer'
+                              ? 'text-sky-700'
+                              : 'text-[#132A23]'
                         }`}
                       >
                         <div>
-                          {tx.transaction_type === 'income' ? '+' : '-'}
+                          {tx.transaction_type === 'income'
+                            ? '+'
+                            : tx.transaction_type === 'transfer'
+                              ? '⇄ '
+                              : '-'}
                           <AnimatedIDR value={tx.amount + (tx.admin_fee ?? 0)} />
                         </div>
                         {(tx.admin_fee ?? 0) > 0 && (

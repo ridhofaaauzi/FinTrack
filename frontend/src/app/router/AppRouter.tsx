@@ -36,6 +36,9 @@ const WorkLogsPage = lazy(() =>
 const GuidePage = lazy(() =>
   import('@/features/guide/GuidePage').then((m) => ({ default: m.GuidePage })),
 );
+const WalletsPage = lazy(() =>
+  import('@/features/wallets/WalletsPage').then((m) => ({ default: m.WalletsPage })),
+);
 
 function RouteFallback() {
   return <RouteProgressBar />;
@@ -68,6 +71,7 @@ export function AppRouter() {
             <Route path="/transactions" element={<TransactionsPage />} />
             <Route path="/budget" element={<BudgetPlanPage />} />
             <Route path="/savings" element={<SavingsPage />} />
+            <Route path="/wallets" element={<WalletsPage />} />
             <Route path="/recurring" element={<RecurringPage />} />
             <Route path="/categories" element={<CategoriesPage />} />
             <Route path="/reports" element={<ReportsPage />} />

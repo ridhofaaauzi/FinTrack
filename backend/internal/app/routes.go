@@ -90,6 +90,13 @@ func (a *App) newRouter() http.Handler {
 				cat.Delete("/{id}", a.categoryHandler.Archive)
 			})
 
+			protected.Route("/wallets", func(w chi.Router) {
+				w.Get("/", a.walletHandler.List)
+				w.Post("/", a.walletHandler.Create)
+				w.Patch("/{id}", a.walletHandler.Update)
+				w.Delete("/{id}", a.walletHandler.Archive)
+			})
+
 			protected.Route("/transactions", func(tx chi.Router) {
 				tx.Get("/", a.transactionHandler.List)
 				tx.Post("/", a.transactionHandler.Create)

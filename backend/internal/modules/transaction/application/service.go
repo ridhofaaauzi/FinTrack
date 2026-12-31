@@ -57,6 +57,8 @@ func (s *Service) ScanReceipt(ctx context.Context, userID uuid.UUID, imageBase64
 type CreateInput struct {
 	UserID                     uuid.UUID
 	CategoryID                 *uuid.UUID
+	WalletID                   *uuid.UUID
+	DestinationWalletID        *uuid.UUID
 	TransactionType            string
 	Amount                     int64
 	AdminFee                   int64
@@ -81,8 +83,15 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (domain.Transactio
 		return domain.Transaction{}, false, domain.ErrInvalidAdminFee
 	}
 	adminFee := in.AdminFee
-	if txType != domain.TypeExpense {
+	if txType != domain.TypeExpense && txType != domain.TypeTransfer {
 		adminFee = 0
+	}
+	var destWalletID *uuid.UUID
+	if txType == domain.TypeTransfer {
+		if in.WalletID == nil || in.DestinationWalletID == nil || *in.WalletID == *in.DestinationWalletID {
+			return domain.Transaction{}, false, domain.ErrInvalidTransferWallets
+		}
+		destWalletID = in.DestinationWalletID
 	}
 	if in.OccurredAt.IsZero() {
 		return domain.Transaction{}, false, domain.ErrInvalidOccurredAt
@@ -110,8 +119,11 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (domain.Transactio
 		}
 	}
 
-	if in.CategoryID != nil {
-		cat, err := s.repo.FindAccessibleCategory(ctx, in.UserID, *in.CategoryID)
+	categoryID := in.CategoryID
+	if txType == domain.TypeTransfer {
+		categoryID = nil
+	} else if categoryID != nil {
+		cat, err := s.repo.FindAccessibleCategory(ctx, in.UserID, *categoryID)
 		if err != nil {
 			return domain.Transaction{}, false, err
 		}
@@ -139,7 +151,9 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (domain.Transactio
 	created, err := s.repo.Create(ctx, infrastructure.CreateParams{
 		UserID:                     in.UserID,
 		BudgetPeriodID:             periodID,
-		CategoryID:                 in.CategoryID,
+		CategoryID:                 categoryID,
+		WalletID:                   in.WalletID,
+		DestinationWalletID:        destWalletID,
 		TransactionType:            txType,
 		Amount:                     in.Amount,
 		AdminFee:                   adminFee,
@@ -201,6 +215,9 @@ type UpdateInput struct {
 	TransactionID              uuid.UUID
 	CategoryID                 *uuid.UUID
 	ClearCategory              bool
+	WalletID                   *uuid.UUID
+	ClearWallet                bool
+	DestinationWalletID        *uuid.UUID
 	Amount                     *int64
 	AdminFee                   *int64
 	Description                *string
@@ -224,7 +241,7 @@ func (s *Service) Update(ctx context.Context, in UpdateInput) (domain.Transactio
 	}
 
 	adminFee := existing.AdminFee
-	if existing.TransactionType != domain.TypeExpense {
+	if existing.TransactionType != domain.TypeExpense && existing.TransactionType != domain.TypeTransfer {
 		adminFee = 0
 	} else if in.AdminFee != nil {
 		if *in.AdminFee < 0 {
@@ -233,8 +250,27 @@ func (s *Service) Update(ctx context.Context, in UpdateInput) (domain.Transactio
 		adminFee = *in.AdminFee
 	}
 
+	walletID := existing.WalletID
+	if in.ClearWallet && existing.TransactionType != domain.TypeTransfer {
+		walletID = nil
+	} else if in.WalletID != nil {
+		walletID = in.WalletID
+	}
+
+	destWalletID := existing.DestinationWalletID
+	if existing.TransactionType == domain.TypeTransfer {
+		if in.DestinationWalletID != nil {
+			destWalletID = in.DestinationWalletID
+		}
+		if walletID == nil || destWalletID == nil || *walletID == *destWalletID {
+			return domain.Transaction{}, domain.ErrInvalidTransferWallets
+		}
+	} else {
+		destWalletID = nil
+	}
+
 	categoryID := existing.CategoryID
-	if in.ClearCategory {
+	if existing.TransactionType == domain.TypeTransfer || in.ClearCategory {
 		categoryID = nil
 	} else if in.CategoryID != nil {
 		cat, err := s.repo.FindAccessibleCategory(ctx, in.UserID, *in.CategoryID)
@@ -283,7 +319,7 @@ func (s *Service) Update(ctx context.Context, in UpdateInput) (domain.Transactio
 	}
 
 	countsTowardVariable := existing.CountsTowardVariableBudget
-	if existing.TransactionType == domain.TypeIncome {
+	if existing.TransactionType == domain.TypeIncome || existing.TransactionType == domain.TypeTransfer {
 		countsTowardVariable = false
 	} else if in.CountsTowardVariableBudget != nil {
 		countsTowardVariable = *in.CountsTowardVariableBudget
@@ -294,6 +330,8 @@ func (s *Service) Update(ctx context.Context, in UpdateInput) (domain.Transactio
 		UserID:                     in.UserID,
 		BudgetPeriodID:             periodID,
 		CategoryID:                 categoryID,
+		WalletID:                   walletID,
+		DestinationWalletID:        destWalletID,
 		Amount:                     amount,
 		AdminFee:                   adminFee,
 		Description:                desc,

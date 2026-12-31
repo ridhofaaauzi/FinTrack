@@ -86,14 +86,18 @@ func (r *Repository) FindByIdempotencyKey(ctx context.Context, userID uuid.UUID,
 	var tx domain.Transaction
 	err := r.db.QueryRow(ctx, `
 		SELECT t.id, t.user_id, t.budget_period_id, t.category_id, c.name,
+		       t.wallet_id, w.name, t.destination_wallet_id, dw.name,
 		       t.transaction_type, t.amount, t.admin_fee, t.description, t.occurred_at,
 		       t.payment_method, t.counts_toward_variable_budget, t.status,
 		       t.idempotency_key, t.created_at, t.updated_at
 		FROM transactions t
 		LEFT JOIN categories c ON c.id = t.category_id
+		LEFT JOIN wallets w ON w.id = t.wallet_id
+		LEFT JOIN wallets dw ON dw.id = t.destination_wallet_id
 		WHERE t.user_id = $1 AND t.idempotency_key = $2
 	`, userID, key).Scan(
 		&tx.ID, &tx.UserID, &tx.BudgetPeriodID, &tx.CategoryID, &tx.CategoryName,
+		&tx.WalletID, &tx.WalletName, &tx.DestinationWalletID, &tx.DestinationWalletName,
 		&tx.TransactionType, &tx.Amount, &tx.AdminFee, &tx.Description, &tx.OccurredAt,
 		&tx.PaymentMethod, &tx.CountsTowardVariableBudget, &tx.Status,
 		&tx.IdempotencyKey, &tx.CreatedAt, &tx.UpdatedAt,
@@ -111,6 +115,8 @@ type CreateParams struct {
 	UserID                     uuid.UUID
 	BudgetPeriodID             *uuid.UUID
 	CategoryID                 *uuid.UUID
+	WalletID                   *uuid.UUID
+	DestinationWalletID        *uuid.UUID
 	TransactionType            string
 	Amount                     int64
 	AdminFee                   int64
@@ -125,15 +131,15 @@ func (r *Repository) Create(ctx context.Context, p CreateParams) (domain.Transac
 	var id uuid.UUID
 	err := r.db.QueryRow(ctx, `
 		INSERT INTO transactions (
-			user_id, budget_period_id, category_id, transaction_type,
-			amount, admin_fee, description, occurred_at, payment_method,
+			user_id, budget_period_id, category_id, wallet_id, destination_wallet_id,
+			transaction_type, amount, admin_fee, description, occurred_at, payment_method,
 			counts_toward_variable_budget, status, idempotency_key
 		)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'posted', $11)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, 'posted', $13)
 		RETURNING id
 	`,
-		p.UserID, p.BudgetPeriodID, p.CategoryID, p.TransactionType,
-		p.Amount, p.AdminFee, p.Description, p.OccurredAt.UTC(), p.PaymentMethod,
+		p.UserID, p.BudgetPeriodID, p.CategoryID, p.WalletID, p.DestinationWalletID,
+		p.TransactionType, p.Amount, p.AdminFee, p.Description, p.OccurredAt.UTC(), p.PaymentMethod,
 		p.CountsTowardVariableBudget, p.IdempotencyKey,
 	).Scan(&id)
 	if err != nil {
@@ -146,14 +152,18 @@ func (r *Repository) FindByID(ctx context.Context, userID, txID uuid.UUID) (doma
 	var tx domain.Transaction
 	err := r.db.QueryRow(ctx, `
 		SELECT t.id, t.user_id, t.budget_period_id, t.category_id, c.name,
+		       t.wallet_id, w.name, t.destination_wallet_id, dw.name,
 		       t.transaction_type, t.amount, t.admin_fee, t.description, t.occurred_at,
 		       t.payment_method, t.counts_toward_variable_budget, t.status,
 		       t.idempotency_key, t.created_at, t.updated_at
 		FROM transactions t
 		LEFT JOIN categories c ON c.id = t.category_id
+		LEFT JOIN wallets w ON w.id = t.wallet_id
+		LEFT JOIN wallets dw ON dw.id = t.destination_wallet_id
 		WHERE t.id = $1 AND t.user_id = $2 AND t.deleted_at IS NULL
 	`, txID, userID).Scan(
 		&tx.ID, &tx.UserID, &tx.BudgetPeriodID, &tx.CategoryID, &tx.CategoryName,
+		&tx.WalletID, &tx.WalletName, &tx.DestinationWalletID, &tx.DestinationWalletName,
 		&tx.TransactionType, &tx.Amount, &tx.AdminFee, &tx.Description, &tx.OccurredAt,
 		&tx.PaymentMethod, &tx.CountsTowardVariableBudget, &tx.Status,
 		&tx.IdempotencyKey, &tx.CreatedAt, &tx.UpdatedAt,
@@ -180,6 +190,11 @@ func (r *Repository) List(ctx context.Context, f domain.ListFilter) (domain.List
 	if f.CategoryID != nil {
 		where = append(where, fmt.Sprintf("t.category_id = $%d", argIdx))
 		args = append(args, *f.CategoryID)
+		argIdx++
+	}
+	if f.WalletID != nil {
+		where = append(where, fmt.Sprintf("(t.wallet_id = $%d OR t.destination_wallet_id = $%d)", argIdx, argIdx))
+		args = append(args, *f.WalletID)
 		argIdx++
 	}
 	if f.PaymentMethod != "" {
@@ -220,11 +235,14 @@ func (r *Repository) List(ctx context.Context, f domain.ListFilter) (domain.List
 	offset := (f.Page - 1) * f.PageSize
 	listQuery := fmt.Sprintf(`
 		SELECT t.id, t.user_id, t.budget_period_id, t.category_id, c.name,
+		       t.wallet_id, w.name, t.destination_wallet_id, dw.name,
 		       t.transaction_type, t.amount, t.admin_fee, t.description, t.occurred_at,
 		       t.payment_method, t.counts_toward_variable_budget, t.status,
 		       t.idempotency_key, t.created_at, t.updated_at
 		FROM transactions t
 		LEFT JOIN categories c ON c.id = t.category_id
+		LEFT JOIN wallets w ON w.id = t.wallet_id
+		LEFT JOIN wallets dw ON dw.id = t.destination_wallet_id
 		WHERE %s
 		ORDER BY %s
 		LIMIT $%d OFFSET $%d
@@ -242,6 +260,7 @@ func (r *Repository) List(ctx context.Context, f domain.ListFilter) (domain.List
 		var tx domain.Transaction
 		if err := rows.Scan(
 			&tx.ID, &tx.UserID, &tx.BudgetPeriodID, &tx.CategoryID, &tx.CategoryName,
+			&tx.WalletID, &tx.WalletName, &tx.DestinationWalletID, &tx.DestinationWalletName,
 			&tx.TransactionType, &tx.Amount, &tx.AdminFee, &tx.Description, &tx.OccurredAt,
 			&tx.PaymentMethod, &tx.CountsTowardVariableBudget, &tx.Status,
 			&tx.IdempotencyKey, &tx.CreatedAt, &tx.UpdatedAt,
@@ -269,6 +288,8 @@ type UpdateParams struct {
 	UserID                     uuid.UUID
 	BudgetPeriodID             *uuid.UUID
 	CategoryID                 *uuid.UUID
+	WalletID                   *uuid.UUID
+	DestinationWalletID        *uuid.UUID
 	Amount                     int64
 	AdminFee                   int64
 	Description                *string
@@ -282,17 +303,19 @@ func (r *Repository) Update(ctx context.Context, p UpdateParams) (domain.Transac
 		UPDATE transactions
 		SET budget_period_id = $3,
 		    category_id = $4,
-		    amount = $5,
-		    admin_fee = $6,
-		    description = $7,
-		    occurred_at = $8,
-		    payment_method = $9,
-		    counts_toward_variable_budget = $10,
+		    wallet_id = $5,
+		    destination_wallet_id = $6,
+		    amount = $7,
+		    admin_fee = $8,
+		    description = $9,
+		    occurred_at = $10,
+		    payment_method = $11,
+		    counts_toward_variable_budget = $12,
 		    updated_at = now()
 		WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL
 	`,
-		p.ID, p.UserID, p.BudgetPeriodID, p.CategoryID, p.Amount, p.AdminFee,
-		p.Description, p.OccurredAt.UTC(), p.PaymentMethod, p.CountsTowardVariableBudget,
+		p.ID, p.UserID, p.BudgetPeriodID, p.CategoryID, p.WalletID, p.DestinationWalletID,
+		p.Amount, p.AdminFee, p.Description, p.OccurredAt.UTC(), p.PaymentMethod, p.CountsTowardVariableBudget,
 	)
 	if err != nil {
 		return domain.Transaction{}, fmt.Errorf("update transaction: %w", err)

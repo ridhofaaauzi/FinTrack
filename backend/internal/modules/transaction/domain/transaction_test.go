@@ -9,7 +9,10 @@ func TestValidateTransactionFields(t *testing.T) {
 	if typ, err := ValidateType("EXPENSE"); err != nil || typ != TypeExpense {
 		t.Fatalf("expected expense, got %q err=%v", typ, err)
 	}
-	if _, err := ValidateType("transfer"); !errors.Is(err, ErrInvalidTransactionType) {
+	if typ, err := ValidateType("TRANSFER"); err != nil || typ != TypeTransfer {
+		t.Fatalf("expected transfer, got %q err=%v", typ, err)
+	}
+	if _, err := ValidateType("unknown"); !errors.Is(err, ErrInvalidTransactionType) {
 		t.Fatalf("expected ErrInvalidTransactionType, got %v", err)
 	}
 
