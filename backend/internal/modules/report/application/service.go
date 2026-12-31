@@ -191,7 +191,18 @@ func (s *Service) GetOverviewReport(ctx context.Context, userID uuid.UUID, granu
 		return domain.ReportsOverview{}, err
 	}
 
-	var out domain.ReportsOverview
+	var (
+		out      domain.ReportsOverview
+		prevAgg  infrastructure.RangeAggregates
+		prevCats []domain.CategoryBreakdownItem
+		prevRng  resolvedRange
+		hasPrev  bool
+	)
+	if pr, perr := resolvePreviousRange(rng); perr == nil {
+		prevRng = pr
+		hasPrev = true
+	}
+
 	g, gctx := errgroup.WithContext(ctx)
 	g.Go(func() error {
 		var err error
@@ -208,8 +219,34 @@ func (s *Service) GetOverviewReport(ctx context.Context, userID uuid.UUID, granu
 		out.Trends, err = s.buildTrends(gctx, userID, granularity, rng)
 		return err
 	})
+	if hasPrev {
+		g.Go(func() error {
+			var err error
+			prevAgg, err = s.repo.GetRangeAggregates(gctx, userID, prevRng.StartUTC, prevRng.EndUTC)
+			return err
+		})
+		g.Go(func() error {
+			var err error
+			prevCats, err = s.repo.GetBreakdownByCategory(gctx, userID, "expense", prevRng.StartUTC, prevRng.EndUTC)
+			return err
+		})
+	}
 	if err := g.Wait(); err != nil {
 		return domain.ReportsOverview{}, err
+	}
+
+	if hasPrev {
+		prevNet := prevAgg.TotalIncome - prevAgg.TotalExpenses
+		out.Comparison = &domain.PeriodComparison{
+			PreviousStartDate: prevRng.StartDate,
+			PreviousEndDate:   prevRng.EndDate,
+			HasPreviousData:   prevAgg.TransactionCount > 0,
+			Income:            domain.ComputeMetricDelta(out.Summary.TotalIncome, prevAgg.TotalIncome),
+			Expenses:          domain.ComputeMetricDelta(out.Summary.TotalExpenses, prevAgg.TotalExpenses),
+			VariableExpenses:  domain.ComputeMetricDelta(out.Summary.VariableExpenses, prevAgg.VariableExpenses),
+			NetCashFlow:       domain.ComputeMetricDelta(out.Summary.NetCashFlow, prevNet),
+			Categories:        domain.BuildCategoryComparisons(out.ExpensesByCategory.Categories, prevCats),
+		}
 	}
 	return out, nil
 }
@@ -396,4 +433,61 @@ func localDatesToUTCRange(startDate, exclusiveEndDate, tz string) (time.Time, ti
 	startLocal := time.Date(s.Year(), s.Month(), s.Day(), 0, 0, 0, 0, loc)
 	endLocal := time.Date(e.Year(), e.Month(), e.Day(), 0, 0, 0, 0, loc)
 	return startLocal.UTC(), endLocal.UTC(), nil
+}
+
+// resolvePreviousRange computes the immediately preceding period for comparison.
+func resolvePreviousRange(rng resolvedRange) (resolvedRange, error) {
+	start, err := time.Parse("2006-01-02", rng.StartDate)
+	if err != nil {
+		return resolvedRange{}, err
+	}
+	endIncl, err := time.Parse("2006-01-02", rng.EndDate)
+	if err != nil {
+		return resolvedRange{}, err
+	}
+
+	var prevStart, prevEndExcl time.Time
+	switch rng.Mode {
+	case domain.ReportModeCalendarMonth:
+		prevStart = time.Date(start.Year(), start.Month(), 1, 0, 0, 0, 0, time.UTC).AddDate(0, -1, 0)
+		prevEndExcl = time.Date(start.Year(), start.Month(), 1, 0, 0, 0, 0, time.UTC)
+	case domain.ReportModePaydayPeriod:
+		prevEndExcl = start
+		// Step back 1 month while clamping day-of-month cleanly (e.g. Mar 31 -> Feb 28/29)
+		prevMonthFirst := time.Date(start.Year(), start.Month(), 1, 0, 0, 0, 0, time.UTC).AddDate(0, -1, 0)
+		lastDayPrevMonth := time.Date(prevMonthFirst.Year(), prevMonthFirst.Month()+1, 0, 0, 0, 0, 0, time.UTC).Day()
+		day := start.Day()
+		if day > lastDayPrevMonth {
+			day = lastDayPrevMonth
+		}
+		prevStart = time.Date(prevMonthFirst.Year(), prevMonthFirst.Month(), day, 0, 0, 0, 0, time.UTC)
+	default:
+		// Custom range: shift back by identical duration
+		days := int(endIncl.Sub(start).Hours()/24) + 1
+		if days < 1 {
+			days = 1
+		}
+		prevEndExcl = start
+		prevStart = start.AddDate(0, 0, -days)
+	}
+
+	prevEndIncl := prevEndExcl.AddDate(0, 0, -1)
+	startStr := prevStart.Format("2006-01-02")
+	endInclStr := prevEndIncl.Format("2006-01-02")
+	endExclStr := prevEndExcl.Format("2006-01-02")
+
+	startUTC, endUTC, err := localDatesToUTCRange(startStr, endExclStr, rng.Timezone)
+	if err != nil {
+		return resolvedRange{}, err
+	}
+
+	return resolvedRange{
+		Mode:      rng.Mode,
+		StartDate: startStr,
+		EndDate:   endInclStr,
+		StartUTC:  startUTC,
+		EndUTC:    endUTC,
+		Timezone:  rng.Timezone,
+		Currency:  rng.Currency,
+	}, nil
 }

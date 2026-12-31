@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { ArrowDownLeft, ArrowUpRight, Download, Printer, Receipt, Scale } from 'lucide-react';
+import { ArrowDownLeft, ArrowUpRight, Download, Printer, Receipt, Scale, Sparkles, TrendingDown, TrendingUp } from 'lucide-react';
 import { CashFlowBarChart, CategoryDonutChart } from '@/components/charts/FinanceCharts';
 import { ReportsSkeleton } from '@/components/feedback/PageSkeleton';
 import { useToast } from '@/components/feedback/ToastContext';
@@ -11,7 +11,50 @@ import { formatIDRForCSV } from '@/lib/csv';
 import { formatDisplayDate } from '@/lib/date';
 import { formatIDR } from '@/lib/money';
 import { queryKeys } from '@/lib/query-keys';
-import type { ReportsOverview } from '@/types/api';
+import type { MetricDelta, ReportsOverview } from '@/types/api';
+
+function DeltaBadge({
+  delta,
+  invertGood = false,
+  vsLabel,
+  newLabel,
+}: {
+  delta?: MetricDelta;
+  invertGood?: boolean;
+  vsLabel: string;
+  newLabel: string;
+}) {
+  if (!delta) return null;
+  if (delta.change_percent === null) {
+    if (delta.current === 0) return null;
+    return (
+      <span className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
+        {newLabel}
+      </span>
+    );
+  }
+  const pct = delta.change_percent;
+  const isUp = pct > 0;
+  const isFlat = pct === 0;
+  const isGood = isFlat ? null : invertGood ? !isUp : isUp;
+  const colorClass =
+    isGood === null
+      ? 'bg-slate-100 text-slate-600'
+      : isGood
+        ? 'bg-emerald-50 text-emerald-700'
+        : 'bg-rose-50 text-rose-700';
+
+  return (
+    <div className="mt-1.5 flex flex-wrap items-center gap-1">
+      <span className={`inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums ${colorClass}`}>
+        {!isFlat && (isUp ? <TrendingUp className="h-2.5 w-2.5" /> : <TrendingDown className="h-2.5 w-2.5" />)}
+        {isUp ? '+' : ''}
+        {pct}%
+      </span>
+      <span className="text-[10px] text-[#5B736B]">{vsLabel}</span>
+    </div>
+  );
+}
 
 export function ReportsPage() {
   const { t, i18n } = useTranslation();
@@ -32,6 +75,7 @@ export function ReportsPage() {
   const summary = data?.summary;
   const byCategory = data?.expenses_by_category;
   const trends = data?.trends;
+  const comparison = data?.comparison;
 
   const handleExportReportExcel = async () => {
     if (!summary || exportingExcel) return;
@@ -498,6 +542,80 @@ export function ReportsPage() {
             </span>
           </div>
 
+          {/* Smart Period Comparison Insight Banner */}
+          {comparison?.has_previous_data && (() => {
+            const expDelta = comparison.expenses;
+            const pctAbs = Math.abs(expDelta.change_percent ?? 0);
+            const diffAbs = Math.abs(expDelta.diff);
+            const isSaving = expDelta.diff < 0;
+            const isHigher = expDelta.diff > 0;
+
+            const topSaver = comparison.categories
+              .filter((c) => c.diff < 0)
+              .sort((a, b) => a.diff - b.diff)[0];
+            const topSpender = comparison.categories
+              .filter((c) => c.diff > 0)
+              .sort((a, b) => b.diff - a.diff)[0];
+
+            const headline = isSaving
+              ? t('reports.insightExpenseDown', { pct: pctAbs, amount: formatIDR(diffAbs) })
+              : isHigher
+                ? t('reports.insightExpenseUp', { pct: pctAbs, amount: formatIDR(diffAbs) })
+                : t('reports.insightExpenseFlat');
+
+            const detail =
+              isSaving && topSaver
+                ? t('reports.insightTopSaver', {
+                    cat: topSaver.category_name,
+                    amount: formatIDR(Math.abs(topSaver.diff)),
+                  })
+                : isHigher && topSpender
+                  ? t('reports.insightTopSpender', {
+                      cat: topSpender.category_name,
+                      amount: formatIDR(topSpender.diff),
+                    })
+                  : null;
+
+            return (
+              <div
+                className={`flex items-start gap-3 rounded-3xl border p-4 shadow-xs sm:p-5 ${
+                  isSaving
+                    ? 'border-emerald-200/90 bg-emerald-50/50'
+                    : isHigher
+                      ? 'border-amber-200/90 bg-amber-50/50'
+                      : 'border-[#DCEBE4] bg-white'
+                }`}
+              >
+                <span
+                  className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl ${
+                    isSaving
+                      ? 'bg-emerald-100 text-emerald-700'
+                      : isHigher
+                        ? 'bg-amber-100 text-amber-700'
+                        : 'bg-[#E6F7EF] text-emerald-700'
+                  }`}
+                >
+                  <Sparkles className="h-4 w-4" />
+                </span>
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                    <p className="text-xs font-bold text-[#132A23]">{t('reports.insightTitle')}</p>
+                    <span className="text-[11px] text-[#5B736B]">
+                      •{' '}
+                      {t('reports.insightPeriodMeta', {
+                        start: formatDisplayDate(comparison.previous_start_date, i18n.language),
+                        end: formatDisplayDate(comparison.previous_end_date, i18n.language),
+                      })}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-xs leading-relaxed text-[#132A23] sm:text-sm">
+                    {headline} {detail && <span className="font-semibold">{detail}</span>}
+                  </p>
+                </div>
+              </div>
+            );
+          })()}
+
           <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
             <div className="min-w-0 rounded-3xl border border-[#DCEBE4]/80 bg-white p-4 shadow-xs sm:p-5">
               <div className="flex items-center justify-between gap-2">
@@ -509,6 +627,13 @@ export function ReportsPage() {
               <p className="mt-2 truncate text-base font-extrabold text-emerald-700 sm:text-xl">
                 <AnimatedIDR value={summary.total_income} />
               </p>
+              {comparison?.has_previous_data && (
+                <DeltaBadge
+                  delta={comparison.income}
+                  vsLabel={t('reports.vsPrevPeriod')}
+                  newLabel={t('reports.newBadge')}
+                />
+              )}
             </div>
 
             <div className="min-w-0 rounded-3xl border border-[#DCEBE4]/80 bg-white p-4 shadow-xs sm:p-5">
@@ -521,6 +646,14 @@ export function ReportsPage() {
               <p className="mt-2 truncate text-base font-extrabold text-rose-700 sm:text-xl">
                 <AnimatedIDR value={summary.total_expenses} />
               </p>
+              {comparison?.has_previous_data && (
+                <DeltaBadge
+                  delta={comparison.expenses}
+                  invertGood
+                  vsLabel={t('reports.vsPrevPeriod')}
+                  newLabel={t('reports.newBadge')}
+                />
+              )}
             </div>
 
             <div className="min-w-0 rounded-3xl border border-[#DCEBE4]/80 bg-white p-4 shadow-xs sm:p-5">
@@ -533,6 +666,14 @@ export function ReportsPage() {
               <p className="mt-2 truncate text-base font-extrabold text-[#132A23] sm:text-xl">
                 <AnimatedIDR value={summary.variable_expenses} />
               </p>
+              {comparison?.has_previous_data && (
+                <DeltaBadge
+                  delta={comparison.variable_expenses}
+                  invertGood
+                  vsLabel={t('reports.vsPrevPeriod')}
+                  newLabel={t('reports.newBadge')}
+                />
+              )}
             </div>
 
             <div
@@ -561,15 +702,92 @@ export function ReportsPage() {
               >
                 <AnimatedIDR value={summary.net_cash_flow} />
               </p>
-              {summary.total_income > 0 && (
-                <p className="mt-1 text-[11px] font-medium text-[#5B736B]">
-                  {t('reports.savingsRate', {
-                    pct: Math.round((summary.net_cash_flow / summary.total_income) * 100),
-                  })}
-                </p>
+              {comparison?.has_previous_data ? (
+                <DeltaBadge
+                  delta={comparison.net_cash_flow}
+                  vsLabel={t('reports.vsPrevPeriod')}
+                  newLabel={t('reports.newBadge')}
+                />
+              ) : (
+                summary.total_income > 0 && (
+                  <p className="mt-1 text-[11px] font-medium text-[#5B736B]">
+                    {t('reports.savingsRate', {
+                      pct: Math.round((summary.net_cash_flow / summary.total_income) * 100),
+                    })}
+                  </p>
+                )
               )}
             </div>
           </div>
+
+          {/* Category-by-Category Comparison Card */}
+          {comparison?.has_previous_data && comparison.categories.length > 0 && (
+            <section className="min-w-0 rounded-3xl border border-[#DCEBE4]/80 bg-white p-5 shadow-xs sm:p-6">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-base font-bold text-[#132A23]">
+                  {t('reports.categoryCompareTitle')}
+                </h2>
+                <span className="text-xs font-medium text-[#5B736B]">
+                  {t('reports.categoryCompareSub', {
+                    start: formatDisplayDate(comparison.previous_start_date, i18n.language),
+                    end: formatDisplayDate(comparison.previous_end_date, i18n.language),
+                  })}
+                </span>
+              </div>
+              <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {comparison.categories.slice(0, 6).map((cat) => {
+                  const isDown = cat.diff < 0;
+                  const isUp = cat.diff > 0;
+                  return (
+                    <div
+                      key={cat.category_id ?? cat.category_name}
+                      className="rounded-2xl border border-[#DCEBE4]/80 bg-[#F5FBF8]/60 p-3.5"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="truncate text-xs font-bold text-[#132A23]">
+                          {cat.category_name}
+                        </span>
+                        {cat.change_percent === null ? (
+                          <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600">
+                            {t('reports.newBadge')}
+                          </span>
+                        ) : (
+                          <span
+                            className={`inline-flex shrink-0 items-center gap-0.5 rounded-full px-2 py-0.5 text-[10px] font-bold tabular-nums ${
+                              isDown
+                                ? 'bg-emerald-50 text-emerald-700'
+                                : isUp
+                                  ? 'bg-rose-50 text-rose-700'
+                                  : 'bg-slate-100 text-slate-600'
+                            }`}
+                          >
+                            {isUp ? '+' : ''}
+                            {cat.change_percent}%
+                          </span>
+                        )}
+                      </div>
+                      <p className="mt-1.5 text-sm font-extrabold text-[#132A23] tabular-nums">
+                        {formatIDR(cat.current)}
+                      </p>
+                      <div className="mt-1 flex items-center justify-between text-[11px] text-[#5B736B]">
+                        <span>
+                          {t('reports.prevPeriodShort')} {formatIDR(cat.previous)}
+                        </span>
+                        <span
+                          className={`font-semibold tabular-nums ${
+                            isDown ? 'text-emerald-700' : isUp ? 'text-rose-700' : 'text-[#5B736B]'
+                          }`}
+                        >
+                          {isUp ? '+' : ''}
+                          {formatIDR(cat.diff)}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          )}
 
           {/* Full-width Trend Chart so daily bars have full breathing room */}
           <section className="min-w-0 rounded-3xl border border-[#DCEBE4]/80 bg-white p-5 shadow-xs sm:p-6">
