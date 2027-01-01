@@ -140,6 +140,43 @@ func (h *Handler) Archive(w http.ResponseWriter, r *http.Request) {
 	httpx.JSON(w, http.StatusOK, map[string]any{"wallet": wallet})
 }
 
+type reconcileWalletRequest struct {
+	ActualBalance int64  `json:"actual_balance"`
+	Note          string `json:"note"`
+}
+
+func (h *Handler) Reconcile(w http.ResponseWriter, r *http.Request) {
+	reqID := middleware.GetRequestID(r.Context())
+	userID, ok := middleware.GetUserID(r.Context())
+	if !ok {
+		httpx.Error(w, http.StatusUnauthorized, "UNAUTHORIZED", "Authentication required.", reqID)
+		return
+	}
+
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		httpx.Error(w, http.StatusBadRequest, "VALIDATION_ERROR", "Invalid wallet ID.", reqID)
+		return
+	}
+
+	var req reconcileWalletRequest
+	if err := httpx.DecodeStrictJSON(r, &req); err != nil {
+		httpx.Error(w, http.StatusBadRequest, "INVALID_JSON", "Malformed request body.", reqID)
+		return
+	}
+
+	result, err := h.service.Reconcile(r.Context(), userID, id, application.ReconcileInput{
+		ActualBalance: req.ActualBalance,
+		Note:          req.Note,
+	})
+	if err != nil {
+		h.handleError(w, reqID, err)
+		return
+	}
+
+	httpx.JSON(w, http.StatusOK, result)
+}
+
 func (h *Handler) handleError(w http.ResponseWriter, reqID string, err error) {
 	switch {
 	case errors.Is(err, domain.ErrInvalidWalletName),

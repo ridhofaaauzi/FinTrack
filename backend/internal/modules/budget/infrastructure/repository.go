@@ -352,7 +352,11 @@ func (r *Repository) AggregatePeriodTransactions(ctx context.Context, userID, pe
 	err := r.db.QueryRow(ctx, `
 		SELECT
 			COALESCE(SUM(CASE WHEN transaction_type = 'income' THEN amount ELSE 0 END), 0),
-			COALESCE(SUM(CASE WHEN transaction_type = 'expense' THEN amount + admin_fee ELSE 0 END), 0),
+			COALESCE(SUM(CASE
+				WHEN transaction_type = 'expense' THEN amount + admin_fee
+				WHEN transaction_type = 'transfer' THEN admin_fee
+				ELSE 0
+			END), 0),
 			COALESCE(SUM(CASE WHEN transaction_type = 'expense' AND counts_toward_variable_budget = true THEN amount + admin_fee ELSE 0 END), 0),
 			COALESCE(SUM(CASE WHEN transaction_type = 'expense' AND counts_toward_variable_budget = true AND occurred_at >= $3 AND occurred_at < $4 THEN amount + admin_fee ELSE 0 END), 0)
 		FROM transactions

@@ -87,7 +87,7 @@ func (r *Repository) FindByIdempotencyKey(ctx context.Context, userID uuid.UUID,
 	err := r.db.QueryRow(ctx, `
 		SELECT t.id, t.user_id, t.budget_period_id, t.category_id, c.name,
 		       t.wallet_id, w.name, t.destination_wallet_id, dw.name,
-		       t.transaction_type, t.amount, t.admin_fee, t.description, t.occurred_at,
+		       t.transaction_type, t.adjustment_direction, t.amount, t.admin_fee, t.description, t.occurred_at,
 		       t.payment_method, t.counts_toward_variable_budget, t.status,
 		       t.idempotency_key, t.created_at, t.updated_at
 		FROM transactions t
@@ -98,7 +98,7 @@ func (r *Repository) FindByIdempotencyKey(ctx context.Context, userID uuid.UUID,
 	`, userID, key).Scan(
 		&tx.ID, &tx.UserID, &tx.BudgetPeriodID, &tx.CategoryID, &tx.CategoryName,
 		&tx.WalletID, &tx.WalletName, &tx.DestinationWalletID, &tx.DestinationWalletName,
-		&tx.TransactionType, &tx.Amount, &tx.AdminFee, &tx.Description, &tx.OccurredAt,
+		&tx.TransactionType, &tx.AdjustmentDirection, &tx.Amount, &tx.AdminFee, &tx.Description, &tx.OccurredAt,
 		&tx.PaymentMethod, &tx.CountsTowardVariableBudget, &tx.Status,
 		&tx.IdempotencyKey, &tx.CreatedAt, &tx.UpdatedAt,
 	)
@@ -153,7 +153,7 @@ func (r *Repository) FindByID(ctx context.Context, userID, txID uuid.UUID) (doma
 	err := r.db.QueryRow(ctx, `
 		SELECT t.id, t.user_id, t.budget_period_id, t.category_id, c.name,
 		       t.wallet_id, w.name, t.destination_wallet_id, dw.name,
-		       t.transaction_type, t.amount, t.admin_fee, t.description, t.occurred_at,
+		       t.transaction_type, t.adjustment_direction, t.amount, t.admin_fee, t.description, t.occurred_at,
 		       t.payment_method, t.counts_toward_variable_budget, t.status,
 		       t.idempotency_key, t.created_at, t.updated_at
 		FROM transactions t
@@ -164,7 +164,7 @@ func (r *Repository) FindByID(ctx context.Context, userID, txID uuid.UUID) (doma
 	`, txID, userID).Scan(
 		&tx.ID, &tx.UserID, &tx.BudgetPeriodID, &tx.CategoryID, &tx.CategoryName,
 		&tx.WalletID, &tx.WalletName, &tx.DestinationWalletID, &tx.DestinationWalletName,
-		&tx.TransactionType, &tx.Amount, &tx.AdminFee, &tx.Description, &tx.OccurredAt,
+		&tx.TransactionType, &tx.AdjustmentDirection, &tx.Amount, &tx.AdminFee, &tx.Description, &tx.OccurredAt,
 		&tx.PaymentMethod, &tx.CountsTowardVariableBudget, &tx.Status,
 		&tx.IdempotencyKey, &tx.CreatedAt, &tx.UpdatedAt,
 	)
@@ -236,7 +236,7 @@ func (r *Repository) List(ctx context.Context, f domain.ListFilter) (domain.List
 	listQuery := fmt.Sprintf(`
 		SELECT t.id, t.user_id, t.budget_period_id, t.category_id, c.name,
 		       t.wallet_id, w.name, t.destination_wallet_id, dw.name,
-		       t.transaction_type, t.amount, t.admin_fee, t.description, t.occurred_at,
+		       t.transaction_type, t.adjustment_direction, t.amount, t.admin_fee, t.description, t.occurred_at,
 		       t.payment_method, t.counts_toward_variable_budget, t.status,
 		       t.idempotency_key, t.created_at, t.updated_at
 		FROM transactions t
@@ -261,7 +261,7 @@ func (r *Repository) List(ctx context.Context, f domain.ListFilter) (domain.List
 		if err := rows.Scan(
 			&tx.ID, &tx.UserID, &tx.BudgetPeriodID, &tx.CategoryID, &tx.CategoryName,
 			&tx.WalletID, &tx.WalletName, &tx.DestinationWalletID, &tx.DestinationWalletName,
-			&tx.TransactionType, &tx.Amount, &tx.AdminFee, &tx.Description, &tx.OccurredAt,
+			&tx.TransactionType, &tx.AdjustmentDirection, &tx.Amount, &tx.AdminFee, &tx.Description, &tx.OccurredAt,
 			&tx.PaymentMethod, &tx.CountsTowardVariableBudget, &tx.Status,
 			&tx.IdempotencyKey, &tx.CreatedAt, &tx.UpdatedAt,
 		); err != nil {

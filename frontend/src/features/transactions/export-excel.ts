@@ -63,9 +63,11 @@ export async function exportTransactionsExcel({
   const totalIncome = allItems
     .filter((tx) => tx.transaction_type === 'income')
     .reduce((sum, tx) => sum + tx.amount, 0);
-  const totalExpense = allItems
-    .filter((tx) => tx.transaction_type === 'expense')
-    .reduce((sum, tx) => sum + tx.amount + (tx.admin_fee ?? 0), 0);
+  const totalExpense = allItems.reduce((sum, tx) => {
+    if (tx.transaction_type === 'expense') return sum + tx.amount + (tx.admin_fee ?? 0);
+    if (tx.transaction_type === 'transfer') return sum + (tx.admin_fee ?? 0);
+    return sum;
+  }, 0);
   const netFlow = totalIncome - totalExpense;
 
   const today = new Date().toISOString().slice(0, 10);
@@ -189,9 +191,32 @@ export async function exportTransactionsExcel({
     ...allItems.map((tx, idx): RowType => {
       const bg = idx % 2 === 1 ? '#F5FBF8' : '#FFFFFF';
       const isInc = tx.transaction_type === 'income';
-      const fee = isInc ? 0 : (tx.admin_fee ?? 0);
+      const isTransfer = tx.transaction_type === 'transfer';
+      const isAdj = tx.transaction_type === 'adjustment';
+      const fee = isInc || isAdj ? 0 : (tx.admin_fee ?? 0);
       const totalVal = tx.amount + fee;
-      const signedAmount = isInc ? totalVal : -totalVal;
+      const signedAmount = isInc
+        ? totalVal
+        : isTransfer
+          ? -fee
+          : isAdj
+            ? tx.adjustment_direction === 'in'
+              ? tx.amount
+              : -tx.amount
+            : -totalVal;
+      const typeLabel = isInc
+        ? t('common.income')
+        : isTransfer
+          ? t('wallets.transferLabel')
+          : isAdj
+            ? t('wallets.adjustmentLabel')
+            : t('common.expense');
+      const typeColor = isInc ? '#047857' : isTransfer ? '#0369A1' : isAdj ? '#B45309' : '#BE123C';
+      const categoryLabel = isTransfer
+        ? `${tx.wallet_name ?? '-'} → ${tx.destination_wallet_name ?? '-'}`
+        : isAdj
+          ? (tx.wallet_name ?? t('wallets.adjustmentLabel'))
+          : (tx.category_name ?? t('common.noCategory'));
       const noteText =
         fee > 0
           ? `${tx.description ? `${tx.description} ` : ''}(${t('transactions.inclAdminFee', { fee: formatIDR(fee) })})`
@@ -200,20 +225,24 @@ export async function exportTransactionsExcel({
         { value: idx + 1, type: Number, align: 'center', textColor: '#5B736B', backgroundColor: bg, ...BORDER },
         { value: new Date(tx.occurred_at).toLocaleDateString(dateLocale), type: String, textColor: '#132A23', backgroundColor: bg, ...BORDER },
         {
-          value: isInc ? t('common.income') : t('common.expense'),
+          value: typeLabel,
           type: String,
           align: 'center',
           fontWeight: 'bold',
-          textColor: isInc ? '#047857' : '#BE123C',
+          textColor: typeColor,
           backgroundColor: bg,
           ...BORDER,
         },
-        { value: tx.category_name ?? t('common.noCategory'), type: String, textColor: '#132A23', backgroundColor: bg, ...BORDER },
+        { value: categoryLabel, type: String, textColor: '#132A23', backgroundColor: bg, ...BORDER },
         { value: noteText, type: String, textColor: '#132A23', backgroundColor: bg, ...BORDER },
         {
-          value: tx.payment_method
-            ? t(`transactions.methods.${tx.payment_method}`, { defaultValue: tx.payment_method })
-            : '-',
+          value: isTransfer
+            ? t('wallets.transferLabel')
+            : isAdj
+              ? t('wallets.adjustmentLabel')
+              : tx.payment_method
+                ? t(`transactions.methods.${tx.payment_method}`, { defaultValue: tx.payment_method })
+                : '-',
           type: String,
           textColor: '#5B736B',
           backgroundColor: bg,
@@ -225,7 +254,7 @@ export async function exportTransactionsExcel({
           format: IDR_FORMAT,
           align: 'right',
           fontWeight: 'bold',
-          textColor: isInc ? '#047857' : '#BE123C',
+          textColor: typeColor,
           backgroundColor: bg,
           ...BORDER,
         },
