@@ -94,7 +94,7 @@ export interface PeriodWorkSummary {
 }
 
 export type CategoryType = 'income' | 'expense';
-export type TransactionType = 'income' | 'expense' | 'transfer';
+export type TransactionType = 'income' | 'expense' | 'transfer' | 'adjustment';
 export type WalletType = 'bank' | 'ewallet' | 'cash' | 'other';
 export type WalletColor = string;
 
@@ -137,6 +137,7 @@ export interface Transaction {
   destination_wallet_id?: string | null;
   destination_wallet_name?: string | null;
   transaction_type: TransactionType;
+  adjustment_direction?: 'in' | 'out' | null;
   amount: number;
   admin_fee?: number;
   description?: string | null;

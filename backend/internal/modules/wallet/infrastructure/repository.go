@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -48,6 +49,8 @@ func (r *Repository) ListWithBalances(ctx context.Context, userID uuid.UUID, inc
 				SUM(CASE
 					WHEN transaction_type = 'income' THEN amount
 					WHEN transaction_type IN ('expense', 'transfer') THEN -(amount + admin_fee)
+					WHEN transaction_type = 'adjustment' AND adjustment_direction = 'in' THEN amount
+					WHEN transaction_type = 'adjustment' AND adjustment_direction = 'out' THEN -amount
 					ELSE 0
 				END) AS delta
 			FROM transactions
@@ -197,4 +200,107 @@ func (r *Repository) Archive(ctx context.Context, userID, id uuid.UUID) (domain.
 		return domain.Wallet{}, fmt.Errorf("archive wallet: %w", err)
 	}
 	return w, nil
+}
+
+type ReconcileParams struct {
+	UserID        uuid.UUID
+	WalletID      uuid.UUID
+	ActualBalance int64
+	Note          string
+	OccurredAt    time.Time
+}
+
+// Reconcile compares a wallet's book balance with actualBalance and, when they differ,
+// atomically records a posted 'adjustment' transaction so the change has a full audit trail.
+func (r *Repository) Reconcile(ctx context.Context, p ReconcileParams) (domain.ReconcileResult, error) {
+	tx, err := r.db.Begin(ctx)
+	if err != nil {
+		return domain.ReconcileResult{}, fmt.Errorf("begin reconcile tx: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	var w domain.Wallet
+	err = tx.QueryRow(ctx, `
+		SELECT id, user_id, name, wallet_type, opening_balance, color, is_archived, created_at, updated_at
+		FROM wallets
+		WHERE id = $1 AND user_id = $2
+		FOR UPDATE
+	`, p.WalletID, p.UserID).Scan(
+		&w.ID, &w.UserID, &w.Name, &w.WalletType,
+		&w.OpeningBalance, &w.Color, &w.IsArchived, &w.CreatedAt, &w.UpdatedAt,
+	)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return domain.ReconcileResult{}, domain.ErrWalletNotFound
+		}
+		return domain.ReconcileResult{}, fmt.Errorf("lock wallet for reconcile: %w", err)
+	}
+
+	var delta int64
+	err = tx.QueryRow(ctx, `
+		SELECT
+			COALESCE(SUM(CASE
+				WHEN wallet_id = $2 AND transaction_type = 'income' THEN amount
+				WHEN wallet_id = $2 AND transaction_type IN ('expense', 'transfer') THEN -(amount + admin_fee)
+				WHEN wallet_id = $2 AND transaction_type = 'adjustment' AND adjustment_direction = 'in' THEN amount
+				WHEN wallet_id = $2 AND transaction_type = 'adjustment' AND adjustment_direction = 'out' THEN -amount
+				ELSE 0
+			END), 0)::BIGINT
+			+ COALESCE(SUM(CASE
+				WHEN destination_wallet_id = $2 AND transaction_type = 'transfer' THEN amount
+				ELSE 0
+			END), 0)::BIGINT
+		FROM transactions
+		WHERE user_id = $1
+		  AND status = 'posted'
+		  AND deleted_at IS NULL
+	`, p.UserID, p.WalletID).Scan(&delta)
+	if err != nil {
+		return domain.ReconcileResult{}, fmt.Errorf("compute book balance: %w", err)
+	}
+
+	bookBalance := w.OpeningBalance + delta
+	diff := p.ActualBalance - bookBalance
+	w.CurrentBalance = p.ActualBalance
+
+	var txID *uuid.UUID
+	if diff != 0 {
+		dir := "in"
+		absDiff := diff
+		if diff < 0 {
+			dir = "out"
+			absDiff = -diff
+		}
+		desc := p.Note
+		if desc == "" {
+			desc = "Rekonsiliasi saldo dompet"
+		}
+
+		var createdID uuid.UUID
+		err = tx.QueryRow(ctx, `
+			INSERT INTO transactions (
+				user_id, wallet_id, transaction_type, adjustment_direction,
+				amount, admin_fee, description, occurred_at,
+				counts_toward_variable_budget, status
+			)
+			VALUES ($1, $2, 'adjustment', $3, $4, 0, $5, $6, false, 'posted')
+			RETURNING id
+		`, p.UserID, p.WalletID, dir, absDiff, desc, p.OccurredAt.UTC()).Scan(&createdID)
+		if err != nil {
+			return domain.ReconcileResult{}, fmt.Errorf("insert adjustment transaction: %w", err)
+		}
+		txID = &createdID
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return domain.ReconcileResult{}, fmt.Errorf("commit reconcile tx: %w", err)
+	}
+
+	return domain.ReconcileResult{
+		Wallet:        w,
+		BookBalance:   bookBalance,
+		ActualBalance: p.ActualBalance,
+		Difference:    diff,
+		TransactionID: txID,
+	}, nil
 }

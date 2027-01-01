@@ -8,6 +8,7 @@ import {
   Building2,
   Pencil,
   Plus,
+  Scale,
   Smartphone,
   Wallet,
   X,
@@ -30,6 +31,7 @@ import {
   WALLET_PRESET_COLORS as WALLET_COLORS,
 } from '@/lib/wallet-colors';
 import type { WalletColor, WalletItem, WalletsOverview, WalletType } from '@/types/api';
+import { ReconcileWalletModal } from './ReconcileWalletModal';
 
 const WALLET_TYPE_META: Record<WalletType, { icon: LucideIcon }> = {
   bank: { icon: Building2 },
@@ -56,8 +58,9 @@ export function WalletsPage() {
   const [openingBalance, setOpeningBalance] = useState('0');
   const [color, setColor] = useState<WalletColor>('emerald');
 
-  // Archive confirm state
+  // Archive & Reconcile modal state
   const [archivingWallet, setArchivingWallet] = useState<WalletItem | null>(null);
+  const [reconcilingWallet, setReconcilingWallet] = useState<WalletItem | null>(null);
 
   // Transfer modal state
   const [transferOpen, setTransferOpen] = useState(false);
@@ -331,8 +334,16 @@ export function WalletsPage() {
                   </p>
                 </div>
 
-                {wallets.length >= 2 && (
-                  <div className="mt-4 border-t border-[#DCEBE4]/70 pt-3">
+                <div className="mt-4 flex flex-wrap items-center gap-4 border-t border-[#DCEBE4]/70 pt-3">
+                  <button
+                    type="button"
+                    onClick={() => setReconcilingWallet(w)}
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#5B736B] hover:text-[#132A23] hover:underline"
+                  >
+                    <Scale className="h-3.5 w-3.5" />
+                    {t('wallets.reconcileBtn')}
+                  </button>
+                  {wallets.length >= 2 && (
                     <button
                       type="button"
                       onClick={() => openTransferModal(w.id)}
@@ -341,8 +352,8 @@ export function WalletsPage() {
                       <ArrowLeftRight className="h-3.5 w-3.5" />
                       {t('wallets.transferFromHere')}
                     </button>
-                  </div>
-                )}
+                  )}
+                </div>
               </div>
             );
           })}
@@ -638,6 +649,11 @@ export function WalletsPage() {
           </form>
         </div>
       )}
+
+      <ReconcileWalletModal
+        wallet={reconcilingWallet}
+        onClose={() => setReconcilingWallet(null)}
+      />
 
       <ConfirmDialog
         open={Boolean(archivingWallet)}

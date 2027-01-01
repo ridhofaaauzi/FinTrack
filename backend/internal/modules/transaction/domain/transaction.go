@@ -9,9 +9,10 @@ import (
 )
 
 const (
-	TypeIncome   = "income"
-	TypeExpense  = "expense"
-	TypeTransfer = "transfer"
+	TypeIncome     = "income"
+	TypeExpense    = "expense"
+	TypeTransfer   = "transfer"
+	TypeAdjustment = "adjustment"
 
 	StatusPosted = "posted"
 	StatusVoided = "voided"
@@ -54,6 +55,7 @@ type Transaction struct {
 	DestinationWalletID        *uuid.UUID `json:"destination_wallet_id,omitempty"`
 	DestinationWalletName      *string    `json:"destination_wallet_name,omitempty"`
 	TransactionType            string     `json:"transaction_type"`
+	AdjustmentDirection        *string    `json:"adjustment_direction,omitempty"`
 	Amount                     int64      `json:"amount"`
 	AdminFee                   int64      `json:"admin_fee"`
 	Description                *string    `json:"description,omitempty"`

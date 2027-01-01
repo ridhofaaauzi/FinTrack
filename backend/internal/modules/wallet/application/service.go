@@ -2,6 +2,8 @@ package application
 
 import (
 	"context"
+	"strings"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -15,6 +17,7 @@ type Repository interface {
 	Create(ctx context.Context, p infrastructure.CreateParams) (domain.Wallet, error)
 	Update(ctx context.Context, p infrastructure.UpdateParams) (domain.Wallet, error)
 	Archive(ctx context.Context, userID, id uuid.UUID) (domain.Wallet, error)
+	Reconcile(ctx context.Context, p infrastructure.ReconcileParams) (domain.ReconcileResult, error)
 }
 
 type Service struct {
@@ -138,4 +141,23 @@ func (s *Service) Update(ctx context.Context, userID, id uuid.UUID, in UpdateInp
 
 func (s *Service) Archive(ctx context.Context, userID, id uuid.UUID) (domain.Wallet, error) {
 	return s.repo.Archive(ctx, userID, id)
+}
+
+type ReconcileInput struct {
+	ActualBalance int64
+	Note          string
+}
+
+func (s *Service) Reconcile(ctx context.Context, userID, id uuid.UUID, in ReconcileInput) (domain.ReconcileResult, error) {
+	note := strings.TrimSpace(in.Note)
+	if len(note) > 200 {
+		note = note[:200]
+	}
+	return s.repo.Reconcile(ctx, infrastructure.ReconcileParams{
+		UserID:        userID,
+		WalletID:      id,
+		ActualBalance: in.ActualBalance,
+		Note:          note,
+		OccurredAt:    time.Now().UTC(),
+	})
 }

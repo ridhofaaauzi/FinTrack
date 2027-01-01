@@ -22,19 +22,65 @@ func NewRepository(db *pgxpool.Pool) *Repository {
 func (r *Repository) GetCashPosition(ctx context.Context, userID uuid.UUID) (domain.CashPosition, error) {
 	var pos domain.CashPosition
 	err := r.db.QueryRow(ctx, `
+		WITH active_wallets AS (
+			SELECT id, opening_balance
+			FROM wallets
+			WHERE user_id = $1 AND is_archived = false
+		),
+		wallet_meta AS (
+			SELECT COUNT(*)::BIGINT AS wallet_count, COALESCE(SUM(opening_balance), 0)::BIGINT AS wallets_opening
+			FROM active_wallets
+		),
+		all_tx AS (
+			SELECT
+				COALESCE(SUM(CASE WHEN transaction_type = 'income' THEN amount ELSE 0 END), 0)::BIGINT AS cum_income,
+				COALESCE(SUM(CASE
+					WHEN transaction_type = 'expense' THEN amount + admin_fee
+					WHEN transaction_type = 'transfer' THEN admin_fee
+					ELSE 0
+				END), 0)::BIGINT AS cum_expenses,
+				COALESCE(SUM(CASE
+					WHEN transaction_type = 'adjustment' AND adjustment_direction = 'in' THEN amount
+					WHEN transaction_type = 'adjustment' AND adjustment_direction = 'out' THEN -amount
+					ELSE 0
+				END), 0)::BIGINT AS cum_adjustments
+			FROM transactions
+			WHERE user_id = $1
+			  AND status = 'posted'
+			  AND deleted_at IS NULL
+		),
+		wallet_delta AS (
+			SELECT
+				COALESCE(SUM(CASE
+					WHEN wallet_id IN (SELECT id FROM active_wallets) AND transaction_type = 'income' THEN amount
+					WHEN wallet_id IN (SELECT id FROM active_wallets) AND transaction_type IN ('expense', 'transfer') THEN -(amount + admin_fee)
+					WHEN wallet_id IN (SELECT id FROM active_wallets) AND transaction_type = 'adjustment' AND adjustment_direction = 'in' THEN amount
+					WHEN wallet_id IN (SELECT id FROM active_wallets) AND transaction_type = 'adjustment' AND adjustment_direction = 'out' THEN -amount
+					ELSE 0
+				END), 0)::BIGINT
+				+ COALESCE(SUM(CASE
+					WHEN destination_wallet_id IN (SELECT id FROM active_wallets) AND transaction_type = 'transfer' THEN amount
+					ELSE 0
+				END), 0)::BIGINT AS net_wallet_delta
+			FROM transactions
+			WHERE user_id = $1
+			  AND status = 'posted'
+			  AND deleted_at IS NULL
+		)
 		SELECT
-			COALESCE((SELECT opening_balance FROM financial_profiles WHERE user_id = $1), 0),
-			COALESCE(SUM(CASE WHEN transaction_type = 'income' THEN amount ELSE 0 END), 0),
-			COALESCE(SUM(CASE WHEN transaction_type = 'expense' THEN amount + admin_fee ELSE 0 END), 0)
-		FROM transactions
-		WHERE user_id = $1
-		  AND status = 'posted'
-		  AND deleted_at IS NULL
-	`, userID).Scan(&pos.OpeningBalance, &pos.CumulativeIncome, &pos.CumulativeExpenses)
+			CASE WHEN wm.wallet_count > 0 THEN wm.wallets_opening
+			     ELSE COALESCE((SELECT opening_balance FROM financial_profiles WHERE user_id = $1), 0)
+			END,
+			atx.cum_income,
+			atx.cum_expenses,
+			CASE WHEN wm.wallet_count > 0 THEN wm.wallets_opening + wd.net_wallet_delta
+			     ELSE COALESCE((SELECT opening_balance FROM financial_profiles WHERE user_id = $1), 0) + atx.cum_income - atx.cum_expenses + atx.cum_adjustments
+			END
+		FROM wallet_meta wm, all_tx atx, wallet_delta wd
+	`, userID).Scan(&pos.OpeningBalance, &pos.CumulativeIncome, &pos.CumulativeExpenses, &pos.AvailableCash)
 	if err != nil {
 		return domain.CashPosition{}, fmt.Errorf("get cash position: %w", err)
 	}
-	pos.AvailableCash = pos.OpeningBalance + pos.CumulativeIncome - pos.CumulativeExpenses
 	return pos, nil
 }
 
@@ -84,7 +130,11 @@ func (r *Repository) GetRangeAggregates(ctx context.Context, userID uuid.UUID, s
 	err := r.db.QueryRow(ctx, `
 		SELECT
 			COALESCE(SUM(CASE WHEN transaction_type = 'income' THEN amount ELSE 0 END), 0),
-			COALESCE(SUM(CASE WHEN transaction_type = 'expense' THEN amount + admin_fee ELSE 0 END), 0),
+			COALESCE(SUM(CASE
+				WHEN transaction_type = 'expense' THEN amount + admin_fee
+				WHEN transaction_type = 'transfer' THEN admin_fee
+				ELSE 0
+			END), 0),
 			COALESCE(SUM(CASE WHEN transaction_type = 'expense' AND counts_toward_variable_budget = true THEN amount + admin_fee ELSE 0 END), 0),
 			COUNT(*)
 		FROM transactions
@@ -153,7 +203,11 @@ func (r *Repository) GetTrends(ctx context.Context, userID uuid.UUID, tz, granul
 		SELECT
 			to_char(date_trunc('%s', occurred_at AT TIME ZONE $2)::date, 'YYYY-MM-DD') AS bucket_date,
 			COALESCE(SUM(CASE WHEN transaction_type = 'income' THEN amount ELSE 0 END), 0) AS total_income,
-			COALESCE(SUM(CASE WHEN transaction_type = 'expense' THEN amount + admin_fee ELSE 0 END), 0) AS total_expenses
+			COALESCE(SUM(CASE
+				WHEN transaction_type = 'expense' THEN amount + admin_fee
+				WHEN transaction_type = 'transfer' THEN admin_fee
+				ELSE 0
+			END), 0) AS total_expenses
 		FROM transactions
 		WHERE user_id = $1
 		  AND occurred_at >= $3

@@ -94,6 +94,7 @@ func (a *App) newRouter() http.Handler {
 				w.Get("/", a.walletHandler.List)
 				w.Post("/", a.walletHandler.Create)
 				w.Patch("/{id}", a.walletHandler.Update)
+				w.Post("/{id}/reconcile", a.walletHandler.Reconcile)
 				w.Delete("/{id}", a.walletHandler.Archive)
 			})
 

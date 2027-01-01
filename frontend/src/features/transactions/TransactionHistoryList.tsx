@@ -38,10 +38,12 @@ export function TransactionHistoryList({
 
   const shownIncome = txData.items
     .filter((tx) => tx.transaction_type === 'income')
-    .reduce((sum, tx) => sum + tx.amount + (tx.admin_fee ?? 0), 0);
-  const shownExpense = txData.items
-    .filter((tx) => tx.transaction_type === 'expense')
-    .reduce((sum, tx) => sum + tx.amount + (tx.admin_fee ?? 0), 0);
+    .reduce((sum, tx) => sum + tx.amount, 0);
+  const shownExpense = txData.items.reduce((sum, tx) => {
+    if (tx.transaction_type === 'expense') return sum + tx.amount + (tx.admin_fee ?? 0);
+    if (tx.transaction_type === 'transfer') return sum + (tx.admin_fee ?? 0);
+    return sum;
+  }, 0);
   const shownNet = shownIncome - shownExpense;
 
   return (
@@ -85,9 +87,11 @@ export function TransactionHistoryList({
                 <p className="mt-0.5 text-xs text-slate-500">
                   {tx.transaction_type === 'transfer'
                     ? `${t('wallets.transferLabel')}: ${tx.wallet_name ?? '-'} → ${tx.destination_wallet_name ?? '-'}`
-                    : `${tx.category_name ?? t('common.noCategory')}${tx.wallet_name ? ` • ${tx.wallet_name}` : ''}`}{' '}
+                    : tx.transaction_type === 'adjustment'
+                      ? `${t('wallets.adjustmentLabel')}${tx.wallet_name ? ` • ${tx.wallet_name}` : ''}`
+                      : `${tx.category_name ?? t('common.noCategory')}${tx.wallet_name ? ` • ${tx.wallet_name}` : ''}`}{' '}
                   • {new Date(tx.occurred_at).toLocaleDateString(dateLocale)}
-                  {tx.transaction_type !== 'transfer' && tx.payment_method
+                  {tx.transaction_type !== 'transfer' && tx.transaction_type !== 'adjustment' && tx.payment_method
                     ? ` • ${t(`transactions.methods.${tx.payment_method}`, { defaultValue: tx.payment_method })}`
                     : ''}
                 </p>
@@ -99,14 +103,20 @@ export function TransactionHistoryList({
                       ? 'text-emerald-700'
                       : tx.transaction_type === 'transfer'
                         ? 'text-sky-700'
-                        : 'text-[#132A23]'
+                        : tx.transaction_type === 'adjustment'
+                          ? 'text-amber-700'
+                          : 'text-[#132A23]'
                   }`}
                 >
                   {tx.transaction_type === 'income'
                     ? '+'
                     : tx.transaction_type === 'transfer'
                       ? '⇄ '
-                      : '-'}
+                      : tx.transaction_type === 'adjustment'
+                        ? tx.adjustment_direction === 'in'
+                          ? '+'
+                          : '-'
+                        : '-'}
                   <AnimatedIDR value={tx.amount + (tx.admin_fee ?? 0)} />
                 </span>
                 {(tx.admin_fee ?? 0) > 0 && (
@@ -160,15 +170,19 @@ export function TransactionHistoryList({
                   <p className="text-xs text-slate-500">
                     {tx.transaction_type === 'transfer'
                       ? `${t('wallets.transferLabel')}: ${tx.wallet_name ?? '-'} → ${tx.destination_wallet_name ?? '-'}`
-                      : `${tx.category_name ?? t('common.noCategory')}${tx.wallet_name ? ` • ${tx.wallet_name}` : ''}`}
+                      : tx.transaction_type === 'adjustment'
+                        ? `${t('wallets.adjustmentLabel')}${tx.wallet_name ? ` • ${tx.wallet_name}` : ''}`
+                        : `${tx.category_name ?? t('common.noCategory')}${tx.wallet_name ? ` • ${tx.wallet_name}` : ''}`}
                   </p>
                 </td>
                 <td className="whitespace-nowrap py-3 pr-4 text-xs text-slate-600">
                   {tx.transaction_type === 'transfer'
                     ? t('wallets.transferLabel')
-                    : tx.payment_method
-                      ? t(`transactions.methods.${tx.payment_method}`, { defaultValue: tx.payment_method })
-                      : '-'}
+                    : tx.transaction_type === 'adjustment'
+                      ? t('wallets.adjustmentLabel')
+                      : tx.payment_method
+                        ? t(`transactions.methods.${tx.payment_method}`, { defaultValue: tx.payment_method })
+                        : '-'}
                 </td>
                 <td
                   className={`whitespace-nowrap py-3 pr-4 text-right font-semibold ${
@@ -176,7 +190,9 @@ export function TransactionHistoryList({
                       ? 'text-emerald-700'
                       : tx.transaction_type === 'transfer'
                         ? 'text-sky-700'
-                        : 'text-[#132A23]'
+                        : tx.transaction_type === 'adjustment'
+                          ? 'text-amber-700'
+                          : 'text-[#132A23]'
                   }`}
                 >
                   <div>
@@ -184,7 +200,11 @@ export function TransactionHistoryList({
                       ? '+'
                       : tx.transaction_type === 'transfer'
                         ? '⇄ '
-                        : '-'}
+                        : tx.transaction_type === 'adjustment'
+                          ? tx.adjustment_direction === 'in'
+                            ? '+'
+                            : '-'
+                          : '-'}
                     <AnimatedIDR value={tx.amount + (tx.admin_fee ?? 0)} />
                   </div>
                   {(tx.admin_fee ?? 0) > 0 && (

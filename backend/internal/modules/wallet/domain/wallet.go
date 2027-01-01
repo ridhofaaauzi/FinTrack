@@ -59,6 +59,14 @@ type WalletsOverview struct {
 	ActiveCount  int      `json:"active_count"`
 }
 
+type ReconcileResult struct {
+	Wallet        Wallet     `json:"wallet"`
+	BookBalance   int64      `json:"book_balance"`
+	ActualBalance int64      `json:"actual_balance"`
+	Difference    int64      `json:"difference"`
+	TransactionID *uuid.UUID `json:"transaction_id,omitempty"`
+}
+
 func NormalizeName(raw string) (string, error) {
 	trimmed := strings.TrimSpace(raw)
 	if len(trimmed) == 0 || len(trimmed) > 80 {
